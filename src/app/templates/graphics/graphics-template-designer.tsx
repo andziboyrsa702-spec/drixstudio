@@ -1528,6 +1528,7 @@ export function GraphicsTemplateDesigner({
         <ExactTemplateCollectionsStudio
           initialCollection={initialExactCollection}
           initialItemId={initialExactItemId}
+          onNavigateMode={setDesignMode}
         />
       ) : designMode === "eventPosters" ? (
         <EventPostersStudio initialItemId={initialExactItemId} />
@@ -1537,6 +1538,7 @@ export function GraphicsTemplateDesigner({
         <ExactTemplateCollectionsStudio
           initialCollection="presentations"
           initialItemId={initialDeckId ?? initialExactItemId}
+          onNavigateMode={setDesignMode}
         />
       ) : designMode === "videos" ? (
         <DrixIntroStudio />

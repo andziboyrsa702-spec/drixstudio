@@ -8,7 +8,6 @@ import {
   AlignRight,
   ArrowDown,
   ArrowLeft,
-  ArrowRight,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -17,8 +16,8 @@ import {
   Copy,
   Download,
   FileDown,
-  Maximize2,
   Minimize2,
+  Play,
   Plus,
   Presentation,
   Radio,
@@ -28,6 +27,7 @@ import {
   Search,
   Sparkles,
   Square,
+  SlidersHorizontal,
   Trash2,
   Trophy,
   Tv,
@@ -66,6 +66,7 @@ import { pushExactOverlayToLiveStudio, rasterizeExactHtmlToPngDataUrl } from "@/
 import { DRIX_ALL_TEMPLATE_GOOGLE_FONTS_URL } from "@/lib/template-replacement-policy";
 
 export type ExactCollectionKind = "broadcast" | "church" | "sports" | "presentations";
+export type StudioDesignMode = "graphics" | "slides" | "videos" | "vector" | "exact" | "eventPosters";
 
 const SAVED_EDITS_KEY = "drix_exact_collections_edits_v2";
 
@@ -160,7 +161,7 @@ function toHexColor(val: string | undefined | null, fallback = "#14141f"): strin
   return fallback;
 }
 
-function useScaledBox(width: number, height: number) {
+function useScaledBox(width: number, height: number, rebindKey?: string) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.2);
 
@@ -177,7 +178,7 @@ function useScaledBox(width: number, height: number) {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [width, height]);
+  }, [width, height, rebindKey]);
 
   return { ref, scale };
 }
@@ -472,10 +473,12 @@ const EMPTY_SAVED: SavedEditsBundle = { broadcast: {}, church: {}, sports: {}, d
 
 export function ExactTemplateCollectionsStudio({
   initialCollection = "presentations",
-  initialItemId
+  initialItemId,
+  onNavigateMode
 }: {
   initialCollection?: ExactCollectionKind;
   initialItemId?: string;
+  onNavigateMode?: (mode: StudioDesignMode) => void;
 }) {
   const router = useRouter();
   useEffect(ensureFontsAndStyles, []);
@@ -498,6 +501,10 @@ export function ExactTemplateCollectionsStudio({
   const [exportingPptx, setExportingPptx] = useState(false);
   const [sendingLive, setSendingLive] = useState(false);
   const [presentMode, setPresentMode] = useState(false);
+  const [presDockView, setPresDockView] = useState<"themes" | "slides">("themes");
+  const [presSearchOpen, setPresSearchOpen] = useState(false);
+  const [presExportOpen, setPresExportOpen] = useState(false);
+  const [presAdvancedOpen, setPresAdvancedOpen] = useState(false);
   const [status, setStatus] = useState("Click any element on the canvas to select, drag, resize or edit. Double-click text to type directly.");
 
   const [selectedBroadcastId, setSelectedBroadcastId] = useState<string>(() =>
@@ -618,7 +625,7 @@ export function ExactTemplateCollectionsStudio({
       ? activeSports.height
       : 720;
 
-  const { ref: canvasFitRef, scale: canvasScale } = useScaledBox(artWidth, artHeight);
+  const { ref: canvasFitRef, scale: canvasScale } = useScaledBox(artWidth, artHeight, collection);
 
   const currentChurchBg = savedBundle.church[activeChurch.id]?.bg ?? activeChurch.background;
   const currentSportsVars = savedBundle.sports[activeSports.id]?.vars ?? activeSports.vars;
@@ -1468,6 +1475,1267 @@ export function ExactTemplateCollectionsStudio({
     setStatus(`Created “${created.name}” (${created.width}×${created.height}) — click, drag or edit any layer.`);
   }
 
+  function handleSaveActive() {
+    // Explicitly flush current live DOM before saving so even mid-edit clicks save cleanly!
+    const outer = artRootRef.current;
+    const liveHtml = outer ? stripEditorAttrs(outer) : activeHtml;
+    let ok = false;
+    let label = "";
+    if (collection === "broadcast") {
+      ok = saveItemToStorage("broadcast", activeBroadcast.id, liveHtml);
+      label = activeBroadcast.fullLabel;
+    } else if (collection === "church") {
+      const payload = { bg: currentChurchBg, html: liveHtml };
+      ok = saveItemToStorage("church", activeChurch.id, payload);
+      label = activeChurch.name;
+    } else if (collection === "sports") {
+      const payload = { vars: currentSportsVars, html: liveHtml };
+      ok = saveItemToStorage("sports", activeSports.id, payload);
+      label = activeSports.name;
+    } else {
+      const slides = [...activeDeckSlides];
+      slides[safeSlideIdx] = { ...slides[safeSlideIdx], html: liveHtml };
+      ok = saveItemToStorage("presentations", activeDeck.id, slides);
+      label = `${activeDeck.name} (${slides.length} slides)`;
+    }
+    if (ok) {
+      commitActiveHtml(liveHtml, false);
+      setSaveFeedback("saved");
+      const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      setStatus(`Saved “${label}” at ${time}. Safe across reloads.`);
+      setTimeout(() => setSaveFeedback("idle"), 2400);
+    } else {
+      setSaveFeedback("error");
+      downloadFile(
+        `${activeEditKey.replace(/[^a-z0-9_-]+/gi, "-")}.drixdesign.json`,
+        JSON.stringify({ key: activeEditKey, label, html: liveHtml, background: currentChurchBg, vars: currentSportsVars }, null, 2),
+        "application/json"
+      );
+      setStatus("Browser storage was full/blocked — downloaded a .drixdesign.json backup instead.");
+      setTimeout(() => setSaveFeedback("idle"), 3500);
+    }
+  }
+
+  function handleAddBlankSlide() {
+    const slides = [...activeDeckSlides];
+    const bgHex = toHexColor(activeDeck.bg, "#14141f");
+    const isLight = (() => {
+      const r = parseInt(bgHex.slice(1, 3), 16);
+      const g = parseInt(bgHex.slice(3, 5), 16);
+      const b = parseInt(bgHex.slice(5, 7), 16);
+      return (r * 299 + g * 587 + b * 114) / 1000 > 155;
+    })();
+    const fgHex = isLight ? "#14141f" : "#f5f5f7";
+    const blankSlide: PresentationDeckSlide = {
+      id: `${activeDeck.id}-blank-${Date.now()}`,
+      layoutLabel: "Blank",
+      title: "Blank Slide",
+      html: `<div class="s" style="background:${bgHex}"><div style="left:10%;top:38%;width:80%;font:4.8cqw/1.1 ${activeDeck.fontFamily || "'Inter'"};font-weight:700;color:${fgHex};text-align:center">New Slide</div></div>`
+    };
+    slides.splice(safeSlideIdx + 1, 0, blankSlide);
+    persistBundle({ ...savedBundle, decks: { ...savedBundle.decks, [activeDeck.id]: slides } });
+    setActiveSlideIdx(safeSlideIdx + 1);
+    setPresDockView("slides");
+    selectElement(null);
+    setStatus("Added blank slide — click Text, Box or Circle to build.");
+  }
+
+  function handleTopModeSwitch(mode: StudioDesignMode) {
+    setPresExportOpen(false);
+    if (mode === "slides") {
+      setCollection("presentations");
+      return;
+    }
+    if (onNavigateMode) {
+      onNavigateMode(mode);
+      return;
+    }
+    router.push(`/templates/graphics?mode=${mode}`);
+  }
+
+  const presSwatches = useMemo(() => {
+    const candidates = [
+      toHexColor(activeDeck.accent, "#ff3746"),
+      toHexColor(activeDeck.bg, "#14141f"),
+      "#d3112e",
+      "#0a84ff",
+      "#1d1d1f",
+      "#ffffff",
+      "#ffe14d",
+      "#30d158"
+    ];
+    const unique: string[] = [];
+    for (const c of candidates) {
+      const low = c.toLowerCase();
+      if (!unique.includes(low)) unique.push(low);
+      if (unique.length === 6) break;
+    }
+    return unique;
+  }, [activeDeck.accent, activeDeck.bg]);
+
+  const activeSlideBg = useMemo(() => {
+    const m = activeHtml.match(/<div\s+class="s"[^>]*style="[^"]*background\s*:\s*([^;"]+)/i);
+    return toHexColor(m?.[1]?.trim(), toHexColor(activeDeck.bg, "#14141f"));
+  }, [activeHtml, activeDeck.bg]);
+
+  const isPresShapeSelected = Boolean(
+    selectedSnap && (selectedSnap.isSvg || !selectedSnap.text.trim())
+  );
+
+  const presGlass =
+    "border border-white/[0.11] bg-[linear-gradient(180deg,rgba(26,26,33,0.74)_0%,rgba(12,12,16,0.74)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_16px_44px_rgba(0,0,0,0.48)] backdrop-blur-[30px] backdrop-saturate-[175%]";
+
+  const sharedModals = (
+    <>
+      {/* Fullscreen Slideshow Modal */}
+      {presentMode && collection === "presentations" && (
+        <div className="fixed inset-0 z-[80] flex flex-col bg-black/95 p-4 backdrop-blur-xl">
+          <div className="mb-3 flex items-center justify-between text-xs text-[#a1a1aa]">
+            <span className="font-semibold text-white">
+              {activeDeck.name} — Slide {safeSlideIdx + 1} of {activeDeckSlides.length} ({activeSlide.layoutLabel})
+            </span>
+            <button
+              type="button"
+              onClick={() => setPresentMode(false)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.06] px-3.5 text-white hover:bg-white/[0.12] cursor-pointer"
+            >
+              <Minimize2 className="h-3.5 w-3.5" /> Exit (Esc)
+            </button>
+          </div>
+          <div className="flex flex-1 items-center justify-center">
+            <PresentationIdeaPreview
+              item={activeDeck}
+              slideHtmlOverride={activeSlide.html}
+              className="max-h-[82vh] w-full max-w-[1400px] rounded-xl border border-white/[0.12] shadow-2xl"
+            />
+          </div>
+          <div className="mt-3 flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setActiveSlideIdx(i => Math.max(0, i - 1))}
+              disabled={safeSlideIdx === 0}
+              className="inline-flex h-9 items-center gap-1 rounded-full border border-white/[0.12] bg-white/[0.06] px-4 text-xs text-white disabled:opacity-30 cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" /> Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSlideIdx(i => Math.min(activeDeckSlides.length - 1, i + 1))}
+              disabled={safeSlideIdx >= activeDeckSlides.length - 1}
+              className="inline-flex h-9 items-center gap-1 rounded-full bg-[#d3112e] px-4 text-xs font-semibold text-white disabled:opacity-30 cursor-pointer"
+            >
+              Next <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* + New Poster / Overlay Creator Modal */}
+      {showNewPosterModal && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
+          <div className="glass-panel w-full max-w-md space-y-4 rounded-2xl p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-white">Create New Poster / Overlay</h2>
+                <p className="text-[11px] text-[#a1a1aa]">Exact HTML/SVG artboard — editable, exportable &amp; Live Studio ready</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewPosterModal(false)}
+                className="rounded-lg p-1.5 text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <label className="block space-y-1 text-[#a1a1aa]">
+                <span>Design Name</span>
+                <input
+                  value={newPosterName}
+                  onChange={e => setNewPosterName(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-white/[0.1] bg-black/40 px-3 text-white outline-none focus:border-[#ff3746]/55"
+                />
+              </label>
+              <label className="block space-y-1 text-[#a1a1aa]">
+                <span>Format &amp; Dimensions</span>
+                <select
+                  value={newPosterFormat}
+                  onChange={e => setNewPosterFormat(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-white/[0.1] bg-black/40 px-2.5 text-white outline-none focus:border-[#ff3746]/55"
+                >
+                  <option value="1240x1754">A4 Portrait Poster · 1240×1754</option>
+                  <option value="1754x1240">A4 Landscape Poster · 1754×1240</option>
+                  <option value="1080x1350">Portrait 4:5 · 1080×1350</option>
+                  <option value="1080x1920">Story / Reel 9:16 · 1080×1920</option>
+                  <option value="1080x1080">Square Post 1:1 · 1080×1080</option>
+                  <option value="1920x1080">16:9 Screen / Broadcast Overlay · 1920×1080</option>
+                  <option value="1200x628">Wide Banner 1.91:1 · 1200×628</option>
+                </select>
+              </label>
+              <label className="block space-y-1 text-[#a1a1aa]">
+                <span>Starting Style</span>
+                <select
+                  value={newPosterStyle}
+                  onChange={e => {
+                    const next = e.target.value as typeof newPosterStyle;
+                    setNewPosterStyle(next);
+                    if (next === "broadcast") setNewPosterFormat("1920x1080");
+                  }}
+                  className="h-9 w-full rounded-lg border border-white/[0.1] bg-black/40 px-2.5 text-white outline-none focus:border-[#ff3746]/55"
+                >
+                  <option value="swiss">Bold Swiss Poster</option>
+                  <option value="sports">Matchday / Sports Flyer</option>
+                  <option value="church">Church / Ministry Arch</option>
+                  <option value="broadcast">Transparent Broadcast Overlay (Camera Clear)</option>
+                  <option value="blank">Blank Canvas</option>
+                </select>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[#a1a1aa]">
+                  <span>Background</span>
+                  <input
+                    type="color"
+                    disabled={newPosterStyle === "broadcast"}
+                    value={newPosterBg}
+                    onChange={e => setNewPosterBg(e.target.value)}
+                    className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent disabled:opacity-40"
+                  />
+                </label>
+                <label className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[#a1a1aa]">
+                  <span>Accent</span>
+                  <input
+                    type="color"
+                    value={newPosterAccent}
+                    onChange={e => setNewPosterAccent(e.target.value)}
+                    className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowNewPosterModal(false)}
+                className="h-9 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateNewPoster}
+                className="h-9 rounded-lg bg-[#d11a2a] px-4 text-xs font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
+              >
+                Create &amp; Edit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  /* ── FULL-SCREEN BLACK LIQUID-GLASS PRESENTATION STUDIO ── */
+  if (collection === "presentations") {
+    const modeItems: Array<{ id: StudioDesignMode; label: string }> = [
+      { id: "graphics", label: "Graphics" },
+      { id: "vector", label: "Vector" },
+      { id: "exact", label: "Collections" },
+      { id: "eventPosters", label: "Events" },
+      { id: "slides", label: "Slides" },
+      { id: "videos", label: "Video" }
+    ];
+
+    return (
+      <div
+        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#060608] text-[#f5f5f7]"
+        onClick={() => {
+          if (presExportOpen) setPresExportOpen(false);
+        }}
+      >
+        {/* Subtle DRIX × Suno ambient dark background glow */}
+        <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+          <div className="absolute -left-[12%] -top-[18%] h-[62vw] w-[62vw] max-h-[900px] max-w-[900px] rounded-full bg-[radial-gradient(circle,rgba(209,26,42,0.20)_0%,rgba(120,24,28,0.08)_42%,rgba(6,6,8,0)_72%)] blur-[110px]" />
+          <div className="absolute -bottom-[22%] -right-[10%] h-[58vw] w-[58vw] max-h-[820px] max-w-[820px] rounded-full bg-[radial-gradient(circle,rgba(45,48,78,0.22)_0%,rgba(20,20,30,0.08)_45%,rgba(6,6,8,0)_74%)] blur-[110px]" />
+        </div>
+
+        {/* 1. TOP FLOATING GLASS PILL HEADER */}
+        <header className="relative z-20 flex shrink-0 items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-[18px]">
+          {/* Left Pill: DRIX + Active Deck Name */}
+          <div className={`flex h-12 min-w-0 items-center gap-2.5 rounded-full px-4 ${presGlass}`}>
+            <button
+              type="button"
+              onClick={() => router.push("/templates")}
+              title="Back to Design Home"
+              className="shrink-0 text-[17px] font-bold tracking-tight text-[#ff3746] transition-opacity hover:opacity-80 cursor-pointer"
+            >
+              DRIX
+            </button>
+            <span className="max-w-[160px] truncate text-[13px] font-semibold text-[#f5f5f7] sm:max-w-[210px]">
+              {activeDeck.name}
+            </span>
+          </div>
+
+          {/* Center Pill: Workspace Mode Switcher */}
+          <nav
+            aria-label="Design studio workspaces"
+            className={`hidden items-center gap-1 rounded-full p-1.5 lg:flex ${presGlass}`}
+          >
+            {modeItems.map(m => {
+              const active = m.id === "slides";
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => handleTopModeSwitch(m.id)}
+                  className={`inline-flex h-[34px] items-center justify-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition cursor-pointer ${
+                    active
+                      ? "bg-white/[0.15] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                      : "text-[#b4b4bc] hover:bg-white/[0.08] hover:text-white"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right Pill: Present · Export · Send to Live */}
+          <div className={`relative flex shrink-0 items-center gap-1 rounded-full p-1.5 ${presGlass}`}>
+            <button
+              type="button"
+              onClick={() => setPresentMode(true)}
+              className="inline-flex h-[34px] items-center gap-[7px] rounded-full px-3.5 text-[13px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.09] cursor-pointer whitespace-nowrap"
+            >
+              <Play className="h-[15px] w-[15px]" />
+              <span className="hidden sm:inline">Present</span>
+            </button>
+
+            <div className="relative" onClick={e => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setPresExportOpen(v => !v)}
+                className={`inline-flex h-[34px] items-center gap-[7px] rounded-full px-3.5 text-[13px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.09] cursor-pointer whitespace-nowrap ${
+                  presExportOpen ? "bg-white/[0.12]" : ""
+                }`}
+              >
+                <Download className="h-[15px] w-[15px]" />
+                <span className="hidden sm:inline">Export</span>
+              </button>
+
+              {presExportOpen && (
+                <div className={`absolute right-0 top-[46px] z-40 w-56 rounded-2xl p-1.5 ${presGlass}`}>
+                  <button
+                    type="button"
+                    disabled={exportingPptx}
+                    onClick={() => {
+                      setPresExportOpen(false);
+                      void handleExportPptx();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] font-medium text-white hover:bg-white/[0.09] disabled:opacity-50 cursor-pointer"
+                  >
+                    <FileDown className="h-4 w-4 text-[#ff3746]" />
+                    {exportingPptx ? "Exporting .PPTX…" : "PowerPoint (.pptx)"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPresExportOpen(false);
+                      handleExportHtml(false);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] text-[#e5e5ea] hover:bg-white/[0.09] cursor-pointer"
+                  >
+                    <Code2 className="h-4 w-4 text-[#a1a1aa]" />
+                    HTML Deck (.html)
+                  </button>
+                  <div className="my-1 h-px bg-white/[0.08]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPresExportOpen(false);
+                      handleSaveActive();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] text-[#e5e5ea] hover:bg-white/[0.09] cursor-pointer"
+                  >
+                    {saveFeedback === "saved" ? <Check className="h-4 w-4 text-[#30d158]" /> : <Save className="h-4 w-4 text-[#a1a1aa]" />}
+                    {saveFeedback === "saved" ? "Saved!" : "Save changes"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPresExportOpen(false);
+                      void handleCopyHtml();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] text-[#e5e5ea] hover:bg-white/[0.09] cursor-pointer"
+                  >
+                    {copied ? <Check className="h-4 w-4 text-[#30d158]" /> : <Copy className="h-4 w-4 text-[#a1a1aa]" />}
+                    Copy HTML
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPresExportOpen(false);
+                      handleResetActive();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] text-[#a1a1aa] hover:bg-white/[0.09] hover:text-white cursor-pointer"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Reset to original
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPresExportOpen(false);
+                      setShowNewPosterModal(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] text-[#e5e5ea] hover:bg-white/[0.09] cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4 text-[#a1a1aa]" />
+                    New Poster / Overlay
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={sendingLive}
+              onClick={() => void handlePushOverlayToLive()}
+              className="inline-flex h-[34px] items-center gap-[7px] rounded-full bg-[#d3112e] px-4 text-[13px] font-semibold text-white shadow-[0_6px_18px_rgba(211,17,46,0.36)] transition hover:bg-[#e61c39] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            >
+              <Radio className="h-[15px] w-[15px]" />
+              <span>{sendingLive ? "Sending…" : "Send to Live"}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* 2. MIDDLE 3-COLUMN FLOATING STAGE */}
+        <main className="relative z-10 flex min-h-0 flex-1 items-center justify-center gap-4 px-4 pb-3 pt-1 sm:gap-6 sm:px-6">
+          {/* Left Floating Vertical Tool Rail */}
+          <nav
+            aria-label="Tools"
+            className={`hidden shrink-0 flex-col gap-1 rounded-[22px] p-2 sm:flex ${presGlass}`}
+          >
+            <button
+              type="button"
+              onClick={() => handleAddElement("text")}
+              className="flex h-[52px] min-w-[58px] flex-col items-center justify-center gap-[3px] rounded-[12px] text-[11px] font-medium text-[#e5e5ea] transition hover:bg-white/[0.11] cursor-pointer"
+            >
+              <Type className="h-5 w-5" />
+              <span>Text</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAddElement("box")}
+              className="flex h-[52px] min-w-[58px] flex-col items-center justify-center gap-[3px] rounded-[12px] text-[11px] font-medium text-[#e5e5ea] transition hover:bg-white/[0.11] cursor-pointer"
+            >
+              <Square className="h-5 w-5" />
+              <span>Box</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAddElement("circle")}
+              className={`flex h-[52px] min-w-[58px] flex-col items-center justify-center gap-[3px] rounded-[12px] text-[11px] font-medium transition hover:bg-white/[0.11] cursor-pointer ${
+                isPresShapeSelected ? "bg-white/[0.14] text-white" : "text-[#e5e5ea]"
+              }`}
+            >
+              <Circle className="h-5 w-5" />
+              <span>Circle</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (selectedEid) handleDuplicateSelected();
+                else handleSlideAction("duplicate");
+              }}
+              title={selectedEid ? "Duplicate selected element" : "Duplicate current slide"}
+              className="flex h-[52px] min-w-[58px] flex-col items-center justify-center gap-[3px] rounded-[12px] text-[11px] font-medium text-[#e5e5ea] transition hover:bg-white/[0.11] cursor-pointer"
+            >
+              <Copy className="h-5 w-5" />
+              <span>Copy</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!past.some(h => h.key === activeEditKey)}
+              title="Undo (Ctrl+Z)"
+              className="flex h-[52px] min-w-[58px] flex-col items-center justify-center gap-[3px] rounded-[12px] text-[11px] font-medium text-[#e5e5ea] transition hover:bg-white/[0.11] disabled:opacity-30 cursor-pointer"
+            >
+              <Undo2 className="h-5 w-5" />
+              <span>Undo</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!future.some(h => h.key === activeEditKey)}
+              title="Redo (Ctrl+Shift+Z)"
+              className="flex h-[52px] min-w-[58px] flex-col items-center justify-center gap-[3px] rounded-[12px] text-[11px] font-medium text-[#e5e5ea] transition hover:bg-white/[0.11] disabled:opacity-30 cursor-pointer"
+            >
+              <Redo2 className="h-5 w-5" />
+              <span>Redo</span>
+            </button>
+          </nav>
+
+          {/* Center Dominant 16:9 Canvas Stage */}
+          <div
+            ref={stageWrapRef}
+            onPointerDown={handleCanvasPointerDown}
+            onDoubleClick={handleCanvasDoubleClick}
+            className="relative flex h-full min-h-0 min-w-0 flex-1 items-center justify-center select-none"
+          >
+            <div
+              ref={canvasFitRef}
+              className="relative flex h-full w-full items-center justify-center"
+            >
+              <div
+                className="drix-pi-slide relative shrink-0 overflow-hidden rounded-[10px] shadow-[0_22px_60px_rgba(0,0,0,0.62)] ring-1 ring-white/[0.10]"
+                style={{
+                  width: Math.max(160, 1280 * canvasScale),
+                  height: Math.max(90, 720 * canvasScale)
+                }}
+              >
+                <div
+                  ref={artRootRef}
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    top: 0,
+                    width: 1280,
+                    height: 720,
+                    transform: `scale(${canvasScale})`,
+                    transformOrigin: "0 0"
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Crisp Apple Blue Selection Box + 4 White Corner Handles */}
+            {overlayRect && selectedSnap && !editingInline && (
+              <div
+                style={{
+                  position: "absolute",
+                  left: overlayRect.x,
+                  top: overlayRect.y,
+                  width: overlayRect.w,
+                  height: overlayRect.h,
+                  border: "2px solid #0a84ff",
+                  pointerEvents: "none"
+                }}
+              >
+                <span className="absolute -left-[5px] -top-[5px] h-2.5 w-2.5 rounded-full border-2 border-[#0a84ff] bg-white" />
+                <span className="absolute -bottom-[5px] -left-[5px] h-2.5 w-2.5 rounded-full border-2 border-[#0a84ff] bg-white" />
+                <span className="absolute -right-[5px] -top-[5px] h-2.5 w-2.5 rounded-full border-2 border-[#0a84ff] bg-white" />
+                {!selectedSnap.isSvg ? (
+                  <button
+                    type="button"
+                    aria-label="Resize element"
+                    onPointerDown={handleResizeStart}
+                    style={{ pointerEvents: "auto" }}
+                    className="absolute -bottom-[5px] -right-[5px] h-2.5 w-2.5 cursor-nwse-resize rounded-full border-2 border-[#0a84ff] bg-white"
+                  />
+                ) : (
+                  <span className="absolute -bottom-[5px] -right-[5px] h-2.5 w-2.5 rounded-full border-2 border-[#0a84ff] bg-white" />
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Right Floating Glass Contextual Inspector (270px) */}
+          <aside className={`hidden max-h-full w-[270px] shrink-0 flex-col gap-[18px] overflow-y-auto rounded-[24px] p-5 md:flex ${presGlass}`}>
+            {selectedSnap && isPresShapeSelected ? (
+              <>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-[13px] font-semibold text-white">Fill</h2>
+                    <button
+                      type="button"
+                      onClick={() => selectElement(null)}
+                      title="Deselect"
+                      className="rounded-full p-1 text-[#71717a] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {presSwatches.map(hex => {
+                      const curHex = selectedSnap.isSvg ? selectedSnap.svgFill : selectedSnap.bgColor;
+                      const active = curHex.toLowerCase() === hex.toLowerCase() && !selectedSnap.transparentBg;
+                      return (
+                        <button
+                          key={hex}
+                          type="button"
+                          aria-label={`Fill ${hex}`}
+                          onClick={() =>
+                            applyElementMutation(el => {
+                              if (selectedSnap.isSvg) el.setAttribute("fill", hex);
+                              else (el as HTMLElement).style.background = hex;
+                            })
+                          }
+                          className={`h-[30px] w-[30px] rounded-full transition cursor-pointer ${
+                            active
+                              ? "ring-2 ring-[#0a84ff] ring-offset-2 ring-offset-[#121216]"
+                              : "ring-1 ring-white/[0.22] hover:scale-105"
+                          }`}
+                          style={{ background: hex }}
+                        />
+                      );
+                    })}
+                    <label
+                      title="Custom fill color"
+                      className="relative flex h-[30px] w-[30px] cursor-pointer items-center justify-center overflow-hidden rounded-full ring-1 ring-white/[0.25]"
+                      style={{
+                        background:
+                          "conic-gradient(#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff3b30)"
+                      }}
+                    >
+                      <input
+                        type="color"
+                        value={selectedSnap.isSvg ? selectedSnap.svgFill : selectedSnap.bgColor}
+                        onChange={e =>
+                          applyElementMutation(el => {
+                            if (selectedSnap.isSvg) el.setAttribute("fill", e.target.value);
+                            else (el as HTMLElement).style.background = e.target.value;
+                          })
+                        }
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {!selectedSnap.isSvg && (
+                  <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#f5f5f7]">
+                    <span className="flex items-center justify-between">
+                      <span>Corner radius</span>
+                      <span className="font-mono text-[12px] text-[#a1a1aa] tabular-nums">{selectedSnap.borderRadius} px</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={160}
+                      value={selectedSnap.borderRadius}
+                      onChange={e =>
+                        applyElementMutation(el => {
+                          (el as HTMLElement).style.borderRadius = `${e.target.value}px`;
+                        })
+                      }
+                      className="w-full accent-[#0a84ff] cursor-pointer"
+                    />
+                  </label>
+                )}
+
+                <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#f5f5f7]">
+                  <span className="flex items-center justify-between">
+                    <span>Border</span>
+                    <span className="font-mono text-[12px] text-[#a1a1aa] tabular-nums">
+                      {selectedSnap.isSvg ? selectedSnap.svgStrokeWidth : selectedSnap.borderWidth} px
+                    </span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={selectedSnap.isSvg ? 60 : 24}
+                    value={selectedSnap.isSvg ? selectedSnap.svgStrokeWidth : selectedSnap.borderWidth}
+                    onChange={e =>
+                      applyElementMutation(el => {
+                        const w = Number(e.target.value);
+                        if (selectedSnap.isSvg) {
+                          el.setAttribute("stroke-width", String(w));
+                        } else {
+                          (el as HTMLElement).style.border = w > 0 ? `${w}px solid ${selectedSnap.borderColor}` : "none";
+                        }
+                      })
+                    }
+                    className="w-full accent-[#0a84ff] cursor-pointer"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#f5f5f7]">
+                  <span className="flex items-center justify-between">
+                    <span>Opacity</span>
+                    <span className="font-mono text-[12px] text-[#a1a1aa] tabular-nums">{selectedSnap.opacity}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={5}
+                    max={100}
+                    value={selectedSnap.opacity}
+                    onChange={e =>
+                      applyElementMutation(el => {
+                        (el as HTMLElement).style.opacity = String(Number(e.target.value) / 100);
+                      })
+                    }
+                    className="w-full accent-[#0a84ff] cursor-pointer"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={handleDeleteSelected}
+                  className="inline-flex h-[36px] w-full items-center justify-center gap-2 rounded-full bg-white/[0.11] text-[13px] font-medium text-[#f5f5f7] transition hover:bg-[#ff3b30]/25 hover:text-[#ff6961] cursor-pointer"
+                >
+                  <Trash2 className="h-[15px] w-[15px]" />
+                  Delete shape
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPresAdvancedOpen(v => !v)}
+                  className="inline-flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-[#a1a1aa] hover:text-white cursor-pointer"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  {presAdvancedOpen ? "Hide layer options" : "More options"}
+                </button>
+
+                {presAdvancedOpen && (
+                  <div className="space-y-3 border-t border-white/[0.08] pt-3">
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleDuplicateSelected}
+                        className="h-8 rounded-full bg-white/[0.08] text-[11px] font-medium text-white hover:bg-white/[0.14] cursor-pointer"
+                      >
+                        Copy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleZOrder("front")}
+                        className="h-8 rounded-full bg-white/[0.08] text-[11px] font-medium text-white hover:bg-white/[0.14] cursor-pointer"
+                      >
+                        Front
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleZOrder("back")}
+                        className="h-8 rounded-full bg-white/[0.08] text-[11px] font-medium text-white hover:bg-white/[0.14] cursor-pointer"
+                      >
+                        Back
+                      </button>
+                    </div>
+                    <label className="flex items-center justify-between text-[12px] text-[#a1a1aa]">
+                      <span>Border color</span>
+                      <input
+                        type="color"
+                        value={selectedSnap.isSvg ? selectedSnap.svgStroke : selectedSnap.borderColor}
+                        onChange={e =>
+                          applyElementMutation(el => {
+                            if (selectedSnap.isSvg) el.setAttribute("stroke", e.target.value);
+                            else (el as HTMLElement).style.borderColor = e.target.value;
+                          })
+                        }
+                        className="h-6 w-8 cursor-pointer rounded border border-white/[0.12] bg-transparent"
+                      />
+                    </label>
+                    {!selectedSnap.isSvg && (
+                      <label className="flex flex-col gap-1 text-[12px] text-[#a1a1aa]">
+                        <span className="flex justify-between">
+                          <span>Rotation</span>
+                          <span className="font-mono tabular-nums">{selectedSnap.rotateDeg}°</span>
+                        </span>
+                        <input
+                          type="range"
+                          min={-180}
+                          max={180}
+                          value={selectedSnap.rotateDeg}
+                          onChange={e =>
+                            applyElementMutation(el => {
+                              const h = el as HTMLElement;
+                              const rest = (h.style.transform || "").replace(/rotate\([^)]*\)/g, "").trim();
+                              h.style.transform = `${rest} rotate(${e.target.value}deg)`.trim();
+                            })
+                          }
+                          className="w-full accent-[#0a84ff] cursor-pointer"
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : selectedSnap ? (
+              <>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-[13px] font-semibold text-white">Typography</h2>
+                    <button
+                      type="button"
+                      onClick={() => selectElement(null)}
+                      title="Deselect"
+                      className="rounded-full p-1 text-[#71717a] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {presSwatches.map(hex => {
+                      const active = selectedSnap.color.toLowerCase() === hex.toLowerCase();
+                      return (
+                        <button
+                          key={hex}
+                          type="button"
+                          aria-label={`Color ${hex}`}
+                          onClick={() =>
+                            applyElementMutation(el => {
+                              (el as HTMLElement).style.color = hex;
+                            })
+                          }
+                          className={`h-[30px] w-[30px] rounded-full transition cursor-pointer ${
+                            active
+                              ? "ring-2 ring-[#0a84ff] ring-offset-2 ring-offset-[#121216]"
+                              : "ring-1 ring-white/[0.22] hover:scale-105"
+                          }`}
+                          style={{ background: hex }}
+                        />
+                      );
+                    })}
+                    <label
+                      title="Custom text color"
+                      className="relative flex h-[30px] w-[30px] cursor-pointer items-center justify-center overflow-hidden rounded-full ring-1 ring-white/[0.25]"
+                      style={{
+                        background:
+                          "conic-gradient(#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff3b30)"
+                      }}
+                    >
+                      <input
+                        type="color"
+                        value={selectedSnap.color}
+                        onChange={e =>
+                          applyElementMutation(el => {
+                            (el as HTMLElement).style.color = e.target.value;
+                          })
+                        }
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <textarea
+                  rows={2}
+                  value={selectedSnap.text}
+                  onChange={e =>
+                    applyElementMutation(el => {
+                      (el as HTMLElement).innerText = e.target.value;
+                    })
+                  }
+                  className="w-full rounded-xl border border-white/[0.10] bg-black/40 p-2.5 text-[12.5px] text-white focus:border-[#0a84ff]/60 focus:outline-none"
+                />
+
+                <select
+                  value={EDITOR_FONTS.includes(selectedSnap.fontFamily as (typeof EDITOR_FONTS)[number]) ? selectedSnap.fontFamily : "Inter"}
+                  onChange={e =>
+                    applyElementMutation(el => {
+                      (el as HTMLElement).style.fontFamily = `'${e.target.value}', sans-serif`;
+                    })
+                  }
+                  className="h-9 w-full rounded-xl border border-white/[0.10] bg-black/40 px-2.5 text-[12.5px] text-white focus:border-[#0a84ff]/60 focus:outline-none"
+                >
+                  {EDITOR_FONTS.map(f => (
+                    <option key={f} value={f}>{f}</option>
+                  ))}
+                </select>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1 text-[11px] text-[#a1a1aa]">
+                    <span>Size (px)</span>
+                    <input
+                      type="number"
+                      min={6}
+                      max={420}
+                      value={selectedSnap.fontSize}
+                      onChange={e =>
+                        applyElementMutation(el => {
+                          const px = Number(e.target.value) || 24;
+                          (el as HTMLElement).style.fontSize = `${((px / 1280) * 100).toFixed(2)}cqw`;
+                        })
+                      }
+                      className="h-8 w-full rounded-lg border border-white/[0.10] bg-black/40 px-2 font-mono text-[12px] text-white"
+                    />
+                  </label>
+                  <label className="space-y-1 text-[11px] text-[#a1a1aa]">
+                    <span>Weight</span>
+                    <select
+                      value={selectedSnap.fontWeight}
+                      onChange={e =>
+                        applyElementMutation(el => {
+                          (el as HTMLElement).style.fontWeight = e.target.value;
+                        })
+                      }
+                      className="h-8 w-full rounded-lg border border-white/[0.10] bg-black/40 px-2 font-mono text-[12px] text-white"
+                    >
+                      {[300, 400, 500, 600, 700, 800, 900].map(w => (
+                        <option key={w} value={w}>{w}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  {(["left", "center", "right"] as const).map(al => {
+                    const Icon = al === "left" ? AlignLeft : al === "center" ? AlignCenter : AlignRight;
+                    return (
+                      <button
+                        key={al}
+                        type="button"
+                        onClick={() =>
+                          applyElementMutation(el => {
+                            (el as HTMLElement).style.textAlign = al;
+                          })
+                        }
+                        className={`flex h-8 flex-1 items-center justify-center rounded-lg transition cursor-pointer ${
+                          selectedSnap.textAlign === al
+                            ? "bg-[#0a84ff]/25 text-white ring-1 ring-[#0a84ff]/60"
+                            : "bg-white/[0.06] text-[#a1a1aa] hover:text-white"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyElementMutation(el => {
+                        (el as HTMLElement).style.textTransform = selectedSnap.textTransform === "uppercase" ? "none" : "uppercase";
+                      })
+                    }
+                    className={`flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      selectedSnap.textTransform === "uppercase"
+                        ? "bg-[#0a84ff]/25 text-white ring-1 ring-[#0a84ff]/60"
+                        : "bg-white/[0.06] text-[#a1a1aa] hover:text-white"
+                    }`}
+                  >
+                    AA
+                  </button>
+                </div>
+
+                <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#f5f5f7]">
+                  <span className="flex items-center justify-between">
+                    <span>Opacity</span>
+                    <span className="font-mono text-[12px] text-[#a1a1aa] tabular-nums">{selectedSnap.opacity}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={5}
+                    max={100}
+                    value={selectedSnap.opacity}
+                    onChange={e =>
+                      applyElementMutation(el => {
+                        (el as HTMLElement).style.opacity = String(Number(e.target.value) / 100);
+                      })
+                    }
+                    className="w-full accent-[#0a84ff] cursor-pointer"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={handleDeleteSelected}
+                  className="inline-flex h-[36px] w-full items-center justify-center gap-2 rounded-full bg-white/[0.11] text-[13px] font-medium text-[#f5f5f7] transition hover:bg-[#ff3b30]/25 hover:text-[#ff6961] cursor-pointer"
+                >
+                  <Trash2 className="h-[15px] w-[15px]" />
+                  Delete text
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="space-y-3">
+                  <h2 className="text-[13px] font-semibold text-white">Slide background</h2>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {presSwatches.map(hex => {
+                      const active = activeSlideBg.toLowerCase() === hex.toLowerCase();
+                      return (
+                        <button
+                          key={hex}
+                          type="button"
+                          aria-label={`Background ${hex}`}
+                          onClick={() => {
+                            const root = getEditableRoot();
+                            if (!root) return;
+                            root.style.background = hex;
+                            syncDomToState(true);
+                          }}
+                          className={`h-[30px] w-[30px] rounded-full transition cursor-pointer ${
+                            active
+                              ? "ring-2 ring-[#0a84ff] ring-offset-2 ring-offset-[#121216]"
+                              : "ring-1 ring-white/[0.22] hover:scale-105"
+                          }`}
+                          style={{ background: hex }}
+                        />
+                      );
+                    })}
+                    <label
+                      title="Custom slide background"
+                      className="relative flex h-[30px] w-[30px] cursor-pointer items-center justify-center overflow-hidden rounded-full ring-1 ring-white/[0.25]"
+                      style={{
+                        background:
+                          "conic-gradient(#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff3b30)"
+                      }}
+                    >
+                      <input
+                        type="color"
+                        value={activeSlideBg}
+                        onChange={e => {
+                          const root = getEditableRoot();
+                          if (!root) return;
+                          root.style.background = e.target.value;
+                          syncDomToState(true);
+                        }}
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 border-t border-white/[0.08] pt-4 text-[12px]">
+                  <div className="font-semibold text-white">
+                    Slide {safeSlideIdx + 1} of {activeDeckSlides.length}
+                  </div>
+                  <div className="text-[#a1a1aa]">{activeSlide.layoutLabel}</div>
+                </div>
+
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSlideAction("duplicate")}
+                    className="inline-flex h-[34px] w-full items-center justify-center gap-2 rounded-full bg-white/[0.10] text-[12.5px] font-medium text-white hover:bg-white/[0.16] cursor-pointer"
+                  >
+                    <Copy className="h-3.5 w-3.5" /> Duplicate slide
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddBlankSlide}
+                    className="inline-flex h-[34px] w-full items-center justify-center gap-2 rounded-full bg-white/[0.07] text-[12.5px] font-medium text-[#e5e5ea] hover:bg-white/[0.13] cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add blank slide
+                  </button>
+                  <button
+                    type="button"
+                    disabled={activeDeckSlides.length <= 1}
+                    onClick={() => handleSlideAction("delete")}
+                    className="inline-flex h-[34px] w-full items-center justify-center gap-2 rounded-full bg-white/[0.05] text-[12.5px] font-medium text-[#a1a1aa] hover:bg-[#ff3b30]/20 hover:text-[#ff6961] disabled:opacity-30 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete slide
+                  </button>
+                </div>
+
+                <p className="mt-auto text-[11px] leading-relaxed text-[#71717a]">{status}</p>
+              </>
+            )}
+          </aside>
+        </main>
+
+        {/* 3. BOTTOM FLOATING GLASS DOCK (Themes / Slides Switcher) */}
+        <section className={`relative z-20 mx-4 mb-4 flex shrink-0 flex-col gap-3 rounded-[24px] px-5 py-3.5 sm:mx-6 sm:mb-5 ${presGlass}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPresDockView("themes")}
+              className={`inline-flex h-[34px] items-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition cursor-pointer ${
+                presDockView === "themes"
+                  ? "bg-white/[0.15] text-white"
+                  : "text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white"
+              }`}
+            >
+              Presentations {PRESENTATION_DECKS_22.length}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCollection("broadcast");
+                selectElement(null);
+              }}
+              className="inline-flex h-[34px] items-center rounded-full px-3.5 text-[13px] font-medium text-[#a1a1aa] whitespace-nowrap transition hover:bg-white/[0.08] hover:text-white cursor-pointer"
+            >
+              Broadcast {BROADCAST_OVERLAYS_25.length}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCollection("church");
+                selectElement(null);
+              }}
+              className="hidden h-[34px] items-center rounded-full px-3.5 text-[13px] font-medium text-[#a1a1aa] whitespace-nowrap transition hover:bg-white/[0.08] hover:text-white sm:inline-flex cursor-pointer"
+            >
+              Church {allChurchAndCustom.length}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCollection("sports");
+                selectElement(null);
+              }}
+              className="hidden h-[34px] items-center rounded-full px-3.5 text-[13px] font-medium text-[#a1a1aa] whitespace-nowrap transition hover:bg-white/[0.08] hover:text-white md:inline-flex cursor-pointer"
+            >
+              Sports &amp; Events {SPORTS_EVENTS_DESIGNS_15.length}
+            </button>
+
+            <span className="flex-1" />
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Previous slide"
+                disabled={safeSlideIdx === 0}
+                onClick={() => {
+                  setActiveSlideIdx(i => Math.max(0, i - 1));
+                  selectElement(null);
+                }}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.09] hover:text-white disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPresDockView(v => (v === "slides" ? "themes" : "slides"))}
+                title="Toggle between all deck themes and this deck's slides"
+                className={`inline-flex h-[34px] items-center gap-[7px] rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition cursor-pointer ${
+                  presDockView === "slides"
+                    ? "bg-white/[0.15] text-white"
+                    : "text-[#e5e5ea] hover:bg-white/[0.08]"
+                }`}
+              >
+                <Presentation className="h-[15px] w-[15px]" />
+                Slide {safeSlideIdx + 1} of {activeDeckSlides.length}
+              </button>
+              <button
+                type="button"
+                aria-label="Next slide"
+                disabled={safeSlideIdx >= activeDeckSlides.length - 1}
+                onClick={() => {
+                  setActiveSlideIdx(i => Math.min(activeDeckSlides.length - 1, i + 1));
+                  selectElement(null);
+                }}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.09] hover:text-white disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+
+              {presSearchOpen ? (
+                <div className="flex h-[34px] items-center gap-1.5 rounded-full bg-white/[0.11] px-3">
+                  <Search className="h-3.5 w-3.5 text-[#a1a1aa]" />
+                  <input
+                    autoFocus
+                    value={query}
+                    onChange={e => {
+                      setQuery(e.target.value);
+                      setPresDockView("themes");
+                    }}
+                    placeholder="Search 102 themes…"
+                    className="w-36 bg-transparent text-[12.5px] text-white placeholder:text-[#8e8e93] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setPresSearchOpen(false);
+                    }}
+                    className="text-[#a1a1aa] hover:text-white cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPresSearchOpen(true);
+                    setPresDockView("themes");
+                  }}
+                  className="inline-flex h-[34px] items-center gap-[7px] rounded-full bg-white/[0.11] px-3.5 text-[13px] font-medium text-white whitespace-nowrap transition hover:bg-white/[0.17] cursor-pointer"
+                >
+                  <Search className="h-[15px] w-[15px]" />
+                  <span className="hidden sm:inline">Search themes</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex gap-[18px] overflow-x-auto pb-1">
+            {presDockView === "themes"
+              ? filteredDecks.map(deck => {
+                  const isActive = deck.id === activeDeck.id;
+                  const firstSlide = (savedBundle.decks[deck.id] ?? deck.slides)[0];
+                  return (
+                    <button
+                      key={deck.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDeckId(deck.id);
+                        setActiveSlideIdx(0);
+                        selectElement(null);
+                      }}
+                      className="flex w-[176px] shrink-0 flex-col gap-1.5 text-left transition cursor-pointer group"
+                    >
+                      <div
+                        className={`w-[176px] overflow-hidden rounded-[10px] transition ${
+                          isActive
+                            ? "ring-2 ring-[#ff3746] ring-offset-2 ring-offset-[#121216]"
+                            : "ring-1 ring-white/[0.10] group-hover:ring-white/[0.32]"
+                        }`}
+                      >
+                        <PresentationIdeaPreview
+                          item={deck}
+                          slideHtmlOverride={firstSlide?.html}
+                          className="w-[176px]"
+                        />
+                      </div>
+                      <span className={`truncate text-[12px] font-medium ${isActive ? "text-white" : "text-[#c7c7cc] group-hover:text-white"}`}>
+                        {deck.name}
+                      </span>
+                    </button>
+                  );
+                })
+              : activeDeckSlides.map((sl, idx) => {
+                  const isActive = idx === safeSlideIdx;
+                  return (
+                    <button
+                      key={sl.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveSlideIdx(idx);
+                        selectElement(null);
+                      }}
+                      className="flex w-[176px] shrink-0 flex-col gap-1.5 text-left transition cursor-pointer group"
+                    >
+                      <div
+                        className={`w-[176px] overflow-hidden rounded-[10px] transition ${
+                          isActive
+                            ? "ring-2 ring-[#0a84ff] ring-offset-2 ring-offset-[#121216]"
+                            : "ring-1 ring-white/[0.10] group-hover:ring-white/[0.32]"
+                        }`}
+                      >
+                        <PresentationIdeaPreview
+                          item={activeDeck}
+                          slideHtmlOverride={sl.html}
+                          className="w-[176px]"
+                        />
+                      </div>
+                      <span className={`truncate text-[12px] font-medium ${isActive ? "text-white" : "text-[#c7c7cc] group-hover:text-white"}`}>
+                        {String(idx + 1).padStart(2, "0")} · {sl.layoutLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+
+            <button
+              type="button"
+              onClick={handleAddBlankSlide}
+              className="flex w-[176px] shrink-0 flex-col gap-1.5 text-left transition cursor-pointer group"
+            >
+              <span className="flex h-[99px] w-[176px] items-center justify-center rounded-[10px] border border-white/[0.10] bg-white/[0.06] text-[26px] font-semibold text-[#e5e5ea] transition group-hover:bg-white/[0.12]">
+                +
+              </span>
+              <span className="text-[12px] font-medium text-[#c7c7cc] group-hover:text-white">Blank</span>
+            </button>
+          </div>
+        </section>
+
+        {sharedModals}
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-[calc(100vh-118px)] min-h-[620px] flex-col gap-2 overflow-hidden text-[#f5f5f7]">
       {/* Top Toolbar */}
@@ -1520,47 +2788,7 @@ export function ExactTemplateCollectionsStudio({
           </button>
           <button
             type="button"
-            onClick={() => {
-              // Explicitly flush current live DOM before saving so even mid-edit clicks save cleanly!
-              const outer = artRootRef.current;
-              const liveHtml = outer ? stripEditorAttrs(outer) : activeHtml;
-              let ok = false;
-              let label = "";
-              if (collection === "broadcast") {
-                ok = saveItemToStorage("broadcast", activeBroadcast.id, liveHtml);
-                label = activeBroadcast.fullLabel;
-              } else if (collection === "church") {
-                const payload = { bg: currentChurchBg, html: liveHtml };
-                ok = saveItemToStorage("church", activeChurch.id, payload);
-                label = activeChurch.name;
-              } else if (collection === "sports") {
-                const payload = { vars: currentSportsVars, html: liveHtml };
-                ok = saveItemToStorage("sports", activeSports.id, payload);
-                label = activeSports.name;
-              } else {
-                const slides = [...activeDeckSlides];
-                slides[safeSlideIdx] = { ...slides[safeSlideIdx], html: liveHtml };
-                ok = saveItemToStorage("presentations", activeDeck.id, slides);
-                label = `${activeDeck.name} (${slides.length} slides)`;
-              }
-              if (ok) {
-                commitActiveHtml(liveHtml, false);
-                setSaveFeedback("saved");
-                const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-                setStatus(`Saved “${label}” at ${time}. Safe across reloads.`);
-                setTimeout(() => setSaveFeedback("idle"), 2400);
-              } else {
-                // Backup download so work is never lost even if browser storage is full/blocked
-                setSaveFeedback("error");
-                downloadFile(
-                  `${activeEditKey.replace(/[^a-z0-9_-]+/gi, "-")}.drixdesign.json`,
-                  JSON.stringify({ key: activeEditKey, label, html: liveHtml, background: currentChurchBg, vars: currentSportsVars }, null, 2),
-                  "application/json"
-                );
-                setStatus("Browser storage was full/blocked — downloaded a .drixdesign.json backup instead.");
-                setTimeout(() => setSaveFeedback("idle"), 3500);
-              }
-            }}
+            onClick={handleSaveActive}
             className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
               saveFeedback === "saved"
                 ? "border-[#30d158]/50 bg-[#30d158]/20 text-[#30d158]"
@@ -1588,27 +2816,6 @@ export function ExactTemplateCollectionsStudio({
             {copied ? <Check className="h-3.5 w-3.5 text-[#30d158]" /> : <Copy className="h-3.5 w-3.5" />}
             Copy
           </button>
-          {collection === "presentations" && (
-            <>
-              <button
-                type="button"
-                onClick={() => setPresentMode(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.16] cursor-pointer"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-                Present
-              </button>
-              <button
-                type="button"
-                onClick={handleExportPptx}
-                disabled={exportingPptx}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.07] px-2.5 text-[11px] font-semibold text-white hover:bg-white/[0.12] disabled:opacity-50 cursor-pointer"
-              >
-                <FileDown className="h-3.5 w-3.5" />
-                {exportingPptx ? "Exporting…" : "Export .PPTX"}
-              </button>
-            </>
-          )}
           <button
             type="button"
             onClick={() => setShowNewPosterModal(true)}
@@ -1698,32 +2905,6 @@ export function ExactTemplateCollectionsStudio({
           </div>
 
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5">
-            {collection === "presentations" &&
-              filteredDecks.map(deck => {
-                const selected = deck.id === activeDeck.id;
-                const firstSlide = (savedBundle.decks[deck.id] ?? deck.slides)[0];
-                return (
-                  <button
-                    key={deck.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedDeckId(deck.id);
-                      setActiveSlideIdx(0);
-                      selectElement(null);
-                    }}
-                    className={`block w-full overflow-hidden rounded-xl border p-1.5 text-left transition cursor-pointer ${
-                      selected ? "border-[#ff3746]/55 bg-[#d11a2a]/12" : "border-white/[0.08] bg-white/[0.025] hover:border-white/[0.16]"
-                    }`}
-                  >
-                    <PresentationIdeaPreview item={deck} slideHtmlOverride={firstSlide?.html} className="w-full rounded-lg" />
-                    <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5">
-                      <span className="truncate text-[11px] font-medium text-[#f5f5f7]">{deck.fullLabel}</span>
-                      <span className="shrink-0 font-mono text-[9.5px] text-[#71717a]">{(savedBundle.decks[deck.id] ?? deck.slides).length} sl</span>
-                    </div>
-                  </button>
-                );
-              })}
-
             {collection === "broadcast" &&
               filteredBroadcast.map(item => (
                 <button
@@ -1887,64 +3068,41 @@ export function ExactTemplateCollectionsStudio({
               ref={canvasFitRef}
               className="relative flex h-full w-full items-center justify-center overflow-hidden"
             >
-              {collection === "presentations" ? (
+              <div
+                className="relative shrink-0 overflow-hidden rounded-md border border-white/[0.12] shadow-2xl"
+                style={{
+                  width: Math.max(100, artWidth * canvasScale),
+                  height: Math.max(100, artHeight * canvasScale),
+                  ...bgPreviewStyle
+                }}
+              >
                 <div
-                  className="drix-pi-slide relative shrink-0 overflow-hidden rounded-lg border border-white/[0.12] shadow-2xl"
+                  ref={artRootRef}
+                  id={collection === "sports" ? activeSports.domId : undefined}
+                  className={
+                    collection === "broadcast"
+                      ? `drix-bo-stage${animateKey > 0 ? " animate" : ""}`
+                      : collection === "church"
+                      ? "drix-ch-art"
+                      : "drix-se-root d"
+                  }
                   style={{
-                    width: Math.max(160, 1280 * canvasScale),
-                    height: Math.max(90, 720 * canvasScale)
+                    width: artWidth,
+                    height: artHeight,
+                    transform: `scale(${canvasScale})`,
+                    transformOrigin: "0 0",
+                    ...(collection === "church" ? { background: currentChurchBg } : {}),
+                    ...(collection === "sports"
+                      ? ({
+                          "--bg": currentSportsVars.bg,
+                          "--ink": currentSportsVars.ink,
+                          "--ac": currentSportsVars.ac,
+                          "--on": currentSportsVars.on
+                        } as React.CSSProperties)
+                      : {})
                   }}
-                >
-                  <div
-                    ref={artRootRef}
-                    style={{
-                      position: "absolute",
-                      left: 0,
-                      top: 0,
-                      width: 1280,
-                      height: 720,
-                      transform: `scale(${canvasScale})`,
-                      transformOrigin: "0 0"
-                    }}
-                  />
-                </div>
-              ) : (
-                <div
-                  className="relative shrink-0 overflow-hidden rounded-md border border-white/[0.12] shadow-2xl"
-                  style={{
-                    width: Math.max(100, artWidth * canvasScale),
-                    height: Math.max(100, artHeight * canvasScale),
-                    ...bgPreviewStyle
-                  }}
-                >
-                  <div
-                    ref={artRootRef}
-                    id={collection === "sports" ? activeSports.domId : undefined}
-                    className={
-                      collection === "broadcast"
-                        ? `drix-bo-stage${animateKey > 0 ? " animate" : ""}`
-                        : collection === "church"
-                        ? "drix-ch-art"
-                        : "drix-se-root d"
-                    }
-                    style={{
-                      width: artWidth,
-                      height: artHeight,
-                      transform: `scale(${canvasScale})`,
-                      transformOrigin: "0 0",
-                      ...(collection === "church" ? { background: currentChurchBg } : {}),
-                      ...(collection === "sports"
-                        ? ({
-                            "--bg": currentSportsVars.bg,
-                            "--ink": currentSportsVars.ink,
-                            "--ac": currentSportsVars.ac,
-                            "--on": currentSportsVars.on
-                          } as React.CSSProperties)
-                        : {})
-                    }}
-                  />
-                </div>
-              )}
+                />
+              </div>
             </div>
 
             {/* Live Selection Outline + Corner Resize Handle */}
@@ -1976,82 +3134,6 @@ export function ExactTemplateCollectionsStudio({
               </div>
             )}
           </div>
-
-          {/* 10-Slide Deck Filmstrip (Presentations Only) */}
-          {collection === "presentations" && (
-            <div className="border-t border-white/[0.08] bg-white/[0.02] px-3 py-2">
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-[10.5px]">
-                <span className="font-mono uppercase tracking-[0.14em] text-[#a1a1aa]">
-                  {activeDeck.name} · {activeDeckSlides.length} Slides
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => handleSlideAction("left")}
-                    disabled={safeSlideIdx === 0}
-                    title="Move slide left"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/[0.08] text-[#a1a1aa] hover:text-white disabled:opacity-30 cursor-pointer"
-                  >
-                    <ArrowLeft className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSlideAction("right")}
-                    disabled={safeSlideIdx >= activeDeckSlides.length - 1}
-                    title="Move slide right"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/[0.08] text-[#a1a1aa] hover:text-white disabled:opacity-30 cursor-pointer"
-                  >
-                    <ArrowRight className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSlideAction("duplicate")}
-                    className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.08] px-2 text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
-                  >
-                    <Copy className="h-3 w-3" /> Dup
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSlideAction("add")}
-                    className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.08] px-2 text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
-                  >
-                    <Plus className="h-3 w-3" /> Slide
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSlideAction("delete")}
-                    disabled={activeDeckSlides.length <= 1}
-                    className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.08] px-2 text-[#ff453a] hover:bg-[#ff453a]/10 disabled:opacity-30 cursor-pointer"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {activeDeckSlides.map((sl, idx) => (
-                  <button
-                    key={sl.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveSlideIdx(idx);
-                      selectElement(null);
-                    }}
-                    className={`w-28 shrink-0 overflow-hidden rounded-lg border p-1 transition cursor-pointer ${
-                      idx === safeSlideIdx
-                        ? "border-[#ff3746] bg-[#d11a2a]/15"
-                        : "border-white/[0.08] bg-white/[0.03] hover:border-white/[0.2]"
-                    }`}
-                  >
-                    <PresentationIdeaPreview item={activeDeck} slideHtmlOverride={sl.html} className="w-full rounded" />
-                    <div className="mt-1 flex items-center justify-between px-0.5 text-[9px] text-[#a1a1aa]">
-                      <span className="font-mono font-semibold">{String(idx + 1).padStart(2, "0")}</span>
-                      <span className="truncate">{sl.layoutLabel}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           <div className="border-t border-white/[0.06] px-4 py-1 text-[10.5px] text-[#71717a]">{status}</div>
         </main>
@@ -2163,8 +3245,7 @@ export function ExactTemplateCollectionsStudio({
                               applyElementMutation(el => {
                                 const h = el as HTMLElement;
                                 const px = Number(e.target.value) || 24;
-                                h.style.fontSize =
-                                  collection === "presentations" ? `${((px / 1280) * 100).toFixed(2)}cqw` : `${px}px`;
+                                h.style.fontSize = `${px}px`;
                               })
                             }
                             className="h-7 w-full rounded-md border border-white/[0.08] bg-black/40 px-2 font-mono text-[11px] text-white"
@@ -2469,152 +3550,7 @@ export function ExactTemplateCollectionsStudio({
         </aside>
       </div>
 
-      {/* Fullscreen Slideshow Modal */}
-      {presentMode && collection === "presentations" && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/95 p-4 backdrop-blur-xl">
-          <div className="mb-3 flex items-center justify-between text-xs text-[#a1a1aa]">
-            <span className="font-semibold text-white">
-              {activeDeck.name} — Slide {safeSlideIdx + 1} of {activeDeckSlides.length} ({activeSlide.layoutLabel})
-            </span>
-            <button
-              type="button"
-              onClick={() => setPresentMode(false)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.06] px-3 text-white hover:bg-white/[0.12] cursor-pointer"
-            >
-              <Minimize2 className="h-3.5 w-3.5" /> Exit (Esc)
-            </button>
-          </div>
-          <div className="flex flex-1 items-center justify-center">
-            <PresentationIdeaPreview
-              item={activeDeck}
-              slideHtmlOverride={activeSlide.html}
-              className="max-h-[82vh] w-full max-w-[1400px] rounded-xl border border-white/[0.12] shadow-2xl"
-            />
-          </div>
-          <div className="mt-3 flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => setActiveSlideIdx(i => Math.max(0, i - 1))}
-              disabled={safeSlideIdx === 0}
-              className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-4 text-xs text-white disabled:opacity-30 cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" /> Previous
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSlideIdx(i => Math.min(activeDeckSlides.length - 1, i + 1))}
-              disabled={safeSlideIdx >= activeDeckSlides.length - 1}
-              className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#d11a2a] px-4 text-xs font-semibold text-white disabled:opacity-30 cursor-pointer"
-            >
-              Next <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* + New Poster / Overlay Creator Modal */}
-      {showNewPosterModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
-          <div className="glass-panel w-full max-w-md space-y-4 rounded-2xl p-5 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-white">Create New Poster / Overlay</h2>
-                <p className="text-[11px] text-[#a1a1aa]">Exact HTML/SVG artboard — editable, exportable &amp; Live Studio ready</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowNewPosterModal(false)}
-                className="rounded-lg p-1.5 text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <label className="block space-y-1 text-[#a1a1aa]">
-                <span>Design Name</span>
-                <input
-                  value={newPosterName}
-                  onChange={e => setNewPosterName(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-white/[0.1] bg-black/40 px-3 text-white outline-none focus:border-[#ff3746]/55"
-                />
-              </label>
-              <label className="block space-y-1 text-[#a1a1aa]">
-                <span>Format &amp; Dimensions</span>
-                <select
-                  value={newPosterFormat}
-                  onChange={e => setNewPosterFormat(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-white/[0.1] bg-black/40 px-2.5 text-white outline-none focus:border-[#ff3746]/55"
-                >
-                  <option value="1240x1754">A4 Portrait Poster · 1240×1754</option>
-                  <option value="1754x1240">A4 Landscape Poster · 1754×1240</option>
-                  <option value="1080x1350">Portrait 4:5 · 1080×1350</option>
-                  <option value="1080x1920">Story / Reel 9:16 · 1080×1920</option>
-                  <option value="1080x1080">Square Post 1:1 · 1080×1080</option>
-                  <option value="1920x1080">16:9 Screen / Broadcast Overlay · 1920×1080</option>
-                  <option value="1200x628">Wide Banner 1.91:1 · 1200×628</option>
-                </select>
-              </label>
-              <label className="block space-y-1 text-[#a1a1aa]">
-                <span>Starting Style</span>
-                <select
-                  value={newPosterStyle}
-                  onChange={e => {
-                    const next = e.target.value as typeof newPosterStyle;
-                    setNewPosterStyle(next);
-                    if (next === "broadcast") setNewPosterFormat("1920x1080");
-                  }}
-                  className="h-9 w-full rounded-lg border border-white/[0.1] bg-black/40 px-2.5 text-white outline-none focus:border-[#ff3746]/55"
-                >
-                  <option value="swiss">Bold Swiss Poster</option>
-                  <option value="sports">Matchday / Sports Flyer</option>
-                  <option value="church">Church / Ministry Arch</option>
-                  <option value="broadcast">Transparent Broadcast Overlay (Camera Clear)</option>
-                  <option value="blank">Blank Canvas</option>
-                </select>
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[#a1a1aa]">
-                  <span>Background</span>
-                  <input
-                    type="color"
-                    disabled={newPosterStyle === "broadcast"}
-                    value={newPosterBg}
-                    onChange={e => setNewPosterBg(e.target.value)}
-                    className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent disabled:opacity-40"
-                  />
-                </label>
-                <label className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[#a1a1aa]">
-                  <span>Accent</span>
-                  <input
-                    type="color"
-                    value={newPosterAccent}
-                    onChange={e => setNewPosterAccent(e.target.value)}
-                    className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent"
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowNewPosterModal(false)}
-                className="h-9 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleCreateNewPoster}
-                className="h-9 rounded-lg bg-[#d11a2a] px-4 text-xs font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
-              >
-                Create &amp; Edit
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {sharedModals}
     </div>
   );
 }
