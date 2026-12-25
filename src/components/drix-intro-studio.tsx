@@ -131,25 +131,6 @@ export function DrixIntroStudio() {
     }
   }, []);
 
-  const stageWrapRef = useRef<HTMLDivElement>(null);
-  const [frameSize, setFrameSize] = useState<{ w: number; h: number }>({ w: 800, h: 450 });
-
-  useEffect(() => {
-    const el = stageWrapRef.current;
-    if (!el) return;
-    const measure = () => {
-      const r = el.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) return;
-      const w = Math.min(r.width, (r.height * 16) / 9);
-      const h = (w * 9) / 16;
-      setFrameSize({ w: Math.max(240, Math.floor(w)), h: Math.max(135, Math.floor(h)) });
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   const pushToFrame = useCallback(
     (index: number, state: IntroEditState, opts?: { restart?: boolean; paused?: boolean; scrubTime?: number | null }) => {
       frameRef.current?.contentWindow?.postMessage(
@@ -429,20 +410,15 @@ export function DrixIntroStudio() {
           </div>
 
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[rgba(6,6,9,0.52)] p-4">
-            <div ref={stageWrapRef} className="flex h-full w-full items-center justify-center overflow-hidden">
-              <div
-                className="relative shrink-0 overflow-hidden rounded-lg border border-white/[0.12] bg-black shadow-2xl"
-                style={{ width: frameSize.w, height: frameSize.h }}
-              >
-                <iframe
-                  ref={frameRef}
-                  title="DrixStudio animated intro preview"
-                  src="/drix-intros/index.html"
-                  onLoad={() => pushToFrame(active, edit, { restart: true })}
-                  className="block h-full w-full border-0 bg-black"
-                  allow="autoplay"
-                />
-              </div>
+            <div className="w-full max-w-[920px] overflow-hidden rounded-lg border border-white/[0.12] bg-black shadow-2xl">
+              <iframe
+                ref={frameRef}
+                title="DrixStudio animated intro preview"
+                src="/drix-intros/index.html?v=2"
+                onLoad={() => pushToFrame(active, edit, { restart: true })}
+                className="block aspect-video w-full border-0 bg-black"
+                allow="autoplay"
+              />
             </div>
           </div>
 
