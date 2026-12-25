@@ -14,15 +14,13 @@ export function DrixIntroStudio() {
   const [feedback, setFeedback] = useState("Choose an intro, edit its title and preview the silent animation.");
   useEffect(() => {
     frameRef.current?.contentWindow?.postMessage({ type: "select", index: active, title }, "*");
-  }, [active]);
+  }, [active, title]);
   function choose(index: number) {
     setActive(index);
     setTitle(TITLES[index]);
-    frameRef.current?.contentWindow?.postMessage({ type: "select", index, title: TITLES[index] }, "*");
   }
   function updateTitle(value: string) {
     setTitle(value);
-    frameRef.current?.contentWindow?.postMessage({ type: "title", title: value }, "*");
   }
   async function exportSilentVideo() {
     const doc = frameRef.current?.contentDocument;
@@ -69,7 +67,7 @@ export function DrixIntroStudio() {
             <span className="rounded border border-white/10 bg-white/[0.04] px-2 py-1 font-mono text-[10px] text-[#a1a1aa]">1920 × 1080 / 30 FPS</span>
           </div>
           <div className="overflow-hidden rounded-lg border border-white/10 bg-black">
-            <iframe ref={frameRef} title="DrixStudio animated intro preview" src="/drix-intros/index.html" className="block aspect-video w-full" allow="autoplay" />
+            <iframe ref={frameRef} title="DrixStudio animated intro preview" src="/drix-intros/index.html" onLoad={() => frameRef.current?.contentWindow?.postMessage({ type: "select", index: active, title }, "*")} className="block aspect-video w-full" allow="autoplay" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => frameRef.current?.contentWindow?.postMessage({ type: "select", index: active, title }, "*")} className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-xs font-medium text-white hover:bg-white/10"><RotateCcw className="h-3.5 w-3.5" /> Replay preview</button>
