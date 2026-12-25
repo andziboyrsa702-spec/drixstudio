@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseSlideDeckJson, SLIDE_THEMES, SLIDE_TRANSITIONS, validateSlideDeck } from "../slides-engine.js";
 import { PRESENTATION_DECKS_50 } from "../presentations-catalog-50.js";
-import { drawVideoSequenceFrame, VIDEO_CHOREOGRAPHIES, VIDEO_SOUNDTRACKS } from "../video-motion-audio-engine.js";
-import { VIDEO_CATALOG_30 } from "../video-catalog-30.js";
 
 test("presentation catalog ships 50 unique decks (11–21 slides each, >=15 decks w/ 21 slides, transitions & unique photos)", () => {
   assert.equal(PRESENTATION_DECKS_50.length, 50);
@@ -61,63 +59,3 @@ test("presentation catalog ships 50 unique decks (11–21 slides each, >=15 deck
   assert.equal(validateSlideDeck({ invalid: true }), false);
 });
 
-test("video catalog enforces 30/30 UNIQUE designs, 30/30 UNIQUE thematic MP3 tracks, 30 UNIQUE photos and 10–20s runtimes", () => {
-  assert.equal(VIDEO_CATALOG_30.length, 30);
-  assert.equal(VIDEO_CATALOG_30.filter(v => v.kind === "intro").length, 15);
-  assert.equal(VIDEO_CATALOG_30.filter(v => v.kind === "outro").length, 15);
-
-  const ids = new Set(VIDEO_CATALOG_30.map(v => v.id));
-  assert.equal(ids.size, 30, "Every video must have a unique id");
-  const choreos = new Set(VIDEO_CATALOG_30.map(v => v.choreography));
-  assert.equal(choreos.size, 30, `Every single video must have a UNIQUE design/choreography (got ${choreos.size}/30)`);
-  assert.equal(VIDEO_CHOREOGRAPHIES.length, 30, "Must expose all 30 unique video choreographies");
-
-  const tracks = new Set(VIDEO_CATALOG_30.map(v => v.soundtrack));
-  assert.equal(tracks.size, 30, `Every single video must have a UNIQUE thematic MP3 track (got ${tracks.size}/30)`);
-  const realMp3Tracks = VIDEO_SOUNDTRACKS.filter(s => s.file?.endsWith(".mp3"));
-  assert.equal(realMp3Tracks.length, 30, `Expected 30 unique real studio MP3 tracks registered, got ${realMp3Tracks.length}`);
-
-  const seenPhotos = new Set<string>();
-  for (const item of VIDEO_CATALOG_30) {
-    assert.ok(
-      item.durationSec >= 10 && item.durationSec <= 20,
-      `Video ${item.id} duration must be 10–20s, got ${item.durationSec}s`
-    );
-    assert.ok(item.photoSrc && item.photoSrc.startsWith("/templates/photos/"), `Missing photo plate on video ${item.id}`);
-    assert.equal(seenPhotos.has(item.photoSrc), false, `Duplicate photo plate on video ${item.id}: ${item.photoSrc}`);
-    seenPhotos.add(item.photoSrc);
-  }
-
-  const noopCtx = {
-    save: () => {},
-    restore: () => {},
-    translate: () => {},
-    scale: () => {},
-    fillRect: () => {},
-    strokeRect: () => {},
-    beginPath: () => {},
-    closePath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    rect: () => {},
-    clip: () => {},
-    arc: () => {},
-    fill: () => {},
-    stroke: () => {},
-    fillText: () => {},
-    measureText: () => ({ width: 24 }),
-    set fillStyle(_v: string) {},
-    set strokeStyle(_v: string) {},
-    set lineWidth(_v: number) {},
-    set font(_v: string) {},
-    set textAlign(_v: CanvasTextAlign) {},
-    set textBaseline(_v: CanvasTextBaseline) {},
-    set globalAlpha(_v: number) {}
-  } as unknown as CanvasRenderingContext2D;
-
-  for (const item of VIDEO_CATALOG_30) {
-    drawVideoSequenceFrame(noopCtx, item, 1280, 720, 0.2);
-    drawVideoSequenceFrame(noopCtx, item, 1280, 720, item.durationSec * 0.5);
-    drawVideoSequenceFrame(noopCtx, item, 1280, 720, item.durationSec * 0.95);
-  }
-});

@@ -41,8 +41,7 @@ import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 import { PRESENTATION_DECKS_50 } from "@/lib/presentations-catalog-50";
 import { getSlideTheme } from "@/lib/slides-engine";
 import { SlidePreview } from "@/components/slides-studio-client";
-import { VIDEO_CATALOG_30 } from "@/lib/video-catalog-30";
-import { MiniVideoThumb } from "@/components/video-sequences-studio";
+import { DrixIntroStudio } from "@/components/drix-intro-studio";
 import { VectorArtboardPreview } from "@/components/vector-artboard-studio";
 import { VECTOR_ARTBOARD_CATALOG } from "@/lib/vector-artboard-catalog";
 import {
@@ -71,7 +70,6 @@ type DesignDestination =
   | "church"
   | "sports"
   | "intros"
-  | "outros"
   | "posters"
   | "social"
   | "corporate"
@@ -123,8 +121,7 @@ const FORMAT_TILES: Array<{
   { id: "sports", label: "Football & Sports", meta: "15 Exact Designs", icon: Trophy, ratioHint: "A3/9:16" },
   { id: "corporate", label: "Corporate", meta: "16 Vector Artboards", icon: LayoutTemplate, ratioHint: "16:9" },
   { id: "events", label: "Events & Awards", meta: "9 Vector Posters", icon: Calendar, ratioHint: "A4" },
-  { id: "intros", label: "YouTube Intro", meta: "15 intros · 10–15s", icon: Clapperboard, ratioHint: "16:9" },
-  { id: "outros", label: "YouTube Outro", meta: "15 outros · 15–20s", icon: Play, ratioHint: "16:9" },
+  { id: "intros", label: "YouTube Intros", meta: "10 designs · silent", icon: Clapperboard, ratioHint: "16:9" },
   { id: "social", label: "Social & School", meta: "Feed & Story", icon: Share2, ratioHint: "1:1" }
 ];
 
@@ -207,26 +204,6 @@ export function TemplatesClient() {
         return d.name.toLowerCase().includes(q) || d.category.toLowerCase().includes(q) || d.author.toLowerCase().includes(q);
       }),
     [deckCategory, q]
-  );
-
-  const filteredIntros = useMemo(
-    () =>
-      VIDEO_CATALOG_30.filter(v => {
-        if (v.kind !== "intro") return false;
-        if (!q) return true;
-        return v.name.toLowerCase().includes(q) || v.topic.toLowerCase().includes(q) || v.soundtrack.toLowerCase().includes(q);
-      }),
-    [q]
-  );
-
-  const filteredOutros = useMemo(
-    () =>
-      VIDEO_CATALOG_30.filter(v => {
-        if (v.kind !== "outro") return false;
-        if (!q) return true;
-        return v.name.toLowerCase().includes(q) || v.topic.toLowerCase().includes(q) || v.soundtrack.toLowerCase().includes(q);
-      }),
-    [q]
   );
 
   const allLiveTemplates = useMemo(
@@ -420,16 +397,14 @@ export function TemplatesClient() {
           </h1>
           <p className="mt-1.5 text-[13px] text-[#a1a1aa]">
             {destination === "home"
-              ? "Choose a format to browse templates and launch its dedicated workspace — presentations, 10–20s video intros & outros, posters and broadcast graphics."
+              ? "Choose a format to browse templates and launch its dedicated workspace — presentations, animated YouTube intros, posters and broadcast graphics."
               : destination === "library"
-                ? `One unified library (${libraryStats.total} templates) spanning posters, social graphics, presentations, intros, outros, and motion templates.`
+                ? `One unified library (${libraryStats.total} templates) spanning posters, social graphics, presentations, intros, and motion templates.`
                 : destination === "presentations"
                 ? "50 unique editable slide decks with real photography and matte editorial themes — export directly to PowerPoint (.pptx)."
                 : destination === "intros"
-                  ? "15 multi-act YouTube & broadcast intros (10–15s) with real photography and everyday stereo soundtracks."
-                  : destination === "outros"
-                    ? "15 YouTube end screens & cinema credits rolls (15–20s) with embedded stereo audio."
-                    : "Click any template to open and customize inside the DRIX Design Canvas."}
+                  ? "10 animated 16:9 YouTube intros with editable titles and silent 1920 × 1080 exports."
+                  : "Click any template to open and customize inside the DRIX Design Canvas."}
           </p>
 
           <div className="relative mt-5 w-full max-w-xl">
@@ -440,7 +415,7 @@ export function TemplatesClient() {
               onChange={e => setGlobalQuery(e.target.value)}
               placeholder={
                 destination === "home"
-                  ? "Search presentations, YouTube intros, outros, posters, flyers…"
+                  ? "Search presentations, YouTube intros, posters, flyers…"
                   : `Search ${destLabel.toLowerCase()}…`
               }
               className="glass-panel h-11 w-full rounded-xl pl-10 pr-4 text-[13.5px] text-[#f5f5f7] placeholder:text-[#71717a] focus:border-[#ff3746]/50 focus:outline-none"
@@ -495,8 +470,6 @@ export function TemplatesClient() {
             <span>·</span>
             <span>{libraryStats.intros} Intros</span>
             <span>·</span>
-            <span>{libraryStats.outros} Outros</span>
-            <span>·</span>
             <span>{libraryStats.motion} Motion</span>
           </div>
           <button
@@ -524,7 +497,6 @@ export function TemplatesClient() {
                   ["social", `Social (${libraryStats.social})`],
                   ["presentations", `Presentations (${libraryStats.presentations})`],
                   ["intros", `Intros (${libraryStats.intros})`],
-                  ["outros", `Outros (${libraryStats.outros})`],
                   ["motion", `Motion (${libraryStats.motion})`]
                 ] as const
               ).map(([groupKey, label]) => (
@@ -1015,58 +987,15 @@ export function TemplatesClient() {
             </div>
           </section>
 
-          {/* Row 2: YouTube Intros & Outros (10–20s w/ Audio) */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
-                  YouTube Intros &amp; Outros (10–20s)
-                </h2>
-                <p className="text-[12px] text-[#a1a1aa]">Multi-act video openers &amp; end screens with everyday YouTube stereo soundtracks</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openDestination("intros")}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-white/[0.13] cursor-pointer"
-                >
-                  Intros (15)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openDestination("outros")}
-                  className="inline-flex h-8 items-center gap-1 rounded-md bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.07)] cursor-pointer"
-                >
-                  Outros (15) <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
+          {/* DrixStudio animated intro collection */}
+          <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-xl px-4 py-4">
+            <div>
+              <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">DrixStudio Intro Collection</h2>
+              <p className="mt-1 text-[12px] text-[#a1a1aa]">10 original animated openers · 1920 × 1080 · 30 FPS · silent exports</p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[...filteredIntros.slice(0, 3), ...filteredOutros.slice(0, 3)].map(v => (
-                <Link
-                  key={v.id}
-                  href={`/templates/graphics?mode=videos&video=${encodeURIComponent(v.id)}`}
-                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
-                >
-                  <div className="relative overflow-hidden border-b border-white/[0.09]">
-                    <MiniVideoThumb item={v} />
-                    <span className="absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-white">
-                      {v.kind} · {v.durationSec}s
-                    </span>
-                    <span className="absolute right-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] text-[#f5f5f7]">
-                      w/ audio
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                    <div className="min-w-0">
-                      <div className="truncate text-[13px] font-semibold text-white">{v.name}</div>
-                      <div className="text-[10.5px] text-[#a1a1aa]">{v.topic} · {v.soundtrack}</div>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] text-[#a1a1aa]">{v.durationSec}s</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <button type="button" onClick={() => openDestination("intros")} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer">
+              Explore intro templates <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </section>
 
           {/* Row 3: Posters, Social & Broadcast Graphics */}
@@ -1214,65 +1143,8 @@ export function TemplatesClient() {
         </div>
       )}
 
-      {/* ── YOUTUBE INTROS & OUTROS DEDICATED GALLERY (10–20s w/ Audio) ─ */}
-      {(destination === "intros" || destination === "outros") && (
-        <div className="space-y-4">
-          <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => openDestination("intros")}
-                className={`h-8 rounded-lg border px-3.5 text-[12px] font-semibold transition-colors cursor-pointer ${destination === "intros" ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"}`}
-              >
-                YouTube Intros (15 · 10–15s)
-              </button>
-              <button
-                type="button"
-                onClick={() => openDestination("outros")}
-                className={`h-8 rounded-lg border px-3.5 text-[12px] font-semibold transition-colors cursor-pointer ${destination === "outros" ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"}`}
-              >
-                YouTube Outros (15 · 15–20s)
-              </button>
-            </div>
-            <Link
-              href="/templates/graphics?mode=videos"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3.5 text-[12px] font-medium text-white hover:border-[#ff3746]/50"
-            >
-              Open Video Studio
-            </Link>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {(destination === "intros" ? filteredIntros : filteredOutros).map(v => (
-              <Link
-                key={v.id}
-                href={`/templates/graphics?mode=videos&video=${encodeURIComponent(v.id)}`}
-                className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
-              >
-                <div className="relative overflow-hidden border-b border-white/[0.09]">
-                  <MiniVideoThumb item={v} />
-                  <span className="absolute left-2.5 top-2.5 rounded bg-black/80 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-white">
-                    {v.kind} · {v.durationSec}s
-                  </span>
-                  <span className="absolute right-2.5 top-2.5 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] text-[#f5f5f7]">
-                    Stereo Audio
-                  </span>
-                </div>
-                <div className="flex flex-1 flex-col justify-between p-4">
-                  <div>
-                    <h3 className="text-[14px] font-semibold text-white">{v.name}</h3>
-                    <p className="mt-1 truncate text-[11.5px] text-[#a1a1aa]">{v.subtitle}</p>
-                  </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-white/[0.09] pt-2.5 text-[10.5px] text-[#a1a1aa]">
-                    <span>{v.topic} · {v.choreography}</span>
-                    <span className="font-mono">{v.soundtrack}</span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* ── DRIXSTUDIO INTRO COLLECTION ─────────────────────────────── */}
+      {destination === "intros" && <DrixIntroStudio />}
 
       {/* ── POSTERS / SOCIAL / NEWS / EVENTS GRAPHICS GALLERY ────────── */}
       {isGraphicsView && (

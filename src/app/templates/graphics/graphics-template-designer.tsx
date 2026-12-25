@@ -77,7 +77,7 @@ import { DrixFontPicker } from "@/components/drix-font-picker";
 import { LiveGraphicCanvas, type CanvasBackdropMode, type CanvasRenderEngineMode } from "@/components/live-graphic-canvas";
 import { DesignElementsBrowser } from "@/components/design-elements-browser";
 import { SlidesStudioClient } from "@/components/slides-studio-client";
-import { VideoSequencesStudio } from "@/components/video-sequences-studio";
+import { DrixIntroStudio } from "@/components/drix-intro-studio";
 import { VectorArtboardStudio } from "@/components/vector-artboard-studio";
 import { ExactTemplateCollectionsStudio, type ExactCollectionKind } from "@/components/exact-template-collections-studio";
 import { isLegacyTemplateReplaced } from "@/lib/template-replacement-policy";
@@ -405,7 +405,6 @@ export function GraphicsTemplateDesigner({
 }) {
   const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector" | "exact">("graphics");
   const [initialDeckId, setInitialDeckId] = useState<string | undefined>(undefined);
-  const [initialVideoId, setInitialVideoId] = useState<string | undefined>(undefined);
   const [initialArtboardId, setInitialArtboardId] = useState<string | undefined>(undefined);
   const [initialExactCollection, setInitialExactCollection] = useState<ExactCollectionKind>("broadcast");
   const [initialExactItemId, setInitialExactItemId] = useState<string | undefined>(undefined);
@@ -547,8 +546,6 @@ export function GraphicsTemplateDesigner({
         }
         const deckParam = params.get("deck");
         if (deckParam) setInitialDeckId(deckParam);
-        const videoParam = params.get("video");
-        if (videoParam) setInitialVideoId(videoParam);
         const artboardParam = params.get("artboard");
         if (artboardParam) setInitialArtboardId(artboardParam);
         const tplId = params.get("template");
@@ -1463,7 +1460,7 @@ export function GraphicsTemplateDesigner({
       ) : designMode === "slides" ? (
         <SlidesStudioClient initialDeckId={initialDeckId} />
       ) : designMode === "videos" ? (
-        <VideoSequencesStudio initialVideoId={initialVideoId} />
+        <DrixIntroStudio />
       ) : (
       <>
       {importError && (

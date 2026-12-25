@@ -5,14 +5,12 @@
  *   1. Posters & Print (editorial, events, church, school, football, corporate)
  *   2. Social Graphics (1:1, 4:5, 9:16 social feed & story designs)
  *   3. Presentations (50 multi-slide .PPTX decks)
- *   4. Intros (15 unique 10–15s video intros w/ thematic stereo MP3)
- *   5. Outros (15 unique 15–20s video outros w/ thematic stereo MP3)
- *   6. Motion Templates (animated graphics, broadcast lower-thirds, overlays & loops)
+ *   4. Intros (10 original animated 16:9 silent video designs)
+ *   5. Motion Templates (animated graphics, broadcast lower-thirds, overlays & loops)
  */
 
 import { isVideoTemplate, LIVE_GRAPHIC_CATALOG, type LiveGraphicTemplate } from "../live-graphic-template";
 import { PRESENTATION_DECKS_50 } from "../presentations-catalog-50";
-import { VIDEO_CATALOG_30 } from "../video-catalog-30";
 import { VECTOR_ARTBOARD_CATALOG } from "../vector-artboard-catalog";
 import { BROADCAST_OVERLAYS_25 } from "../broadcast-overlays-25";
 import { CHURCH_DESIGNS_10 } from "../church-designs-10";
@@ -27,7 +25,7 @@ import {
 
 export type MarketplaceItemKind = "graphic" | "presentation" | "video" | "motion";
 
-export type UnifiedFormatGroup = "posters" | "social" | "presentations" | "intros" | "outros" | "motion";
+export type UnifiedFormatGroup = "posters" | "social" | "presentations" | "intros" | "motion";
 
 export type MarketplaceItem = {
   id: string;
@@ -178,20 +176,30 @@ export function getMarketplaceCatalog(): MarketplaceItem[] {
     });
   }
 
-  for (const vid of VIDEO_CATALOG_30) {
-    const group: UnifiedFormatGroup = vid.kind === "intro" ? "intros" : "outros";
+  const introDesigns = [
+    ["welcome", "Welcome", "Channel opener"],
+    ["church", "Church", "Worship & ministry"],
+    ["news", "News", "News broadcast"],
+    ["sports", "Sports", "Sports highlights"],
+    ["podcast", "Podcast", "Podcast opener"],
+    ["gaming", "Gaming", "Gaming channel"],
+    ["music", "Music", "Music channel"],
+    ["business", "Business", "Corporate opener"],
+    ["travel", "Travel", "Travel stories"],
+    ["education", "Education", "Learning channel"]
+  ] as const;
+  for (const [id, name, category] of introDesigns) {
     items.push({
-      id: `vid:${vid.id}`,
-      rawId: vid.id,
+      id: `drix-intro:${id}`,
+      rawId: id,
       kind: "video",
-      formatGroup: group,
-      name: vid.name,
-      category: vid.topic,
+      formatGroup: "intros",
+      name: `${name} Intro`,
+      category,
       aspectRatio: "16:9",
-      previewImageSrc: vid.photoSrc,
-      tags: [vid.topic.toLowerCase(), vid.kind, "video", "audio", vid.choreography, group],
-      metaLabel: `${vid.durationSec}s · ${vid.kind === "intro" ? "Intro" : "Outro"}`,
-      href: `/templates/graphics?mode=videos&video=${encodeURIComponent(vid.id)}`
+      tags: [category.toLowerCase(), "intro", "silent", "1920x1080", "30fps"],
+      metaLabel: "4s · Silent · 1080p",
+      href: "/templates/graphics?mode=videos"
     });
   }
 
@@ -207,7 +215,6 @@ export function getUnifiedLibraryStats(): Record<UnifiedFormatGroup | "total", n
     social: 0,
     presentations: 0,
     intros: 0,
-    outros: 0,
     motion: 0
   };
   for (const item of all) {
@@ -277,9 +284,9 @@ export function getMarketplaceCollections(): MarketplaceCollection[] {
     },
     {
       id: "col-video-openers",
-      title: "10–20s Video Intros & Outros",
-      description: "30 non-repeating animated video sequences paired with thematic studio audio.",
-      itemIds: all.filter(i => i.formatGroup === "intros" || i.formatGroup === "outros").slice(0, 12).map(i => i.id)
+      title: "DrixStudio Animated Intros",
+      description: "Ten original animated 16:9 openers with editable titles and silent HD export.",
+      itemIds: all.filter(i => i.formatGroup === "intros").slice(0, 10).map(i => i.id)
     }
   ];
 }
