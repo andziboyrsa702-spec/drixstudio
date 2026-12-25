@@ -1230,9 +1230,9 @@ export function ExactTemplateCollectionsStudio({
       : {};
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden text-[#f5f5f7]">
+    <div className="flex h-[calc(100vh-118px)] min-h-[620px] flex-col gap-2 overflow-hidden text-[#f5f5f7]">
       {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.025] px-4 py-2 backdrop-blur-xl">
+      <div className="glass-panel flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {tabs.map(t => {
             const Icon = t.icon;
@@ -1362,10 +1362,10 @@ export function ExactTemplateCollectionsStudio({
         </div>
       </div>
 
-      {/* Main 3-column Editor */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[260px_minmax(0,1fr)_310px]">
+      {/* Main 3-column Editor — matches Graphics, Vector & Video workspaces */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-hidden lg:grid-cols-[276px_minmax(0,1fr)_292px]">
         {/* Left Browser */}
-        <aside className="flex min-h-0 flex-col border-b border-white/[0.08] bg-white/[0.02] lg:border-b-0 lg:border-r">
+        <aside className="glass-panel flex h-full min-h-0 flex-col overflow-hidden rounded-xl">
           <div className="space-y-2 border-b border-white/[0.08] p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]" />
@@ -1516,7 +1516,7 @@ export function ExactTemplateCollectionsStudio({
         </aside>
 
         {/* Center Interactive WYSIWYG Canvas */}
-        <main className="flex min-h-0 flex-col overflow-hidden bg-black/25">
+        <main className="glass-panel flex h-full min-h-0 flex-col overflow-hidden rounded-xl">
           {/* Canvas Sub-Toolbar: Add Elements + Backdrop */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2 text-[11px]">
             <div className="flex min-w-0 items-center gap-2">
@@ -1577,7 +1577,7 @@ export function ExactTemplateCollectionsStudio({
             ref={stageWrapRef}
             onPointerDown={handleCanvasPointerDown}
             onDoubleClick={handleCanvasDoubleClick}
-            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-5 select-none"
+            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[rgba(6,6,9,0.52)] p-3 sm:p-4 select-none"
           >
             <div
               ref={canvasFitRef}
@@ -1585,8 +1585,11 @@ export function ExactTemplateCollectionsStudio({
             >
               {collection === "presentations" ? (
                 <div
-                  className="drix-pi-slide relative w-full max-w-[1000px] overflow-hidden rounded-lg border border-white/[0.12] shadow-2xl"
-                  style={{ aspectRatio: "16 / 9" }}
+                  className="drix-pi-slide relative shrink-0 overflow-hidden rounded-lg border border-white/[0.12] shadow-2xl"
+                  style={{
+                    width: Math.max(160, 1280 * canvasScale),
+                    height: Math.max(90, 720 * canvasScale)
+                  }}
                 >
                   <div ref={artRootRef} className="h-full w-full" />
                 </div>
@@ -1739,7 +1742,7 @@ export function ExactTemplateCollectionsStudio({
         </main>
 
         {/* Right Full Properties Inspector */}
-        <aside className="flex min-h-0 flex-col overflow-y-auto border-t border-white/[0.08] bg-white/[0.02] p-3.5 lg:border-l lg:border-t-0">
+        <aside className="glass-panel flex h-full min-h-0 flex-col overflow-y-auto rounded-xl p-3.5">
           {selectedSnap ? (
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">

@@ -435,9 +435,9 @@ export function VectorArtboardStudio({ initialArtboardId }: { initialArtboardId?
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex h-[calc(100vh-118px)] min-h-[620px] flex-col gap-2 overflow-hidden">
       {/* Top Toolbar */}
-      <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">
+      <div className="glass-panel flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <input
             value={design.name}
@@ -475,9 +475,9 @@ export function VectorArtboardStudio({ initialArtboardId }: { initialArtboardId?
       </div>
 
       {/* 3-Zone Vector Artboard Workspace */}
-      <div className="grid items-start gap-2.5 xl:grid-cols-[276px_minmax(0,1fr)_292px]">
+      <div className="grid min-h-0 flex-1 items-stretch gap-2 overflow-hidden lg:grid-cols-[276px_minmax(0,1fr)_292px]">
         {/* Left: Grouped Reference & Original Artboard Library */}
-        <aside className="glass-panel flex max-h-[calc(100vh-175px)] flex-col space-y-2.5 rounded-xl p-3">
+        <aside className="glass-panel flex h-full min-h-0 flex-col space-y-2.5 overflow-hidden rounded-xl p-3">
           <div className="grid grid-cols-3 gap-1">
             {(["All", "Corporate", "Events"] as const).map(c => (
               <button
@@ -564,26 +564,24 @@ export function VectorArtboardStudio({ initialArtboardId }: { initialArtboardId?
         </aside>
 
         {/* Center: Live Exact Vector Stage */}
-        <section className="min-w-0 space-y-2.5">
-          <div className="glass-panel flex min-h-[540px] items-center justify-center overflow-hidden rounded-xl p-5 sm:p-8" onClick={() => setSelectedTextId(null)}>
-            <div className="w-full max-w-[900px] overflow-hidden rounded-md shadow-[0_28px_80px_rgba(0,0,0,0.75)] ring-1 ring-white/[0.12]">
-              <VectorArtboardPreview
-                design={design}
-                selectedTextId={selectedTextId}
-                onSelectText={setSelectedTextId}
-                onDragText={handleDragText}
-                className="mx-auto max-h-[68vh] w-full"
-              />
-            </div>
+        <main className="glass-panel flex h-full min-h-0 flex-col overflow-hidden rounded-xl">
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[rgba(6,6,9,0.52)] p-4" onClick={() => setSelectedTextId(null)}>
+            <VectorArtboardPreview
+              design={design}
+              selectedTextId={selectedTextId}
+              onSelectText={setSelectedTextId}
+              onDragText={handleDragText}
+              className="max-h-full max-w-full rounded-md shadow-[0_28px_80px_rgba(0,0,0,0.75)] ring-1 ring-white/[0.12]"
+            />
           </div>
-          <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-[11px] text-[#a1a1aa]">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-1 text-[10.5px] text-[#71717a]">
             <span className="truncate">{status}</span>
             <span className="font-mono text-[10px]">Drag any text to reposition · Exact HTML/SVG parity</span>
           </div>
-        </section>
+        </main>
 
         {/* Right: Typography, Shape & Palette Inspector */}
-        <aside className="glass-panel max-h-[calc(100vh-175px)] space-y-3 overflow-y-auto rounded-xl p-3.5">
+        <aside className="glass-panel h-full min-h-0 space-y-3 overflow-y-auto rounded-xl p-3.5">
           <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#f5f5f7]">Artboard Inspector</span>
             <button
