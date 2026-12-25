@@ -19,25 +19,210 @@ export const PRESENTATION_DECKS_EXTRA_63_72: PresentationDeck10[] = [
     fontFamily: "'Roboto Condensed'",
     slides: [
       { id: "pres-idea-63-storm-radar-s01", layoutLabel: "Isobar Radar Cover", title: "Storm Radar — Cover",
-        html: `<div class="s" style="background:#0b192c"><div style="left:58%;top:10%;width:42%;height:74.7%;border:1px solid #38a3d155;border-radius:50%"></div><div style="left:65%;top:22.4%;width:28%;height:49.8%;border:2px solid #ff6b3588;border-radius:50%"></div><div style="left:72%;top:35%;width:14%;height:24.9%;background:#ff6b35;border-radius:50%"></div><div style="left:5%;top:8%;width:48%;font:1.1cqw/1 'Space Mono';color:#ff6b35;letter-spacing:.2em">LEVEL 4 SEVERE ALERT · 18:00 SAST</div><div style="left:5%;top:24%;width:54%;font:8.6cqw/.88 'Roboto Condensed';font-weight:700;color:#f1f6fa">STORM<br>TRACKER<br><span style="color:#38a3d1">BRIEFING</span></div><div style="left:5%;top:79%;width:50%;border-top:2px solid #ff6b35;padding-top:1cqw;font:1.25cqw/1.4 'Inter';color:#c9dceb">72-hour rainfall, wind gusts &amp; coastal pressure system advisory for [Province].</div></div>` },
+        html: `<div class="s" style="background:#0b192c">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 720" preserveAspectRatio="xMidYMid slice" style="position:absolute;left:56%;top:0%;width:44%;height:100%;pointer-events:none">
+<rect width="560" height="720" fill="#0e223b"/>
+<circle cx="320" cy="360" r="240" fill="none" stroke="#38a3d1" stroke-opacity="0.22" stroke-width="1.5"/>
+<circle cx="320" cy="360" r="180" fill="none" stroke="#38a3d1" stroke-opacity="0.32" stroke-width="1.5"/>
+<circle cx="320" cy="360" r="120" fill="none" stroke="#ff6b35" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="10 8"/>
+<circle cx="320" cy="360" r="64" fill="#ff6b35" fill-opacity="0.18" stroke="#ff6b35" stroke-width="2.5"/>
+<circle cx="320" cy="360" r="10" fill="#ff6b35"/>
+<line x1="80" y1="360" x2="540" y2="360" stroke="#38a3d1" stroke-opacity="0.18" stroke-width="1"/>
+<line x1="320" y1="100" x2="320" y2="620" stroke="#38a3d1" stroke-opacity="0.18" stroke-width="1"/>
+<text x="320" y="328" font-family="Space Mono,monospace" font-size="14" font-weight="700" fill="#ff6b35" text-anchor="middle">994 hPa</text>
+<text x="320" y="405" font-family="Space Mono,monospace" font-size="12" fill="#c9dceb" text-anchor="middle">LOW CENTER</text>
+<text x="48" y="676" font-family="Space Mono,monospace" font-size="11" fill="#38a3d1">34.2°S · 18.6°E · SAT 18:00 SAST</text>
+</svg>
+<div style="left:6%;top:9%;width:44%;font:1.05cqw/1 'Space Mono';color:#ff6b35;letter-spacing:.2em">LEVEL 4 SEVERE ALERT · 18:00 SAST</div>
+<div style="left:6%;top:22%;width:48%;font:8.4cqw/.88 'Roboto Condensed';font-weight:700;color:#f1f6fa">STORM<br>TRACKER<br><span style="color:#38a3d1">BRIEFING</span></div>
+<div style="left:6%;top:72%;width:44%;height:2px;background:#ff6b35"></div>
+<div style="left:6%;top:76%;width:44%;font:1.3cqw/1.5 'Inter';color:#c9dceb">72-hour rainfall, wind gusts &amp; coastal pressure system advisory for [Province].</div>
+<div style="left:6%;top:90%;width:44%;font:.95cqw/1 'Space Mono';color:#7fa3c4">REGIONAL WEATHER SERVICE · SYNOPTIC DESK</div>
+</div>` },
       { id: "pres-idea-63-storm-radar-s02", layoutLabel: "Alert Severity Strip", title: "Warning Levels",
-        html: `<div class="s" style="background:#f1f6fa"><div style="left:5%;top:8%;width:90%;font:1.1cqw/1 'Space Mono';color:#0b192c;letter-spacing:.18em">02 · MUNICIPAL ALERT STATUS</div><div style="left:5%;top:22%;width:21%;height:60%;background:#1e6b52"></div><div style="left:7%;top:30%;width:17%;font:2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">LEVEL 1<br>LOW</div><div style="left:7%;top:50%;width:17%;font:1.15cqw/1.5 'Inter';color:#e2f2eb">Light drizzle · Safe travel</div><div style="left:28%;top:22%;width:21%;height:60%;background:#e09f24"></div><div style="left:30%;top:30%;width:17%;font:2cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">LEVEL 2<br>ADVISORY</div><div style="left:30%;top:50%;width:17%;font:1.15cqw/1.5 'Inter';color:#0b192c">Gusts 55 km/h · Wet roads</div><div style="left:51%;top:22%;width:21%;height:60%;background:#ff6b35"></div><div style="left:53%;top:30%;width:17%;font:2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">LEVEL 3<br>WATCH</div><div style="left:53%;top:50%;width:17%;font:1.15cqw/1.5 'Inter';color:#0b192c">Heavy rain 60–90 mm</div><div style="left:74%;top:22%;width:21%;height:60%;background:#b81d24"></div><div style="left:76%;top:30%;width:17%;font:2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">LEVEL 4<br>SEVERE</div><div style="left:76%;top:50%;width:17%;font:1.15cqw/1.5 'Inter';color:#f1f6fa">Flooding &amp; gale warning</div></div>` },
-      { id: "pres-idea-63-storm-radar-s03", layoutLabel: "7-Day Strip", title: "Weekly Outlook",
-        html: `<div class="s" style="background:#0b192c"><div style="left:5%;top:8%;width:90%;font:3.4cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">7-DAY REGIONAL FORECAST · [CITY]</div><div style="left:5%;top:26%;width:11.5%;height:56%;background:#b81d24"></div><div style="left:5%;top:33%;width:11.5%;font:1.2cqw/1 'Space Mono';color:#f1f6fa;text-align:center">MON</div><div style="left:5%;top:46%;width:11.5%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa;text-align:center">17°</div><div style="left:5%;top:64%;width:11.5%;font:1cqw/1 'Space Mono';color:#f1f6fa;text-align:center">85mm</div><div style="left:18%;top:26%;width:11.5%;height:56%;background:#ff6b35"></div><div style="left:18%;top:33%;width:11.5%;font:1.2cqw/1 'Space Mono';color:#0b192c;text-align:center">TUE</div><div style="left:18%;top:46%;width:11.5%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa;text-align:center">18°</div><div style="left:18%;top:64%;width:11.5%;font:1cqw/1 'Space Mono';color:#0b192c;text-align:center">42mm</div><div style="left:31%;top:26%;width:11.5%;height:56%;background:#183354"></div><div style="left:31%;top:33%;width:11.5%;font:1.2cqw/1 'Space Mono';color:#38a3d1;text-align:center">WED</div><div style="left:31%;top:46%;width:11.5%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa;text-align:center">21°</div><div style="left:31%;top:64%;width:11.5%;font:1cqw/1 'Space Mono';color:#c9dceb;text-align:center">12mm</div><div style="left:44%;top:26%;width:11.5%;height:56%;background:#183354"></div><div style="left:44%;top:33%;width:11.5%;font:1.2cqw/1 'Space Mono';color:#38a3d1;text-align:center">THU</div><div style="left:44%;top:46%;width:11.5%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa;text-align:center">23°</div><div style="left:44%;top:64%;width:11.5%;font:1cqw/1 'Space Mono';color:#c9dceb;text-align:center">05mm</div><div style="left:57%;top:26%;width:11.5%;height:56%;background:#265078"></div><div style="left:57%;top:33%;width:11.5%;font:1.2cqw/1 'Space Mono';color:#f1f6fa;text-align:center">FRI</div><div style="left:57%;top:46%;width:11.5%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa;text-align:center">25°</div><div style="left:57%;top:64%;width:11.5%;font:1cqw/1 'Space Mono';color:#c9dceb;text-align:center">00mm</div><div style="left:70%;top:26%;width:11.5%;height:56%;background:#38a3d1"></div><div style="left:70%;top:33%;width:11.5%;font:1.2cqw/1 'Space Mono';color:#0b192c;text-align:center">SAT</div><div style="left:70%;top:46%;width:11.5%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c;text-align:center">27°</div><div style="left:70%;top:64%;width:11.5%;font:1cqw/1 'Space Mono';color:#0b192c;text-align:center">CLEAR</div><div style="left:83%;top:26%;width:11.5%;height:56%;background:#38a3d1"></div><div style="left:83%;top:33%;width:11.5%;font:1.2cqw/1 'Space Mono';color:#0b192c;text-align:center">SUN</div><div style="left:83%;top:46%;width:11.5%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c;text-align:center">28°</div><div style="left:83%;top:64%;width:11.5%;font:1cqw/1 'Space Mono';color:#0b192c;text-align:center">CLEAR</div></div>` },
-      { id: "pres-idea-63-storm-radar-s04", layoutLabel: "Barometer Readout", title: "Central Pressure Drop",
-        html: `<div class="s" style="background:#ff6b35"><div style="left:6%;top:10%;width:88%;font:1.1cqw/1 'Space Mono';color:#0b192c">04 · BAROMETRIC PRESSURE</div><div style="left:6%;top:22%;width:88%;font:15cqw/.86 'Roboto Condensed';font-weight:700;color:#0b192c">994 hPa</div><div style="left:6%;top:68%;width:72%;font:2cqw/1.3 'Inter';font-weight:700;color:#f1f6fa">Deepening coastal low pushing sustained SW winds of 65 km/h with gusts to 92 km/h.</div></div>` },
+        html: `<div class="s" style="background:#f1f6fa">
+<div style="left:5%;top:7%;width:90%;font:1.05cqw/1 'Space Mono';color:#0b192c;letter-spacing:.18em">02 · MUNICIPAL ALERT STATUS MATRIX</div>
+<div style="left:5%;top:12.5%;width:90%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">PROVINCIAL RISK TIERS &amp; RESPONSE TRIGGERS</div>
+<div style="left:5%;top:25%;width:21%;height:60%;background:#1e6b52"></div>
+<div style="left:7.5%;top:32%;width:16%;font:2.4cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">LEVEL 1<br>LOW</div>
+<div style="left:7.5%;top:49%;width:16%;height:1px;background:#ffffff44"></div>
+<div style="left:7.5%;top:53%;width:16%;font:1.15cqw/1.6 'Inter';color:#e2f2eb">Light coastal drizzle (&lt;10 mm).<br>Normal road &amp; sea travel.<br>Standard standby crews.</div>
+<div style="left:28%;top:25%;width:21%;height:60%;background:#e09f24"></div>
+<div style="left:30.5%;top:32%;width:16%;font:2.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">LEVEL 2<br>ADVISORY</div>
+<div style="left:30.5%;top:49%;width:16%;height:1px;background:#0b192c44"></div>
+<div style="left:30.5%;top:53%;width:16%;font:1.15cqw/1.6 'Inter';color:#0b192c">Gusts 55 km/h.<br>Slippery highway surfaces.<br>Small-boat caution active.</div>
+<div style="left:51%;top:25%;width:21%;height:60%;background:#ff6b35"></div>
+<div style="left:53.5%;top:32%;width:16%;font:2.4cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">LEVEL 3<br>WATCH</div>
+<div style="left:53.5%;top:49%;width:16%;height:1px;background:#0b192c44"></div>
+<div style="left:53.5%;top:53%;width:16%;font:1.15cqw/1.6 'Inter';color:#0b192c">Heavy rain 60–90 mm.<br>Localised street flooding.<br>Stormwater teams deployed.</div>
+<div style="left:74%;top:25%;width:21%;height:60%;background:#b81d24"></div>
+<div style="left:76.5%;top:32%;width:16%;font:2.4cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">LEVEL 4<br>SEVERE</div>
+<div style="left:76.5%;top:49%;width:16%;height:1px;background:#ffffff44"></div>
+<div style="left:76.5%;top:53%;width:16%;font:1.15cqw/1.6 'Inter';color:#f1f6fa">Flash flooding &amp; gale winds.<br>Low bridges closed.<br>Emergency shelters open.</div>
+<div style="left:5%;top:90%;width:90%;font:.95cqw/1 'Space Mono';color:#4b627a">CURRENT STATUS: LEVEL 4 ACTIVE FOR COASTAL DISTRICTS · UPDATED 18:00 SAST</div>
+</div>` },
+      { id: "pres-idea-63-storm-radar-s03", layoutLabel: "7-Day Forecast Strip", title: "Weekly Outlook",
+        html: `<div class="s" style="background:#0b192c">
+<div style="left:5%;top:7%;width:90%;font:1.05cqw/1 'Space Mono';color:#38a3d1;letter-spacing:.18em">03 · 7-DAY REGIONAL OUTLOOK · [CITY]</div>
+<div style="left:5%;top:12.5%;width:90%;font:3.4cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">DAILY HIGH / LOW &amp; RAINFALL VOLUME</div>
+<div style="left:5%;top:26%;width:11.6%;height:58%;background:#b81d24"></div>
+<div style="left:5%;top:31%;width:11.6%;font:1.15cqw/1 'Space Mono';color:#f1f6fa;text-align:center">MON</div>
+<div style="left:5%;top:44%;width:11.6%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa;text-align:center">17°</div>
+<div style="left:5%;top:56%;width:11.6%;font:1cqw/1 'Space Mono';color:#f1f6faa8;text-align:center">LOW 11°</div>
+<div style="left:5%;top:70%;width:11.6%;font:1cqw/1 'Space Mono';color:#f1f6fa;text-align:center">85 mm</div>
+<div style="left:18.1%;top:26%;width:11.6%;height:58%;background:#ff6b35"></div>
+<div style="left:18.1%;top:31%;width:11.6%;font:1.15cqw/1 'Space Mono';color:#0b192c;text-align:center">TUE</div>
+<div style="left:18.1%;top:44%;width:11.6%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c;text-align:center">18°</div>
+<div style="left:18.1%;top:56%;width:11.6%;font:1cqw/1 'Space Mono';color:#0b192caa;text-align:center">LOW 12°</div>
+<div style="left:18.1%;top:70%;width:11.6%;font:1cqw/1 'Space Mono';color:#0b192c;text-align:center">42 mm</div>
+<div style="left:31.2%;top:26%;width:11.6%;height:58%;background:#183354"></div>
+<div style="left:31.2%;top:31%;width:11.6%;font:1.15cqw/1 'Space Mono';color:#38a3d1;text-align:center">WED</div>
+<div style="left:31.2%;top:44%;width:11.6%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa;text-align:center">21°</div>
+<div style="left:31.2%;top:56%;width:11.6%;font:1cqw/1 'Space Mono';color:#c9dceb;text-align:center">LOW 13°</div>
+<div style="left:31.2%;top:70%;width:11.6%;font:1cqw/1 'Space Mono';color:#38a3d1;text-align:center">12 mm</div>
+<div style="left:44.3%;top:26%;width:11.6%;height:58%;background:#183354"></div>
+<div style="left:44.3%;top:31%;width:11.6%;font:1.15cqw/1 'Space Mono';color:#38a3d1;text-align:center">THU</div>
+<div style="left:44.3%;top:44%;width:11.6%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa;text-align:center">23°</div>
+<div style="left:44.3%;top:56%;width:11.6%;font:1cqw/1 'Space Mono';color:#c9dceb;text-align:center">LOW 14°</div>
+<div style="left:44.3%;top:70%;width:11.6%;font:1cqw/1 'Space Mono';color:#38a3d1;text-align:center">05 mm</div>
+<div style="left:57.4%;top:26%;width:11.6%;height:58%;background:#265078"></div>
+<div style="left:57.4%;top:31%;width:11.6%;font:1.15cqw/1 'Space Mono';color:#f1f6fa;text-align:center">FRI</div>
+<div style="left:57.4%;top:44%;width:11.6%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa;text-align:center">25°</div>
+<div style="left:57.4%;top:56%;width:11.6%;font:1cqw/1 'Space Mono';color:#d9e8f5;text-align:center">LOW 15°</div>
+<div style="left:57.4%;top:70%;width:11.6%;font:1cqw/1 'Space Mono';color:#f1f6fa;text-align:center">00 mm</div>
+<div style="left:70.5%;top:26%;width:11.6%;height:58%;background:#38a3d1"></div>
+<div style="left:70.5%;top:31%;width:11.6%;font:1.15cqw/1 'Space Mono';color:#0b192c;text-align:center">SAT</div>
+<div style="left:70.5%;top:44%;width:11.6%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c;text-align:center">27°</div>
+<div style="left:70.5%;top:56%;width:11.6%;font:1cqw/1 'Space Mono';color:#0b192c;text-align:center">LOW 16°</div>
+<div style="left:70.5%;top:70%;width:11.6%;font:1cqw/1 'Space Mono';color:#0b192c;text-align:center">CLEAR</div>
+<div style="left:83.6%;top:26%;width:11.4%;height:58%;background:#38a3d1"></div>
+<div style="left:83.6%;top:31%;width:11.4%;font:1.15cqw/1 'Space Mono';color:#0b192c;text-align:center">SUN</div>
+<div style="left:83.6%;top:44%;width:11.4%;font:3.2cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c;text-align:center">28°</div>
+<div style="left:83.6%;top:56%;width:11.4%;font:1cqw/1 'Space Mono';color:#0b192c;text-align:center">LOW 16°</div>
+<div style="left:83.6%;top:70%;width:11.4%;font:1cqw/1 'Space Mono';color:#0b192c;text-align:center">CLEAR</div>
+<div style="left:5%;top:90%;width:90%;font:.95cqw/1 'Space Mono';color:#7fa3c4">SYSTEM CLEARS EAST BY LATE TUESDAY · CLEAR WEEKEND WINDOW EXPECTED</div>
+</div>` },
+      { id: "pres-idea-63-storm-radar-s04", layoutLabel: "Barometric Curve", title: "Central Pressure Drop",
+        html: `<div class="s" style="background:#0b192c">
+<div style="left:6%;top:8%;width:88%;font:1.05cqw/1 'Space Mono';color:#ff6b35;letter-spacing:.2em">04 · BAROMETRIC PRESSURE TRACE (HPA)</div>
+<div style="left:6%;top:15%;width:40%;font:9.2cqw/.88 'Roboto Condensed';font-weight:700;color:#ff6b35">994 hPa</div>
+<div style="left:6%;top:34%;width:38%;font:1.35cqw/1.55 'Inter';color:#c9dceb">Sharp −18 hPa drop in 18 hours driving sustained SW winds of 65 km/h with gusts peaking near 92 km/h along exposed headlands.</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 270" preserveAspectRatio="xMidYMid meet" style="position:absolute;left:46%;top:18%;width:48%;height:64%;pointer-events:none">
+<line x1="56" y1="30" x2="610" y2="30" stroke="#38a3d1" stroke-opacity="0.22" stroke-dasharray="6 6"/>
+<line x1="56" y1="115" x2="610" y2="115" stroke="#38a3d1" stroke-opacity="0.22" stroke-dasharray="6 6"/>
+<line x1="56" y1="200" x2="610" y2="200" stroke="#38a3d1" stroke-opacity="0.45"/>
+<text x="46" y="34" font-family="Space Mono,monospace" font-size="12" fill="#7fa3c4" text-anchor="end">1016</text>
+<text x="46" y="119" font-family="Space Mono,monospace" font-size="12" fill="#7fa3c4" text-anchor="end">1004</text>
+<text x="46" y="204" font-family="Space Mono,monospace" font-size="12" fill="#7fa3c4" text-anchor="end">992</text>
+<polygon points="72,56 176,92 280,152 384,190 488,128 592,70 592,200 72,200" fill="#ff6b35" fill-opacity="0.18"/>
+<polyline points="72,56 176,92 280,152 384,190 488,128 592,70" fill="none" stroke="#ff6b35" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="384" cy="190" r="8" fill="#ff6b35" stroke="#f1f6fa" stroke-width="2.5"/>
+<text x="384" y="172" font-family="Space Mono,monospace" font-size="13" font-weight="700" fill="#ff6b35" text-anchor="middle">994 MIN</text>
+<text x="72" y="226" font-family="Space Mono,monospace" font-size="11" fill="#c9dceb" text-anchor="middle">06:00</text>
+<text x="176" y="226" font-family="Space Mono,monospace" font-size="11" fill="#c9dceb" text-anchor="middle">12:00</text>
+<text x="280" y="226" font-family="Space Mono,monospace" font-size="11" fill="#c9dceb" text-anchor="middle">18:00</text>
+<text x="384" y="226" font-family="Space Mono,monospace" font-size="11" fill="#ff6b35" text-anchor="middle">02:00</text>
+<text x="488" y="226" font-family="Space Mono,monospace" font-size="11" fill="#c9dceb" text-anchor="middle">08:00</text>
+<text x="592" y="226" font-family="Space Mono,monospace" font-size="11" fill="#c9dceb" text-anchor="middle">14:00</text>
+</svg>
+<div style="left:6%;top:72%;width:36%;height:13%;background:#152c49;border-left:4px solid #38a3d1"></div>
+<div style="left:8.5%;top:75%;width:32%;font:1.05cqw/1.5 'Space Mono';color:#f1f6fa">PRESSURE TREND: FALLING RAPIDLY<br>WIND DIRECTION: SW → WSW</div>
+</div>` },
       { id: "pres-idea-63-storm-radar-s05", layoutLabel: "Rainfall Gauge Bars", title: "Catchment Totals",
-        html: `<div class="s" style="background:#f1f6fa"><div style="left:6%;top:8%;width:88%;font:3.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">24-HOUR RAINFALL ACCUMULATION (MM)</div><div style="left:6%;top:30%;width:22%;font:1.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">COASTAL BELT</div><div style="left:30%;top:29%;width:54%;height:7%;background:#d8e3ed"></div><div style="left:30%;top:29%;width:48%;height:7%;background:#b81d24"></div><div style="left:86%;top:30%;width:9%;font:1.2cqw/1 'Space Mono';color:#b81d24;text-align:right">112mm</div><div style="left:6%;top:48%;width:22%;font:1.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">VALLEY BASIN</div><div style="left:30%;top:47%;width:54%;height:7%;background:#d8e3ed"></div><div style="left:30%;top:47%;width:36%;height:7%;background:#ff6b35"></div><div style="left:86%;top:48%;width:9%;font:1.2cqw/1 'Space Mono';color:#0b192c;text-align:right">84mm</div><div style="left:6%;top:66%;width:22%;font:1.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">INLAND PLATEAU</div><div style="left:30%;top:65%;width:54%;height:7%;background:#d8e3ed"></div><div style="left:30%;top:65%;width:16%;height:7%;background:#38a3d1"></div><div style="left:86%;top:66%;width:9%;font:1.2cqw/1 'Space Mono';color:#0b192c;text-align:right">31mm</div></div>` },
+        html: `<div class="s" style="background:#f1f6fa">
+<div style="left:6%;top:8%;width:88%;font:1.05cqw/1 'Space Mono';color:#b81d24;letter-spacing:.18em">05 · 24-HOUR RAINFALL ACCUMULATION</div>
+<div style="left:6%;top:13.5%;width:88%;font:3.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">CATCHMENT GAUGE TOTALS (MM)</div>
+<div style="left:6%;top:30%;width:22%;font:1.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">COASTAL BELT</div>
+<div style="left:30%;top:29%;width:54%;height:7%;background:#d8e3ed"></div>
+<div style="left:30%;top:29%;width:48%;height:7%;background:#b81d24"></div>
+<div style="left:86%;top:30%;width:8%;font:1.25cqw/1 'Space Mono';font-weight:700;color:#b81d24;text-align:right">112 mm</div>
+<div style="left:6%;top:45%;width:22%;font:1.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">VALLEY BASIN</div>
+<div style="left:30%;top:44%;width:54%;height:7%;background:#d8e3ed"></div>
+<div style="left:30%;top:44%;width:36%;height:7%;background:#ff6b35"></div>
+<div style="left:86%;top:45%;width:8%;font:1.25cqw/1 'Space Mono';font-weight:700;color:#0b192c;text-align:right">84 mm</div>
+<div style="left:6%;top:60%;width:22%;font:1.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">NORTHERN HILLS</div>
+<div style="left:30%;top:59%;width:54%;height:7%;background:#d8e3ed"></div>
+<div style="left:30%;top:59%;width:26%;height:7%;background:#e09f24"></div>
+<div style="left:86%;top:60%;width:8%;font:1.25cqw/1 'Space Mono';font-weight:700;color:#0b192c;text-align:right">58 mm</div>
+<div style="left:6%;top:75%;width:22%;font:1.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">INLAND PLATEAU</div>
+<div style="left:30%;top:74%;width:54%;height:7%;background:#d8e3ed"></div>
+<div style="left:30%;top:74%;width:15%;height:7%;background:#38a3d1"></div>
+<div style="left:86%;top:75%;width:8%;font:1.25cqw/1 'Space Mono';font-weight:700;color:#0b192c;text-align:right">31 mm</div>
+<div style="left:30%;top:86%;width:54%;border-top:1px solid #0b192c44;padding-top:.8cqw;font:.95cqw/1 'Space Mono';color:#4b627a">FLOOD THRESHOLD: 75 MM / 24H · DASHED AT COASTAL GAUGES</div>
+</div>` },
       { id: "pres-idea-63-storm-radar-s06", layoutLabel: "Hourly Timeline", title: "Peak Impact Window",
-        html: `<div class="s" style="background:#0b192c"><div style="left:6%;top:10%;width:88%;font:1.1cqw/1 'Space Mono';color:#38a3d1">06 · OVERNIGHT IMPACT SCHEDULE</div><div style="left:6%;top:28%;width:88%;font:1.4cqw/2.2 'Space Mono';color:#f1f6fa">18:00 &nbsp;Outer rainbands make landfall .......... 28 km/h<br>22:00 &nbsp;Heavy squall line &amp; lightning peak ..... 65 km/h<br>02:00 &nbsp;Flash-flood risk across low bridges .... 92 km/h<br>07:00 &nbsp;System clears east; skies brighten ..... 22 km/h</div></div>` },
+        html: `<div class="s" style="background:#0b192c">
+<div style="left:6%;top:8%;width:88%;font:1.05cqw/1 'Space Mono';color:#38a3d1;letter-spacing:.18em">06 · OVERNIGHT IMPACT TIMELINE</div>
+<div style="left:6%;top:13.5%;width:88%;font:3.4cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">TRACKING THE SQUALL LINE</div>
+<div style="left:6%;top:28%;width:88%;height:13%;background:#152c49;border-left:6px solid #38a3d1"></div>
+<div style="left:9%;top:32%;width:12%;font:1.6cqw/1 'Space Mono';font-weight:700;color:#38a3d1">18:00</div>
+<div style="left:23%;top:32%;width:48%;font:1.55cqw/1 'Inter';font-weight:600;color:#f1f6fa">Outer rainbands make coastal landfall</div>
+<div style="left:74%;top:32.5%;width:17%;font:1.2cqw/1 'Space Mono';color:#c9dceb;text-align:right">GUST 28 km/h</div>
+<div style="left:6%;top:43.5%;width:88%;height:13%;background:#152c49;border-left:6px solid #ff6b35"></div>
+<div style="left:9%;top:47.5%;width:12%;font:1.6cqw/1 'Space Mono';font-weight:700;color:#ff6b35">22:00</div>
+<div style="left:23%;top:47.5%;width:48%;font:1.55cqw/1 'Inter';font-weight:600;color:#f1f6fa">Heavy squall line &amp; lightning peak</div>
+<div style="left:74%;top:48%;width:17%;font:1.2cqw/1 'Space Mono';color:#ff6b35;text-align:right">GUST 65 km/h</div>
+<div style="left:6%;top:59%;width:88%;height:13%;background:#3a1720;border-left:6px solid #b81d24"></div>
+<div style="left:9%;top:63%;width:12%;font:1.6cqw/1 'Space Mono';font-weight:700;color:#ff6b35">02:00</div>
+<div style="left:23%;top:63%;width:48%;font:1.55cqw/1 'Inter';font-weight:700;color:#ffffff">Flash-flood risk across low bridges</div>
+<div style="left:74%;top:63.5%;width:17%;font:1.2cqw/1 'Space Mono';color:#ffffff;text-align:right">PEAK 92 km/h</div>
+<div style="left:6%;top:74.5%;width:88%;height:13%;background:#152c49;border-left:6px solid #1e6b52"></div>
+<div style="left:9%;top:78.5%;width:12%;font:1.6cqw/1 'Space Mono';font-weight:700;color:#6fd4b2">07:00</div>
+<div style="left:23%;top:78.5%;width:48%;font:1.55cqw/1 'Inter';font-weight:600;color:#f1f6fa">System clears east; bright breaks emerge</div>
+<div style="left:74%;top:79%;width:17%;font:1.2cqw/1 'Space Mono';color:#6fd4b2;text-align:right">GUST 22 km/h</div>
+</div>` },
       { id: "pres-idea-63-storm-radar-s07", layoutLabel: "Safety Protocol Split", title: "Public Advisory",
-        html: `<div class="s" style="background:#f1f6fa"><div style="left:6%;top:18%;width:42%;height:66%;background:#0b192c"></div><div style="left:10%;top:27%;width:34%;font:2.4cqw/1 'Roboto Condensed';font-weight:700;color:#ff6b35">AVOID</div><div style="left:10%;top:42%;width:34%;font:1.35cqw/1.85 'Inter';color:#f1f6fa">• Flooded drifts &amp; culverts<br>• Exposed coastal piers<br>• Parking under tall trees</div><div style="left:52%;top:18%;width:42%;height:66%;background:#1e6b52"></div><div style="left:56%;top:27%;width:34%;font:2.4cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">PREPARE</div><div style="left:56%;top:42%;width:34%;font:1.35cqw/1.85 'Inter';color:#f1f6fa">• Charge backup lamps<br>• Clear roof gutters<br>• Keep emergency numbers ready</div></div>` },
+        html: `<div class="s" style="background:#f1f6fa">
+<div style="left:6%;top:8%;width:88%;font:1.05cqw/1 'Space Mono';color:#0b192c;letter-spacing:.18em">07 · CITIZEN SAFETY GUIDANCE</div>
+<div style="left:6%;top:19%;width:42%;height:68%;background:#0b192c"></div>
+<div style="left:6%;top:19%;width:42%;height:2%;background:#b81d24"></div>
+<div style="left:10%;top:27%;width:34%;font:2.6cqw/1 'Roboto Condensed';font-weight:700;color:#ff6b35">AVOID TONIGHT</div>
+<div style="left:10%;top:40%;width:34%;font:1.3cqw/1.95 'Inter';color:#f1f6fa">• Flooded drifts &amp; low-water bridges<br>• Exposed coastal piers &amp; breakwaters<br>• Parking beneath tall mature trees<br>• Unessential night highway travel</div>
+<div style="left:52%;top:19%;width:42%;height:68%;background:#1e6b52"></div>
+<div style="left:52%;top:19%;width:42%;height:2%;background:#ffffff"></div>
+<div style="left:56%;top:27%;width:34%;font:2.6cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">PREPARE NOW</div>
+<div style="left:56%;top:40%;width:34%;font:1.3cqw/1.95 'Inter';color:#f1f6fa">• Charge torches, phones &amp; backup power<br>• Clear gutters &amp; balcony storm drains<br>• Secure loose outdoor furniture<br>• Save municipal emergency line: 10177</div>
+</div>` },
       { id: "pres-idea-63-storm-radar-s08", layoutLabel: "Marine Swell Table", title: "Coastal Conditions",
-        html: `<div class="s" style="background:#183354"><div style="left:6%;top:12%;width:88%;font:1.1cqw/1 'Space Mono';color:#38a3d1">08 · SEA STATE &amp; TIDES</div><div style="left:6%;top:30%;width:27%;height:48%;background:#0b192c"></div><div style="left:9%;top:40%;width:21%;font:4.2cqw/1 'Roboto Condensed';font-weight:700;color:#ff6b35">5.2m</div><div style="left:9%;top:58%;width:21%;font:1.2cqw/1.4 'Inter';color:#c9dceb">Peak SW swell height</div><div style="left:36.5%;top:30%;width:27%;height:48%;background:#0b192c"></div><div style="left:39.5%;top:40%;width:21%;font:4.2cqw/1 'Roboto Condensed';font-weight:700;color:#38a3d1">15s</div><div style="left:39.5%;top:58%;width:21%;font:1.2cqw/1.4 'Inter';color:#c9dceb">Primary wave period</div><div style="left:67%;top:30%;width:27%;height:48%;background:#0b192c"></div><div style="left:70%;top:40%;width:21%;font:4.2cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">03:42</div><div style="left:70%;top:58%;width:21%;font:1.2cqw/1.4 'Inter';color:#c9dceb">Next spring high tide</div></div>` },
+        html: `<div class="s" style="background:#183354">
+<div style="left:6%;top:9%;width:88%;font:1.05cqw/1 'Space Mono';color:#38a3d1;letter-spacing:.18em">08 · SEA STATE &amp; TIDE TELEMETRY</div>
+<div style="left:6%;top:24%;width:27%;height:56%;background:#0b192c;border-top:5px solid #ff6b35"></div>
+<div style="left:9%;top:34%;width:21%;font:4.8cqw/1 'Roboto Condensed';font-weight:700;color:#ff6b35">5.2m</div>
+<div style="left:9%;top:55%;width:21%;font:1.25cqw/1.5 'Inter';color:#c9dceb">Peak SW swell height across offshore buoys</div>
+<div style="left:36.5%;top:24%;width:27%;height:56%;background:#0b192c;border-top:5px solid #38a3d1"></div>
+<div style="left:39.5%;top:34%;width:21%;font:4.8cqw/1 'Roboto Condensed';font-weight:700;color:#38a3d1">15s</div>
+<div style="left:39.5%;top:55%;width:21%;font:1.25cqw/1.5 'Inter';color:#c9dceb">Primary wave period pushing strong rip currents</div>
+<div style="left:67%;top:24%;width:27%;height:56%;background:#0b192c;border-top:5px solid #f1f6fa"></div>
+<div style="left:70%;top:34%;width:21%;font:4.8cqw/1 'Roboto Condensed';font-weight:700;color:#f1f6fa">03:42</div>
+<div style="left:70%;top:55%;width:21%;font:1.25cqw/1.5 'Inter';color:#c9dceb">Next spring high tide (2.05m above chart datum)</div>
+</div>` },
       { id: "pres-idea-63-storm-radar-s09", layoutLabel: "Station Readings", title: "Regional Temps",
-        html: `<div class="s" style="background:#f1f6fa"><div style="left:6%;top:10%;width:88%;font:3.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">PROVINCIAL CITY SNAPSHOT</div><div style="left:6%;top:28%;width:88%;font:1.4cqw/2.2 'Space Mono';color:#0b192c">JOHANNESBURG ..... 11° / 21° · SCATTERED STORMS<br>CAPE TOWN ........ 13° / 19° · GALE SHOWERS<br>DURBAN ........... 19° / 25° · HUMID &amp; WINDY<br>BLOEMFONTEIN ..... 08° / 22° · CLEAR &amp; BREEZY</div></div>` },
+        html: `<div class="s" style="background:#f1f6fa">
+<div style="left:6%;top:8%;width:88%;font:1.05cqw/1 'Space Mono';color:#0b192c;letter-spacing:.18em">09 · OBSERVATION STATIONS</div>
+<div style="left:6%;top:14%;width:88%;font:3.4cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">PROVINCIAL CITY SNAPSHOT</div>
+<div style="left:6%;top:28%;width:88%;height:1px;background:#0b192c"></div>
+<div style="left:6%;top:32%;width:28%;font:1.45cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">JOHANNESBURG</div>
+<div style="left:36%;top:32.5%;width:16%;font:1.25cqw/1 'Space Mono';color:#0b192c">11° / 21°</div>
+<div style="left:55%;top:32.5%;width:39%;font:1.25cqw/1 'Inter';color:#4b627a;text-align:right">Scattered late storms · 14 mm</div>
+<div style="left:6%;top:43%;width:88%;height:1px;background:#0b192c22"></div>
+<div style="left:6%;top:47%;width:28%;font:1.45cqw/1 'Roboto Condensed';font-weight:700;color:#b81d24">CAPE TOWN</div>
+<div style="left:36%;top:47.5%;width:16%;font:1.25cqw/1 'Space Mono';color:#b81d24">13° / 19°</div>
+<div style="left:55%;top:47.5%;width:39%;font:1.25cqw/1 'Inter';font-weight:700;color:#b81d24;text-align:right">Gale showers · 85 mm · Level 4</div>
+<div style="left:6%;top:58%;width:88%;height:1px;background:#0b192c22"></div>
+<div style="left:6%;top:62%;width:28%;font:1.45cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">DURBAN</div>
+<div style="left:36%;top:62.5%;width:16%;font:1.25cqw/1 'Space Mono';color:#0b192c">19° / 25°</div>
+<div style="left:55%;top:62.5%;width:39%;font:1.25cqw/1 'Inter';color:#4b627a;text-align:right">Humid &amp; windy · 22 mm</div>
+<div style="left:6%;top:73%;width:88%;height:1px;background:#0b192c22"></div>
+<div style="left:6%;top:77%;width:28%;font:1.45cqw/1 'Roboto Condensed';font-weight:700;color:#0b192c">BLOEMFONTEIN</div>
+<div style="left:36%;top:77.5%;width:16%;font:1.25cqw/1 'Space Mono';color:#0b192c">08° / 22°</div>
+<div style="left:55%;top:77.5%;width:39%;font:1.25cqw/1 'Inter';color:#4b627a;text-align:right">Clear &amp; crisp breeze · 00 mm</div>
+</div>` },
       { id: "pres-idea-63-storm-radar-s10", layoutLabel: "Broadcast Sign-Off", title: "Weather Desk Live",
-        html: `<div class="s" style="background:#0b192c"><div style="left:0%;top:76%;width:100%;height:24%;background:#ff6b35"></div><div style="left:6%;top:22%;width:88%;font:7.6cqw/.92 'Roboto Condensed';font-weight:700;color:#f1f6fa">NEXT UPDATE<br><span style="color:#38a3d1">22:00 LIVE.</span></div><div style="left:6%;top:84%;width:88%;font:1.2cqw/1 'Space Mono';color:#0b192c">EMERGENCY DESK: 10177 · [WEATHER@NETWORK.CO.ZA] · @LIVEWEATHER</div></div>` }
+        html: `<div class="s" style="background:#0b192c">
+<div style="left:0%;top:76%;width:100%;height:24%;background:#ff6b35"></div>
+<div style="left:6%;top:22%;width:88%;font:7.6cqw/.92 'Roboto Condensed';font-weight:700;color:#f1f6fa">NEXT UPDATE<br><span style="color:#38a3d1">22:00 LIVE.</span></div>
+<div style="left:6%;top:84%;width:88%;font:1.2cqw/1 'Space Mono';color:#0b192c">EMERGENCY DESK: 10177 · [WEATHER@NETWORK.CO.ZA] · @LIVEWEATHER</div>
+</div>` }
     ]
   },
 
@@ -85,23 +270,125 @@ export const PRESENTATION_DECKS_EXTRA_63_72: PresentationDeck10[] = [
     fontFamily: "'Anton'",
     slides: [
       { id: "pres-idea-65-rugby-test-s01", layoutLabel: "Split Jersey Cover", title: "Test Match Rugby — Cover",
-        html: `<div class="s" style="background:#0a2f22"><div style="left:0%;top:0%;width:100%;height:10%;background:#f4b400"></div><div style="left:5%;top:2.8%;width:90%;font:2cqw/1 'Anton';color:#0a2f22;letter-spacing:.26em">INTERNATIONAL TEST SERIES · 2027</div><div style="left:5%;top:22%;width:90%;font:11.5cqw/.88 'Anton';color:#ffffff">RUGBY<br><span style="color:#f4b400">MATCHDAY</span></div><div style="left:5%;top:76%;width:90%;border-top:2px solid #f4b400;padding-top:1.2cqw;font:1.5cqw/1 'Archivo';font-weight:800;color:#e6f0ec">SAT 14 AUG · 17:05 · [ELLIS PARK / STADIUM]</div></div>` },
+        html: `<div class="s" style="background:#0a2f22">
+<div style="left:0%;top:0%;width:100%;height:9%;background:#f4b400"></div>
+<div style="left:5%;top:2.4%;width:90%;font:1.9cqw/1 'Anton';color:#0a2f22;letter-spacing:.26em">INTERNATIONAL TEST SERIES · 2027</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 500" preserveAspectRatio="xMidYMid meet" style="position:absolute;left:61%;top:16%;width:33%;height:68%;pointer-events:none">
+<rect x="20" y="20" width="380" height="460" fill="none" stroke="#f4b400" stroke-opacity="0.35" stroke-width="2"/>
+<line x1="20" y1="90" x2="400" y2="90" stroke="#ffffff" stroke-opacity="0.28" stroke-width="2"/>
+<line x1="20" y1="250" x2="400" y2="250" stroke="#f4b400" stroke-opacity="0.55" stroke-width="2.5"/>
+<line x1="20" y1="410" x2="400" y2="410" stroke="#ffffff" stroke-opacity="0.28" stroke-width="2"/>
+<line x1="175" y1="20" x2="175" y2="90" stroke="#f4b400" stroke-width="4"/>
+<line x1="245" y1="20" x2="245" y2="90" stroke="#f4b400" stroke-width="4"/>
+<line x1="175" y1="54" x2="245" y2="54" stroke="#f4b400" stroke-width="4"/>
+<circle cx="210" cy="250" r="32" fill="none" stroke="#f4b400" stroke-opacity="0.45" stroke-width="2"/>
+<text x="210" y="458" font-family="Space Mono,monospace" font-size="13" fill="#e6f0ec" text-anchor="middle">TRY ZONE · 22M · HALFWAY</text>
+</svg>
+<div style="left:5%;top:22%;width:54%;font:11.5cqw/.88 'Anton';color:#ffffff">RUGBY<br><span style="color:#f4b400">MATCHDAY</span></div>
+<div style="left:5%;top:76%;width:52%;border-top:2px solid #f4b400;padding-top:1.2cqw;font:1.35cqw/1 'Archivo';font-weight:800;color:#e6f0ec">SAT 14 AUG · 17:05 · [ELLIS PARK / STADIUM]</div>
+</div>` },
       { id: "pres-idea-65-rugby-test-s02", layoutLabel: "Pack Weight Plate", title: "Forwards Battle",
-        html: `<div class="s" style="background:#f5f2e8"><div style="left:6%;top:10%;width:88%;font:3.6cqw/1 'Anton';color:#0a2f22">PACK WEIGHT COMPARISON</div><div style="left:6%;top:32%;width:42%;height:48%;background:#0a2f22"></div><div style="left:9%;top:42%;width:36%;font:6.4cqw/1 'Anton';color:#f4b400">928 KG</div><div style="left:9%;top:64%;width:36%;font:1.3cqw/1 'Archivo';color:#ffffff">HOME PACK · 94% SCRUM WIN</div><div style="left:52%;top:32%;width:42%;height:48%;background:#d8d3c4"></div><div style="left:55%;top:42%;width:36%;font:6.4cqw/1 'Anton';color:#0a2f22">896 KG</div><div style="left:55%;top:64%;width:36%;font:1.3cqw/1 'Archivo';color:#0a2f22">VISITING PACK · 88% SCRUM WIN</div></div>` },
+        html: `<div class="s" style="background:#f5f2e8">
+<div style="left:6%;top:9%;width:88%;font:1.05cqw/1 'Space Mono';color:#0a2f22;letter-spacing:.18em">02 · FORWARD PACK COMPARISON</div>
+<div style="left:6%;top:15%;width:88%;font:3.4cqw/1 'Anton';color:#0a2f22">SCRUM &amp; PACK WEIGHT</div>
+<div style="left:6%;top:30%;width:42%;height:52%;background:#0a2f22"></div>
+<div style="left:10%;top:39%;width:34%;font:1.05cqw/1 'Space Mono';color:#f4b400">HOME PACK (FORWARDS 1–8)</div>
+<div style="left:10%;top:46%;width:34%;font:6.4cqw/1 'Anton';color:#f4b400">928 KG</div>
+<div style="left:10%;top:65%;width:34%;height:3.6%;background:#1f5c45"></div>
+<div style="left:10%;top:65%;width:32%;height:3.6%;background:#f4b400"></div>
+<div style="left:10%;top:72%;width:34%;font:1.15cqw/1 'Space Mono';color:#ffffff">94% SCRUM WIN RATE</div>
+<div style="left:52%;top:30%;width:42%;height:52%;background:#d8d3c4"></div>
+<div style="left:56%;top:39%;width:34%;font:1.05cqw/1 'Space Mono';color:#0a2f22">VISITING PACK (FORWARDS 1–8)</div>
+<div style="left:56%;top:46%;width:34%;font:6.4cqw/1 'Anton';color:#0a2f22">896 KG</div>
+<div style="left:56%;top:65%;width:34%;height:3.6%;background:#bfb9a6"></div>
+<div style="left:56%;top:65%;width:29.5%;height:3.6%;background:#0a2f22"></div>
+<div style="left:56%;top:72%;width:34%;font:1.15cqw/1 'Space Mono';color:#0a2f22">88% SCRUM WIN RATE</div>
+</div>` },
       { id: "pres-idea-65-rugby-test-s03", layoutLabel: "Head-to-Head Stats", title: "Season Averages",
-        html: `<div class="s" style="background:#0a2f22"><div style="left:6%;top:10%;width:88%;font:1.1cqw/1 'Space Mono';color:#f4b400">03 · HEAD-TO-HEAD METRICS</div><div style="left:6%;top:28%;width:88%;font:1.5cqw/2.3 'Space Mono';color:#ffffff">POSSESSION ............. 54%  vs  46%<br>LINEOUT ACCURACY ....... 91%  vs  86%<br>TACKLE COMPLETION ...... 89%  vs  84%<br>POINTS PER MATCH ....... 31.4 vs  24.8</div></div>` },
+        html: `<div class="s" style="background:#0a2f22">
+<div style="left:6%;top:9%;width:88%;font:1.05cqw/1 'Space Mono';color:#f4b400;letter-spacing:.18em">03 · HEAD-TO-HEAD TEST METRICS</div>
+<div style="left:6%;top:24%;width:16%;font:1.4cqw/1 'Space Mono';font-weight:700;color:#f4b400">54%</div>
+<div style="left:24%;top:24.5%;width:26%;height:4.2%;background:#184a38"></div>
+<div style="left:24%;top:24.5%;width:14%;height:4.2%;background:#f4b400"></div>
+<div style="left:50%;top:24.5%;width:26%;height:4.2%;background:#184a38"></div>
+<div style="left:50%;top:24.5%;width:12%;height:4.2%;background:#e6f0ec"></div>
+<div style="left:78%;top:24%;width:16%;font:1.4cqw/1 'Space Mono';color:#e6f0ec;text-align:right">46%</div>
+<div style="left:24%;top:20%;width:52%;font:.95cqw/1 'Space Mono';color:#e6f0ec;text-align:center">POSSESSION</div>
+<div style="left:6%;top:42%;width:16%;font:1.4cqw/1 'Space Mono';font-weight:700;color:#f4b400">91%</div>
+<div style="left:24%;top:42.5%;width:26%;height:4.2%;background:#184a38"></div>
+<div style="left:24%;top:42.5%;width:23.6%;height:4.2%;background:#f4b400"></div>
+<div style="left:50%;top:42.5%;width:26%;height:4.2%;background:#184a38"></div>
+<div style="left:50%;top:42.5%;width:22.3%;height:4.2%;background:#e6f0ec"></div>
+<div style="left:78%;top:42%;width:16%;font:1.4cqw/1 'Space Mono';color:#e6f0ec;text-align:right">86%</div>
+<div style="left:24%;top:38%;width:52%;font:.95cqw/1 'Space Mono';color:#e6f0ec;text-align:center">LINEOUT ACCURACY</div>
+<div style="left:6%;top:60%;width:16%;font:1.4cqw/1 'Space Mono';font-weight:700;color:#f4b400">89%</div>
+<div style="left:24%;top:60.5%;width:26%;height:4.2%;background:#184a38"></div>
+<div style="left:24%;top:60.5%;width:23.1%;height:4.2%;background:#f4b400"></div>
+<div style="left:50%;top:60.5%;width:26%;height:4.2%;background:#184a38"></div>
+<div style="left:50%;top:60.5%;width:21.8%;height:4.2%;background:#e6f0ec"></div>
+<div style="left:78%;top:60%;width:16%;font:1.4cqw/1 'Space Mono';color:#e6f0ec;text-align:right">84%</div>
+<div style="left:24%;top:56%;width:52%;font:.95cqw/1 'Space Mono';color:#e6f0ec;text-align:center">TACKLE COMPLETION</div>
+<div style="left:6%;top:78%;width:16%;font:1.4cqw/1 'Space Mono';font-weight:700;color:#f4b400">31.4</div>
+<div style="left:24%;top:78.5%;width:26%;height:4.2%;background:#184a38"></div>
+<div style="left:24%;top:78.5%;width:20.4%;height:4.2%;background:#f4b400"></div>
+<div style="left:50%;top:78.5%;width:26%;height:4.2%;background:#184a38"></div>
+<div style="left:50%;top:78.5%;width:16.1%;height:4.2%;background:#e6f0ec"></div>
+<div style="left:78%;top:78%;width:16%;font:1.4cqw/1 'Space Mono';color:#e6f0ec;text-align:right">24.8</div>
+<div style="left:24%;top:74%;width:52%;font:.95cqw/1 'Space Mono';color:#e6f0ec;text-align:center">POINTS PER TEST</div>
+</div>` },
       { id: "pres-idea-65-rugby-test-s04", layoutLabel: "Match Clock Stat", title: "Defensive Wall",
-        html: `<div class="s" style="background:#f4b400"><div style="left:6%;top:22%;width:88%;font:15cqw/.88 'Anton';color:#0a2f22">184</div><div style="left:6%;top:68%;width:72%;font:2cqw/1.3 'Archivo';font-weight:800;color:#0a2f22">Dominant tackles made across the last three test victories.</div></div>` },
+        html: `<div class="s" style="background:#f4b400"><div style="left:6%;top:10%;width:88%;font:1.05cqw/1 'Space Mono';color:#0a2f22;letter-spacing:.2em">04 · DEFENSIVE INTENSITY</div><div style="left:6%;top:22%;width:88%;font:15cqw/.88 'Anton';color:#0a2f22">184</div><div style="left:6%;top:68%;width:72%;font:2cqw/1.3 'Archivo';font-weight:800;color:#0a2f22">Dominant tackles made across the last three test victories.</div></div>` },
       { id: "pres-idea-65-rugby-test-s05", layoutLabel: "Scoring Timeline", title: "80-Minute Phases",
-        html: `<div class="s" style="background:#0a2f22"><div style="left:6%;top:26%;width:88%;height:14%;background:#154736"></div><div style="left:6%;top:26%;width:24%;height:14%;background:#f4b400"></div><div style="left:30%;top:26%;width:22%;height:14%;background:#ffffff"></div><div style="left:52%;top:26%;width:22%;height:14%;background:#f4b400"></div><div style="left:6%;top:46%;width:88%;font:1.2cqw/1 'Space Mono';color:#ffffff">0–20 MIN &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 20–40 MIN &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 40–60 MIN &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; BOMB SQUAD</div></div>` },
+        html: `<div class="s" style="background:#0a2f22">
+<div style="left:6%;top:10%;width:88%;font:1.05cqw/1 'Space Mono';color:#f4b400;letter-spacing:.18em">05 · POINTS SCORED BY MATCH QUARTER</div>
+<div style="left:6%;top:28%;width:88%;height:14%;background:#154736"></div>
+<div style="left:6%;top:28%;width:24%;height:14%;background:#f4b400"></div>
+<div style="left:30%;top:28%;width:22%;height:14%;background:#ffffff"></div>
+<div style="left:52%;top:28%;width:20%;height:14%;background:#f4b400"></div>
+<div style="left:72%;top:28%;width:22%;height:14%;background:#d84315"></div>
+<div style="left:6%;top:47%;width:24%;font:1.2cqw/1.5 'Space Mono';color:#f4b400">0–20 MIN<br>22% PTS</div>
+<div style="left:30%;top:47%;width:22%;font:1.2cqw/1.5 'Space Mono';color:#ffffff">20–40 MIN<br>24% PTS</div>
+<div style="left:52%;top:47%;width:20%;font:1.2cqw/1.5 'Space Mono';color:#f4b400">40–60 MIN<br>19% PTS</div>
+<div style="left:72%;top:47%;width:22%;font:1.2cqw/1.5 'Space Mono';color:#ff9b7d">BOMB SQUAD<br>35% PTS</div>
+</div>` },
       { id: "pres-idea-65-rugby-test-s06", layoutLabel: "Fixture Card", title: "Tour Schedule",
-        html: `<div class="s" style="background:#f5f2e8"><div style="left:6%;top:12%;width:88%;font:3.4cqw/1 'Anton';color:#0a2f22">HOME TEST WINDOW</div><div style="left:6%;top:30%;width:88%;font:1.4cqw/2.2 'Archivo';font-weight:800;color:#0a2f22">TEST 01 · PRETORIA .......... SAT 14 AUG · 17:05<br>TEST 02 · CAPE TOWN ......... SAT 21 AUG · 17:05<br>TEST 03 · DURBAN ............ SAT 28 AUG · 15:00</div></div>` },
+        html: `<div class="s" style="background:#f5f2e8">
+<div style="left:6%;top:10%;width:88%;font:3.4cqw/1 'Anton';color:#0a2f22">HOME TEST WINDOW</div>
+<div style="left:6%;top:28%;width:88%;height:15%;background:#0a2f22;border-left:8px solid #f4b400"></div>
+<div style="left:10%;top:33%;width:24%;font:1.5cqw/1 'Anton';color:#f4b400">TEST 01 · SAT 14 AUG</div>
+<div style="left:36%;top:33%;width:40%;font:1.6cqw/1 'Anton';color:#ffffff">PRETORIA — LOFTUS VERSFELD</div>
+<div style="left:78%;top:33.5%;width:13%;font:1.2cqw/1 'Space Mono';color:#f4b400;text-align:right">17:05</div>
+<div style="left:6%;top:47%;width:88%;height:15%;background:#e8e3d5;border-left:8px solid #0a2f22"></div>
+<div style="left:10%;top:52%;width:24%;font:1.5cqw/1 'Anton';color:#0a2f22">TEST 02 · SAT 21 AUG</div>
+<div style="left:36%;top:52%;width:40%;font:1.6cqw/1 'Anton';color:#0a2f22">CAPE TOWN — DHL STADIUM</div>
+<div style="left:78%;top:52.5%;width:13%;font:1.2cqw/1 'Space Mono';color:#0a2f22;text-align:right">17:05</div>
+<div style="left:6%;top:66%;width:88%;height:15%;background:#e8e3d5;border-left:8px solid #0a2f22"></div>
+<div style="left:10%;top:71%;width:24%;font:1.5cqw/1 'Anton';color:#0a2f22">TEST 03 · SAT 28 AUG</div>
+<div style="left:36%;top:71%;width:40%;font:1.6cqw/1 'Anton';color:#0a2f22">DURBAN — KINGS PARK</div>
+<div style="left:78%;top:71.5%;width:13%;font:1.2cqw/1 'Space Mono';color:#0a2f22;text-align:right">15:00</div>
+</div>` },
       { id: "pres-idea-65-rugby-test-s07", layoutLabel: "Coaching Quote", title: "Captain’s Brief",
-        html: `<div class="s" style="background:#0a2f22"><div style="left:8%;top:26%;width:84%;font:4.2cqw/1.15 'Anton';color:#ffffff">“SET-PIECE FIRST.<br><span style="color:#f4b400">NO SHORTCUTS</span> IN THE FINAL TWENTY.”</div></div>` },
+        html: `<div class="s" style="background:#0a2f22"><div style="left:8%;top:28%;width:84%;font:4.2cqw/1.15 'Anton';color:#ffffff">“SET-PIECE FIRST.<br><span style="color:#f4b400">NO SHORTCUTS</span> IN THE FINAL TWENTY.”</div><div style="left:8%;top:68%;width:60%;font:1.15cqw/1 'Space Mono';color:#e6f0ec">— [CAPTAIN NAME], TEST MATCH PRESSER</div></div>` },
       { id: "pres-idea-65-rugby-test-s08", layoutLabel: "Key Matchup", title: "Halfback Duel",
-        html: `<div class="s" style="background:#f5f2e8"><div style="left:6%;top:26%;width:42%;font:3cqw/1 'Anton';color:#0a2f22">NO. 9 · [NAME]<br><span style="font-size:1.3cqw;font-family:'Archivo';font-weight:400">Kick precision 92% · 14 box kicks / test</span></div><div style="left:52%;top:26%;width:42%;font:3cqw/1 'Anton';color:#0a2f22">NO. 10 · [NAME]<br><span style="font-size:1.3cqw;font-family:'Archivo';font-weight:400">Goal accuracy 88% · 410m gained</span></div></div>` },
+        html: `<div class="s" style="background:#f5f2e8">
+<div style="left:6%;top:10%;width:88%;font:3.2cqw/1 'Anton';color:#0a2f22">HALFBACK CONTROL DUEL</div>
+<div style="left:6%;top:26%;width:42%;height:56%;background:#0a2f22;border-top:6px solid #f4b400"></div>
+<div style="left:10%;top:36%;width:34%;font:3.2cqw/1 'Anton';color:#f4b400">NO. 9 · [NAME]</div>
+<div style="left:10%;top:50%;width:34%;font:1.3cqw/1.85 'Archivo';color:#ffffff">Box-kick accuracy: 92%<br>Avg ruck delivery: 2.8s<br>14 tactical kicks / test</div>
+<div style="left:52%;top:26%;width:42%;height:56%;background:#ffffff;border-top:6px solid #0a2f22"></div>
+<div style="left:56%;top:36%;width:34%;font:3.2cqw/1 'Anton';color:#0a2f22">NO. 10 · [NAME]</div>
+<div style="left:56%;top:50%;width:34%;font:1.3cqw/1.85 'Archivo';color:#0a2f22">Goal kicking: 88%<br>Territory gain: 410m / test<br>Line-break assists: 2.4</div>
+</div>` },
       { id: "pres-idea-65-rugby-test-s09", layoutLabel: "Broadcast Tiers", title: "Stadium Hospitality",
-        html: `<div class="s" style="background:#0a2f22"><div style="left:6%;top:28%;width:42%;height:48%;background:#f4b400"></div><div style="left:9%;top:38%;width:36%;font:2.4cqw/1 'Anton';color:#0a2f22">SUITE BOX · R[00 000]</div><div style="left:52%;top:28%;width:42%;height:48%;border:2px solid #f4b400"></div><div style="left:55%;top:38%;width:36%;font:2.4cqw/1 'Anton';color:#ffffff">SIDELINE · R[0 000]</div></div>` },
+        html: `<div class="s" style="background:#0a2f22">
+<div style="left:6%;top:10%;width:88%;font:3.2cqw/1 'Anton';color:#ffffff">STADIUM HOSPITALITY SUITES</div>
+<div style="left:6%;top:26%;width:42%;height:54%;background:#f4b400"></div>
+<div style="left:10%;top:36%;width:34%;font:2.8cqw/1 'Anton';color:#0a2f22">SUITE BOX · R[00 000]</div>
+<div style="left:10%;top:51%;width:34%;font:1.25cqw/1.8 'Archivo';font-weight:700;color:#0a2f22">16 private balcony seats<br>Pre-match dining &amp; bar<br>Dedicated VIP parking bay</div>
+<div style="left:52%;top:26%;width:42%;height:54%;border:2px solid #f4b400"></div>
+<div style="left:56%;top:36%;width:34%;font:2.8cqw/1 'Anton';color:#ffffff">SIDELINE · R[0 000]</div>
+<div style="left:56%;top:51%;width:34%;font:1.25cqw/1.8 'Archivo';color:#e6f0ec">Halfway line reserve seat<br>Hospitality lounge access<br>Official test programme</div>
+</div>` },
       { id: "pres-idea-65-rugby-test-s10", layoutLabel: "Kickoff Close", title: "Live Coverage",
         html: `<div class="s" style="background:#0a2f22"><div style="left:6%;top:24%;width:88%;font:9.6cqw/.9 'Anton';color:#f4b400">KICKOFF<br><span style="color:#ffffff">17:05.</span></div><div style="left:6%;top:76%;width:88%;font:1.3cqw/1 'Space Mono';color:#e6f0ec">[TICKETS@UNION.CO.ZA] · GATE OPEN 14:00</div></div>` }
     ]

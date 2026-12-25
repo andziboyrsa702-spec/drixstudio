@@ -19,25 +19,150 @@ export const PRESENTATION_DECKS_EXTRA_83_92: PresentationDeck10[] = [
     fontFamily: "'Inter'",
     slides: [
       { id: "pres-idea-83-board-meeting-s01", layoutLabel: "Governance Cover", title: "Board Meeting — Cover",
-        html: `<div class="s" style="background:#0d3b66"><div style="left:6%;top:10%;width:88%;border-bottom:1px solid #faf0ca55;padding-bottom:1cqw;font:1.05cqw/1 'Space Mono';color:#faf0ca">BOARD PACK · CONFIDENTIAL · Q4 2026</div><div style="left:6%;top:28%;width:82%;font:6.4cqw/.96 'Inter';font-weight:800;color:#ffffff;letter-spacing:-.03em">Quarterly Board<br>Review &amp; FY27 Plan</div><div style="left:6%;top:76%;width:66%;font:1.3cqw/1.4 'Inter';color:#c9d9eb">[Company Name] · Main Boardroom · [Date, 09:00]</div></div>` },
+        html: `<div class="s" style="background:#0d3b66">
+<div style="left:6%;top:10%;width:88%;border-bottom:1px solid #faf0ca55;padding-bottom:1cqw;font:1.05cqw/1 'Space Mono';color:#faf0ca">BOARD PACK · CONFIDENTIAL · Q4 2026</div>
+<div style="left:6%;top:28%;width:82%;font:6.2cqw/.96 'Inter';font-weight:800;color:#ffffff;letter-spacing:-.03em">Quarterly Board<br>Review &amp; FY27 Plan</div>
+<div style="left:6%;top:74%;width:66%;font:1.3cqw/1.5 'Inter';color:#c9d9eb">[Company Name] · Main Boardroom · [Date, 09:00 SAST]</div>
+<div style="left:6%;top:88%;width:88%;font:.95cqw/1 'Space Mono';color:#9bb5cf">PREPARED BY: OFFICE OF THE CEO &amp; CFO · PACK VERSION 2.0</div>
+</div>` },
       { id: "pres-idea-83-board-meeting-s02", layoutLabel: "Timed Agenda", title: "Meeting Agenda",
-        html: `<div class="s" style="background:#f6f7f9"><div style="left:6%;top:9%;width:88%;font:3.2cqw/1 'Inter';font-weight:800;color:#0d3b66">90-Minute Timed Agenda</div><div style="left:6%;top:28%;width:88%;font:1.35cqw/2.2 'Space Mono';color:#0d3b66">09:00 · MINUTES &amp; MATTERS ARISING (10M)<br>09:10 · CEO SCORECARD &amp; KPIS (20M)<br>09:30 · CFO RESULTS &amp; CASH FLOW (25M)<br>09:55 · RISK, AUDIT &amp; ESG UPDATE (15M)<br>10:10 · RESOLUTIONS &amp; VOTE (20M)</div></div>` },
+        html: `<div class="s" style="background:#f6f7f9">
+<div style="left:6%;top:8%;width:88%;font:1.05cqw/1 'Space Mono';color:#0d3b66;letter-spacing:.18em">02 · 90-MINUTE TIMED AGENDA</div>
+<div style="left:6%;top:14%;width:88%;font:3.2cqw/1 'Inter';font-weight:800;color:#0d3b66">Order of Business</div>
+<div style="left:6%;top:26%;width:88%;height:2px;background:#0d3b66"></div>
+<div style="left:6%;top:30%;width:14%;font:1.25cqw/1 'Space Mono';font-weight:700;color:#0d3b66">09:00</div>
+<div style="left:22%;top:30%;width:44%;font:1.35cqw/1 'Inter';font-weight:700;color:#0f172a">Minutes &amp; Matters Arising</div>
+<div style="left:68%;top:30.3%;width:16%;font:1.15cqw/1 'Inter';color:#475569">Chair</div>
+<div style="left:84%;top:30.3%;width:10%;font:1.05cqw/1 'Space Mono';color:#475569;text-align:right">10 min</div>
+<div style="left:6%;top:40%;width:88%;height:1px;background:#0d3b6622"></div>
+<div style="left:6%;top:43.5%;width:14%;font:1.25cqw/1 'Space Mono';font-weight:700;color:#0d3b66">09:10</div>
+<div style="left:22%;top:43.5%;width:44%;font:1.35cqw/1 'Inter';font-weight:700;color:#0f172a">CEO Operating Scorecard &amp; KPIs</div>
+<div style="left:68%;top:43.8%;width:16%;font:1.15cqw/1 'Inter';color:#475569">CEO</div>
+<div style="left:84%;top:43.8%;width:10%;font:1.05cqw/1 'Space Mono';color:#475569;text-align:right">20 min</div>
+<div style="left:6%;top:53.5%;width:88%;height:1px;background:#0d3b6622"></div>
+<div style="left:6%;top:57%;width:14%;font:1.25cqw/1 'Space Mono';font-weight:700;color:#0d3b66">09:30</div>
+<div style="left:22%;top:57%;width:44%;font:1.35cqw/1 'Inter';font-weight:700;color:#0f172a">CFO Results, Cash Flow &amp; Variance</div>
+<div style="left:68%;top:57.3%;width:16%;font:1.15cqw/1 'Inter';color:#475569">CFO</div>
+<div style="left:84%;top:57.3%;width:10%;font:1.05cqw/1 'Space Mono';color:#475569;text-align:right">25 min</div>
+<div style="left:6%;top:67%;width:88%;height:1px;background:#0d3b6622"></div>
+<div style="left:6%;top:70.5%;width:14%;font:1.25cqw/1 'Space Mono';font-weight:700;color:#0d3b66">09:55</div>
+<div style="left:22%;top:70.5%;width:44%;font:1.35cqw/1 'Inter';font-weight:700;color:#0f172a">Risk, Audit &amp; Cyber Compliance</div>
+<div style="left:68%;top:70.8%;width:16%;font:1.15cqw/1 'Inter';color:#475569">Audit Lead</div>
+<div style="left:84%;top:70.8%;width:10%;font:1.05cqw/1 'Space Mono';color:#475569;text-align:right">15 min</div>
+<div style="left:6%;top:80.5%;width:88%;height:1px;background:#0d3b6622"></div>
+<div style="left:6%;top:84%;width:14%;font:1.25cqw/1 'Space Mono';font-weight:700;color:#d64545">10:10</div>
+<div style="left:22%;top:84%;width:44%;font:1.35cqw/1 'Inter';font-weight:700;color:#0f172a">FY27 Budget Approval &amp; Resolutions</div>
+<div style="left:68%;top:84.3%;width:16%;font:1.15cqw/1 'Inter';color:#475569">Full Board</div>
+<div style="left:84%;top:84.3%;width:10%;font:1.05cqw/1 'Space Mono';color:#d64545;text-align:right">VOTE</div>
+</div>` },
       { id: "pres-idea-83-board-meeting-s03", layoutLabel: "RAG Scorecard", title: "Executive Dashboard",
-        html: `<div class="s" style="background:#ffffff"><div style="left:6%;top:26%;width:21%;height:48%;background:#1e7f5c"></div><div style="left:8%;top:38%;width:17%;font:2.6cqw/1 'Inter';font-weight:800;color:#ffffff">REVENUE<br>GREEN</div><div style="left:28.3%;top:26%;width:21%;height:48%;background:#1e7f5c"></div><div style="left:30.3%;top:38%;width:17%;font:2.6cqw/1 'Inter';font-weight:800;color:#ffffff">MARGIN<br>GREEN</div><div style="left:50.6%;top:26%;width:21%;height:48%;background:#e9a825"></div><div style="left:52.6%;top:38%;width:17%;font:2.6cqw/1 'Inter';font-weight:800;color:#0d3b66">HIRING<br>AMBER</div><div style="left:73%;top:26%;width:21%;height:48%;background:#d64545"></div><div style="left:75%;top:38%;width:17%;font:2.6cqw/1 'Inter';font-weight:800;color:#ffffff">SUPPLY<br>ACTION</div></div>` },
+        html: `<div class="s" style="background:#ffffff">
+<div style="left:6%;top:8%;width:88%;font:1.05cqw/1 'Space Mono';color:#0d3b66;letter-spacing:.18em">03 · EXECUTIVE RAG SCORECARD</div>
+<div style="left:6%;top:14%;width:88%;font:3.2cqw/1 'Inter';font-weight:800;color:#0d3b66">Q4 Operating Health</div>
+<div style="left:6%;top:27%;width:20.5%;height:54%;background:#1e7f5c"></div>
+<div style="left:8.5%;top:35%;width:15.5%;font:1cqw/1 'Space Mono';color:#d2f0e4">REVENUE</div>
+<div style="left:8.5%;top:43%;width:15.5%;font:2.6cqw/1 'Inter';font-weight:800;color:#ffffff">R124M</div>
+<div style="left:8.5%;top:60%;width:15.5%;font:1.15cqw/1.5 'Inter';color:#e2f5ee">ON TRACK<br>+5.1% vs Plan</div>
+<div style="left:28.5%;top:27%;width:20.5%;height:54%;background:#1e7f5c"></div>
+<div style="left:31%;top:35%;width:15.5%;font:1cqw/1 'Space Mono';color:#d2f0e4">EBITDA</div>
+<div style="left:31%;top:43%;width:15.5%;font:2.6cqw/1 'Inter';font-weight:800;color:#ffffff">14.5%</div>
+<div style="left:31%;top:60%;width:15.5%;font:1.15cqw/1.5 'Inter';color:#e2f5ee">ON TRACK<br>+180 bps YoY</div>
+<div style="left:51%;top:27%;width:20.5%;height:54%;background:#e9a825"></div>
+<div style="left:53.5%;top:35%;width:15.5%;font:1cqw/1 'Space Mono';color:#0d3b66">HIRING</div>
+<div style="left:53.5%;top:43%;width:15.5%;font:2.6cqw/1 'Inter';font-weight:800;color:#0d3b66">−3 ROLES</div>
+<div style="left:53.5%;top:60%;width:15.5%;font:1.15cqw/1.5 'Inter';color:#0d3b66">WATCH<br>Senior Eng delay</div>
+<div style="left:73.5%;top:27%;width:20.5%;height:54%;background:#d64545"></div>
+<div style="left:76%;top:35%;width:15.5%;font:1cqw/1 'Space Mono';color:#fde2e2">SUPPLY</div>
+<div style="left:76%;top:43%;width:15.5%;font:2.6cqw/1 'Inter';font-weight:800;color:#ffffff">PORT +4D</div>
+<div style="left:76%;top:60%;width:15.5%;font:1.15cqw/1.5 'Inter';color:#fde2e2">ACTION<br>Alt carrier active</div>
+</div>` },
       { id: "pres-idea-83-board-meeting-s04", layoutLabel: "Cash Position", title: "Liquidity Plate",
-        html: `<div class="s" style="background:#faf0ca"><div style="left:6%;top:20%;width:88%;font:13.5cqw/.88 'Inter';font-weight:800;color:#0d3b66">R[48.2M]</div><div style="left:6%;top:66%;width:68%;font:1.9cqw/1.3 'Inter';font-weight:600;color:#0d3b66">Unencumbered cash balance representing 14 months of operating runway.</div></div>` },
+        html: `<div class="s" style="background:#faf0ca">
+<div style="left:6%;top:9%;width:88%;font:1.05cqw/1 'Space Mono';color:#0d3b66;letter-spacing:.18em">04 · TREASURY &amp; LIQUIDITY</div>
+<div style="left:6%;top:22%;width:52%;font:11.5cqw/.88 'Inter';font-weight:800;color:#0d3b66;letter-spacing:-.03em">R48.2M</div>
+<div style="left:6%;top:60%;width:46%;font:1.45cqw/1.5 'Inter';font-weight:600;color:#0d3b66">Unencumbered cash balance covering 14 months of core operating runway with zero covenant pressure.</div>
+<div style="left:58%;top:24%;width:36%;height:56%;background:#0d3b66"></div>
+<div style="left:61.5%;top:31%;width:29%;font:1cqw/1 'Space Mono';color:#faf0ca">QUARTERLY CASH BALANCE</div>
+<div style="left:62%;top:57%;width:6%;height:14%;background:#9bb5cf"></div>
+<div style="left:70%;top:51%;width:6%;height:20%;background:#9bb5cf"></div>
+<div style="left:78%;top:46%;width:6%;height:25%;background:#faf0ca"></div>
+<div style="left:86%;top:41%;width:6%;height:30%;background:#1e7f5c"></div>
+<div style="left:62%;top:73%;width:30%;font:.95cqw/1 'Space Mono';color:#c9d9eb">Q1 &nbsp;&nbsp; Q2 &nbsp;&nbsp; Q3 &nbsp;&nbsp; Q4</div>
+</div>` },
       { id: "pres-idea-83-board-meeting-s05", layoutLabel: "Variance Table", title: "Actual vs Budget",
-        html: `<div class="s" style="background:#f6f7f9"><div style="left:6%;top:26%;width:88%;font:1.35cqw/2.2 'Space Mono';color:#0d3b66">REVENUE ...... R[124M] ACTUAL / R[118M] PLAN (+5.1%)<br>GROSS PROFIT . R[54M]  ACTUAL / R[52M]  PLAN (+3.8%)<br>OPEX ......... R[36M]  ACTUAL / R[37M]  PLAN (−2.7%)<br>EBITDA ....... R[18M]  ACTUAL / R[15M]  PLAN (+20%)</div></div>` },
+        html: `<div class="s" style="background:#f6f7f9">
+<div style="left:6%;top:8%;width:88%;font:1.05cqw/1 'Space Mono';color:#0d3b66;letter-spacing:.18em">05 · P&amp;L VARIANCE SUMMARY</div>
+<div style="left:6%;top:14%;width:88%;font:3.2cqw/1 'Inter';font-weight:800;color:#0d3b66">Q4 Actual vs Approved Budget</div>
+<div style="left:6%;top:26%;width:88%;height:2px;background:#0d3b66"></div>
+<div style="left:6%;top:28.5%;width:28%;font:1cqw/1 'Space Mono';color:#475569">LINE ITEM</div>
+<div style="left:36%;top:28.5%;width:18%;font:1cqw/1 'Space Mono';color:#475569;text-align:right">ACTUAL</div>
+<div style="left:56%;top:28.5%;width:18%;font:1cqw/1 'Space Mono';color:#475569;text-align:right">BUDGET</div>
+<div style="left:76%;top:28.5%;width:18%;font:1cqw/1 'Space Mono';color:#475569;text-align:right">VARIANCE</div>
+<div style="left:6%;top:37%;width:28%;font:1.4cqw/1 'Inter';font-weight:700;color:#0d3b66">Revenue</div>
+<div style="left:36%;top:37.2%;width:18%;font:1.3cqw/1 'Space Mono';color:#0d3b66;text-align:right">R124.0M</div>
+<div style="left:56%;top:37.2%;width:18%;font:1.3cqw/1 'Space Mono';color:#475569;text-align:right">R118.0M</div>
+<div style="left:76%;top:37.2%;width:18%;font:1.3cqw/1 'Space Mono';font-weight:700;color:#1e7f5c;text-align:right">+5.1%</div>
+<div style="left:6%;top:49%;width:28%;font:1.4cqw/1 'Inter';font-weight:700;color:#0d3b66">Gross Profit</div>
+<div style="left:36%;top:49.2%;width:18%;font:1.3cqw/1 'Space Mono';color:#0d3b66;text-align:right">R54.0M</div>
+<div style="left:56%;top:49.2%;width:18%;font:1.3cqw/1 'Space Mono';color:#475569;text-align:right">R52.0M</div>
+<div style="left:76%;top:49.2%;width:18%;font:1.3cqw/1 'Space Mono';font-weight:700;color:#1e7f5c;text-align:right">+3.8%</div>
+<div style="left:6%;top:61%;width:28%;font:1.4cqw/1 'Inter';font-weight:700;color:#0d3b66">Operating Expenses</div>
+<div style="left:36%;top:61.2%;width:18%;font:1.3cqw/1 'Space Mono';color:#0d3b66;text-align:right">R36.0M</div>
+<div style="left:56%;top:61.2%;width:18%;font:1.3cqw/1 'Space Mono';color:#475569;text-align:right">R37.0M</div>
+<div style="left:76%;top:61.2%;width:18%;font:1.3cqw/1 'Space Mono';font-weight:700;color:#1e7f5c;text-align:right">−2.7%</div>
+<div style="left:6%;top:72%;width:88%;height:11%;background:#0d3b66"></div>
+<div style="left:9%;top:75.5%;width:25%;font:1.4cqw/1 'Inter';font-weight:800;color:#ffffff">EBITDA</div>
+<div style="left:36%;top:75.5%;width:18%;font:1.3cqw/1 'Space Mono';font-weight:700;color:#faf0ca;text-align:right">R18.0M</div>
+<div style="left:56%;top:75.5%;width:18%;font:1.3cqw/1 'Space Mono';color:#c9d9eb;text-align:right">R15.0M</div>
+<div style="left:76%;top:75.5%;width:15%;font:1.3cqw/1 'Space Mono';font-weight:700;color:#76e0ba;text-align:right">+20.0%</div>
+</div>` },
       { id: "pres-idea-83-board-meeting-s06", layoutLabel: "Action Tracker", title: "Open Decisions",
-        html: `<div class="s" style="background:#0d3b66"><div style="left:6%;top:26%;width:88%;font:1.4cqw/2.2 'Inter';color:#ffffff">• Approve CapEx tranche #2 for Durban warehouse<br>• Ratify cyber-security ISO 27001 audit budget<br>• Confirm dividend policy recommendation for AGM</div></div>` },
+        html: `<div class="s" style="background:#0d3b66">
+<div style="left:6%;top:9%;width:88%;font:1.05cqw/1 'Space Mono';color:#faf0ca;letter-spacing:.18em">06 · DECISIONS REQUIRED TODAY</div>
+<div style="left:6%;top:22%;width:88%;height:17%;background:#154b7e;border-left:6px solid #faf0ca"></div>
+<div style="left:9%;top:26.5%;width:58%;font:1.55cqw/1 'Inter';font-weight:700;color:#ffffff">Approve CapEx tranche #2 for Durban warehouse</div>
+<div style="left:70%;top:27%;width:21%;font:1.1cqw/1 'Space Mono';color:#faf0ca;text-align:right">R[12.5M] · CFO</div>
+<div style="left:6%;top:43%;width:88%;height:17%;background:#154b7e;border-left:6px solid #1e7f5c"></div>
+<div style="left:9%;top:47.5%;width:58%;font:1.55cqw/1 'Inter';font-weight:700;color:#ffffff">Ratify ISO 27001 external security audit budget</div>
+<div style="left:70%;top:48%;width:21%;font:1.1cqw/1 'Space Mono';color:#76e0ba;text-align:right">R[1.4M] · CTO</div>
+<div style="left:6%;top:64%;width:88%;height:17%;background:#154b7e;border-left:6px solid #e9a825"></div>
+<div style="left:9%;top:68.5%;width:58%;font:1.55cqw/1 'Inter';font-weight:700;color:#ffffff">Confirm final dividend policy recommendation</div>
+<div style="left:70%;top:69%;width:21%;font:1.1cqw/1 'Space Mono';color:#faf0ca;text-align:right">FOR AGM · CHAIR</div>
+</div>` },
       { id: "pres-idea-83-board-meeting-s07", layoutLabel: "Audit Opinion", title: "Compliance Status",
-        html: `<div class="s" style="background:#1e7f5c"><div style="left:6%;top:26%;width:84%;font:4cqw/1.15 'Inter';font-weight:800;color:#ffffff">Clean unqualified internal audit · Zero material control findings.</div></div>` },
+        html: `<div class="s" style="background:#1e7f5c">
+<div style="left:6%;top:12%;width:88%;font:1.05cqw/1 'Space Mono';color:#d2f0e4;letter-spacing:.18em">07 · EXTERNAL &amp; INTERNAL AUDIT</div>
+<div style="left:6%;top:28%;width:84%;font:4.2cqw/1.15 'Inter';font-weight:800;color:#ffffff">Clean unqualified audit opinion — zero material control findings in FY26.</div>
+<div style="left:6%;top:72%;width:88%;border-top:1px solid #ffffff44;padding-top:1.2cqw;font:1.15cqw/1 'Space Mono';color:#e2f5ee">KING IV COMPLIANT · TAX CLEARANCE CURRENT · ZERO REGULATORY PENALTIES</div>
+</div>` },
       { id: "pres-idea-83-board-meeting-s08", layoutLabel: "People Update", title: "Team Retention",
-        html: `<div class="s" style="background:#f6f7f9"><div style="left:6%;top:28%;width:42%;font:4.2cqw/1 'Inter';font-weight:800;color:#0d3b66">186 FTE<br><span style="font-size:1.3cqw;font-weight:400">Net +14 hires in Q4</span></div><div style="left:52%;top:28%;width:42%;font:4.2cqw/1 'Inter';font-weight:800;color:#1e7f5c">94.2%<br><span style="font-size:1.3cqw;font-weight:400;color:#0d3b66">Annualised staff retention</span></div></div>` },
+        html: `<div class="s" style="background:#f6f7f9">
+<div style="left:6%;top:9%;width:88%;font:1.05cqw/1 'Space Mono';color:#0d3b66;letter-spacing:.18em">08 · PEOPLE &amp; CULTURE</div>
+<div style="left:6%;top:26%;width:42%;height:56%;background:#ffffff;border-top:5px solid #0d3b66"></div>
+<div style="left:10%;top:36%;width:34%;font:4.8cqw/1 'Inter';font-weight:800;color:#0d3b66">186 FTE</div>
+<div style="left:10%;top:56%;width:34%;font:1.3cqw/1.6 'Inter';color:#475569">Net +14 hires completed in Q4 across product &amp; regional operations.</div>
+<div style="left:52%;top:26%;width:42%;height:56%;background:#ffffff;border-top:5px solid #1e7f5c"></div>
+<div style="left:56%;top:36%;width:34%;font:4.8cqw/1 'Inter';font-weight:800;color:#1e7f5c">94.2%</div>
+<div style="left:56%;top:56%;width:34%;font:1.3cqw/1.6 'Inter';color:#475569">Annualised staff retention — above 91% industry benchmark.</div>
+</div>` },
       { id: "pres-idea-83-board-meeting-s09", layoutLabel: "Resolutions", title: "Voting Summary",
-        html: `<div class="s" style="background:#ffffff"><div style="left:6%;top:28%;width:88%;font:1.35cqw/2.2 'Space Mono';color:#0d3b66">RES 01 · FY27 OPERATING BUDGET ....... [APPROVE]<br>RES 02 · LEASE RENEWAL (HQ) .......... [APPROVE]<br>RES 03 · CREDIT FACILITY EXTENSION ... [APPROVE]</div></div>` },
+        html: `<div class="s" style="background:#ffffff">
+<div style="left:6%;top:9%;width:88%;font:1.05cqw/1 'Space Mono';color:#0d3b66;letter-spacing:.18em">09 · FORMAL BOARD RESOLUTIONS</div>
+<div style="left:6%;top:28%;width:88%;height:1px;background:#0d3b66"></div>
+<div style="left:6%;top:33%;width:62%;font:1.4cqw/1 'Inter';font-weight:700;color:#0d3b66">RES 01 · Adopt FY27 Operating Budget</div>
+<div style="left:74%;top:32.5%;width:20%;height:7%;background:#1e7f5c;font:1.1cqw/2.4 'Space Mono';font-weight:700;color:#ffffff;text-align:center">APPROVE</div>
+<div style="left:6%;top:48%;width:88%;height:1px;background:#0d3b6622"></div>
+<div style="left:6%;top:53%;width:62%;font:1.4cqw/1 'Inter';font-weight:700;color:#0d3b66">RES 02 · HQ Lease Renewal (5-Year Term)</div>
+<div style="left:74%;top:52.5%;width:20%;height:7%;background:#1e7f5c;font:1.1cqw/2.4 'Space Mono';font-weight:700;color:#ffffff;text-align:center">APPROVE</div>
+<div style="left:6%;top:68%;width:88%;height:1px;background:#0d3b6622"></div>
+<div style="left:6%;top:73%;width:62%;font:1.4cqw/1 'Inter';font-weight:700;color:#0d3b66">RES 03 · Revolving Credit Facility Extension</div>
+<div style="left:74%;top:72.5%;width:20%;height:7%;background:#1e7f5c;font:1.1cqw/2.4 'Space Mono';font-weight:700;color:#ffffff;text-align:center">APPROVE</div>
+</div>` },
       { id: "pres-idea-83-board-meeting-s10", layoutLabel: "Next Sitting", title: "Adjournment",
-        html: `<div class="s" style="background:#0d3b66"><div style="left:6%;top:26%;width:88%;font:6cqw/1 'Inter';font-weight:800;color:#ffffff">Next Board Sitting:<br><span style="color:#faf0ca">[Date, Q1 2027].</span></div><div style="left:6%;top:74%;width:88%;font:1.15cqw/1 'Space Mono';color:#c9d9eb">COMPANY.SEC@CORP.CO.ZA</div></div>` }
+        html: `<div class="s" style="background:#0d3b66">
+<div style="left:6%;top:26%;width:88%;font:6cqw/1 'Inter';font-weight:800;color:#ffffff">Next Board Sitting:<br><span style="color:#faf0ca">[Date, Q1 2027].</span></div>
+<div style="left:6%;top:74%;width:88%;border-top:1px solid #faf0ca44;padding-top:1.2cqw;font:1.15cqw/1 'Space Mono';color:#c9d9eb">COMPANY.SEC@CORP.CO.ZA · MINUTES CIRCULATED WITHIN 5 BUSINESS DAYS</div>
+</div>` }
     ]
   },
 

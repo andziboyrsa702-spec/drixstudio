@@ -14,7 +14,6 @@ import { PRESENTATION_DECKS_EXTRA_63_72 } from "./presentation-decks-extra-63-72
 import { PRESENTATION_DECKS_EXTRA_73_82 } from "./presentation-decks-extra-73-82.ts";
 import { PRESENTATION_DECKS_EXTRA_83_92 } from "./presentation-decks-extra-83-92.ts";
 import { PRESENTATION_DECKS_EXTRA_93_102 } from "./presentation-decks-extra-93-102.ts";
-import { enrichPresentationDecks } from "./presentation-topic-enricher.ts";
 
 export type PresentationDeckSlide = {
   id: string;
@@ -34,7 +33,7 @@ export type PresentationDeck10 = {
   slides: PresentationDeckSlide[];
 };
 
-export const PRESENTATION_DECKS_22: PresentationDeck10[] = enrichPresentationDecks([
+export const PRESENTATION_DECKS_22: PresentationDeck10[] = [
   {
     "id": "pres-idea-01-swiss-grid",
     "code": "01",
@@ -2314,7 +2313,7 @@ export const PRESENTATION_DECKS_22: PresentationDeck10[] = enrichPresentationDec
   ...PRESENTATION_DECKS_EXTRA_73_82,
   ...PRESENTATION_DECKS_EXTRA_83_92,
   ...PRESENTATION_DECKS_EXTRA_93_102
-]);
+];
 
 export const PRESENTATION_DECKS_GOOGLE_FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;700;800&family=Archivo+Black&family=Bebas+Neue&family=Bitter:wght@400;700&family=Bodoni+Moda&family=Cardo:ital@0;1&family=Caveat&family=Cormorant+Garamond:ital,wght@0,600;1,500&family=DM+Sans:wght@400;600;700&family=DM+Serif+Display:ital@0;1&family=Fira+Sans:wght@400;700;900&family=Inter:wght@400;500;600;700;800&family=Italiana&family=Lora:ital,wght@0,400..700;1,400&family=Montserrat:wght@400;600;700&family=Orbitron&family=Outfit:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;1,600&family=Poppins:wght@400;600;700&family=Righteous&family=Roboto+Condensed:wght@400;700&family=Shippori+Mincho&family=Space+Mono&family=Syne:wght@400..800&display=swap";

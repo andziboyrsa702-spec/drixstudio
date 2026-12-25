@@ -19,25 +19,155 @@ export const PRESENTATION_DECKS_EXTRA_73_82: PresentationDeck10[] = [
     fontFamily: "'Bitter'",
     slides: [
       { id: "pres-idea-73-school-term-report-s01", layoutLabel: "Crest Banner Cover", title: "School Term Report — Cover",
-        html: `<div class="s" style="background:#1d3557"><div style="left:0%;top:0%;width:100%;height:5%;background:#e63946"></div><div style="left:6%;top:12%;width:88%;font:1.1cqw/1 'Space Mono';color:#f1c40f;letter-spacing:.24em">[SCHOOL NAME] · TERM 04 · 2026</div><div style="left:6%;top:26%;width:80%;font:6.4cqw/1 'Bitter';font-weight:700;color:#f7f4ec">Academic &amp;<br>School Report</div><div style="left:6%;top:72%;width:66%;font:1.4cqw/1.5 'DM Sans';color:#d0dbe8">Prepared for parents, governing body &amp; district education office.</div></div>` },
-      { id: "pres-idea-73-school-term-report-s02", layoutLabel: "Report Card Grid", title: "Subject Averages",
-        html: `<div class="s" style="background:#f7f4ec"><div style="left:6%;top:8%;width:88%;font:3.2cqw/1 'Bitter';font-weight:700;color:#1d3557">Subject Performance (%)</div><div style="left:6%;top:26%;width:88%;font:1.35cqw/2.2 'Space Mono';color:#1d3557">MATHEMATICS ......... 74.2%  [B+]  +4.1% YoY<br>ENGLISH HOME ........ 78.6%  [B+]  +2.8% YoY<br>PHYSICAL SCIENCE .... 71.4%  [B ]  +5.3% YoY<br>LIFE SCIENCES ....... 81.2%  [A ]  +3.0% YoY<br>HISTORY ............. 76.9%  [B+]  +1.9% YoY</div></div>` },
+        html: `<div class="s" style="background:#1d3557">
+<div style="left:0%;top:0%;width:100%;height:3.5%;background:#e63946"></div>
+<div style="left:0%;top:3.5%;width:100%;height:1.2%;background:#f1c40f"></div>
+<div style="left:6%;top:12%;width:88%;font:1.05cqw/1 'Space Mono';color:#f1c40f;letter-spacing:.24em">[SCHOOL NAME] · TERM 04 · 2026</div>
+<div style="left:6%;top:26%;width:78%;font:6.4cqw/1 'Bitter';font-weight:700;color:#f7f4ec">Academic &amp;<br>School Report</div>
+<div style="left:6%;top:66%;width:48%;height:1px;background:#f1c40f66"></div>
+<div style="left:6%;top:70%;width:64%;font:1.35cqw/1.55 'DM Sans';color:#d0dbe8">Moderated term summary prepared for parents, the School Governing Body &amp; district education office.</div>
+<div style="left:6%;top:88%;width:88%;font:.95cqw/1 'Space Mono';color:#9bb1cb">840 LEARNERS · 42 EDUCATORS · GRADES 8 – 12</div>
+</div>` },
+      { id: "pres-idea-73-school-term-report-s02", layoutLabel: "Report Card Table", title: "Subject Averages",
+        html: `<div class="s" style="background:#f7f4ec">
+<div style="left:6%;top:7%;width:88%;font:1.05cqw/1 'Space Mono';color:#e63946;letter-spacing:.18em">02 · MODERATED SUBJECT LEDGER</div>
+<div style="left:6%;top:12.5%;width:88%;font:3.2cqw/1 'Bitter';font-weight:700;color:#1d3557">Subject Performance &amp; YoY Change</div>
+<div style="left:6%;top:25%;width:88%;height:2px;background:#1d3557"></div>
+<div style="left:6%;top:27%;width:28%;font:1cqw/1 'Space Mono';color:#4b627a">SUBJECT</div>
+<div style="left:36%;top:27%;width:12%;font:1cqw/1 'Space Mono';color:#4b627a">AVG</div>
+<div style="left:50%;top:27%;width:26%;font:1cqw/1 'Space Mono';color:#4b627a">PROGRESS VS 100%</div>
+<div style="left:79%;top:27%;width:15%;font:1cqw/1 'Space Mono';color:#4b627a;text-align:right">SYMBOL · Δ</div>
+<div style="left:6%;top:34%;width:28%;font:1.4cqw/1 'DM Sans';font-weight:700;color:#1d3557">Mathematics</div>
+<div style="left:36%;top:34.2%;width:12%;font:1.25cqw/1 'Space Mono';color:#1d3557">74.2%</div>
+<div style="left:50%;top:34.5%;width:26%;height:3.2%;background:#e4e0d4"></div>
+<div style="left:50%;top:34.5%;width:19.3%;height:3.2%;background:#1d3557"></div>
+<div style="left:79%;top:34.2%;width:15%;font:1.2cqw/1 'Space Mono';color:#1e6b52;text-align:right">B+ · +4.1%</div>
+<div style="left:6%;top:45%;width:28%;font:1.4cqw/1 'DM Sans';font-weight:700;color:#1d3557">English Home Lang.</div>
+<div style="left:36%;top:45.2%;width:12%;font:1.25cqw/1 'Space Mono';color:#1d3557">78.6%</div>
+<div style="left:50%;top:45.5%;width:26%;height:3.2%;background:#e4e0d4"></div>
+<div style="left:50%;top:45.5%;width:20.4%;height:3.2%;background:#457b9d"></div>
+<div style="left:79%;top:45.2%;width:15%;font:1.2cqw/1 'Space Mono';color:#1e6b52;text-align:right">B+ · +2.8%</div>
+<div style="left:6%;top:56%;width:28%;font:1.4cqw/1 'DM Sans';font-weight:700;color:#1d3557">Physical Science</div>
+<div style="left:36%;top:56.2%;width:12%;font:1.25cqw/1 'Space Mono';color:#1d3557">71.4%</div>
+<div style="left:50%;top:56.5%;width:26%;height:3.2%;background:#e4e0d4"></div>
+<div style="left:50%;top:56.5%;width:18.6%;height:3.2%;background:#f1c40f"></div>
+<div style="left:79%;top:56.2%;width:15%;font:1.2cqw/1 'Space Mono';color:#1e6b52;text-align:right">B  · +5.3%</div>
+<div style="left:6%;top:67%;width:28%;font:1.4cqw/1 'DM Sans';font-weight:700;color:#1d3557">Life Sciences</div>
+<div style="left:36%;top:67.2%;width:12%;font:1.25cqw/1 'Space Mono';color:#1d3557">81.2%</div>
+<div style="left:50%;top:67.5%;width:26%;height:3.2%;background:#e4e0d4"></div>
+<div style="left:50%;top:67.5%;width:21.1%;height:3.2%;background:#1e6b52"></div>
+<div style="left:79%;top:67.2%;width:15%;font:1.2cqw/1 'Space Mono';color:#1e6b52;text-align:right">A  · +3.0%</div>
+<div style="left:6%;top:78%;width:28%;font:1.4cqw/1 'DM Sans';font-weight:700;color:#1d3557">History &amp; Heritage</div>
+<div style="left:36%;top:78.2%;width:12%;font:1.25cqw/1 'Space Mono';color:#1d3557">76.9%</div>
+<div style="left:50%;top:78.5%;width:26%;height:3.2%;background:#e4e0d4"></div>
+<div style="left:50%;top:78.5%;width:20%;height:3.2%;background:#1d3557"></div>
+<div style="left:79%;top:78.2%;width:15%;font:1.2cqw/1 'Space Mono';color:#1e6b52;text-align:right">B+ · +1.9%</div>
+</div>` },
       { id: "pres-idea-73-school-term-report-s03", layoutLabel: "Attendance Plate", title: "Learner Attendance",
-        html: `<div class="s" style="background:#e63946"><div style="left:6%;top:20%;width:88%;font:15cqw/.88 'Bitter';font-weight:700;color:#f7f4ec">96.4%</div><div style="left:6%;top:66%;width:70%;font:1.9cqw/1.3 'DM Sans';font-weight:700;color:#f7f4ec">Average daily attendance across 840 enrolled learners in Term 4.</div></div>` },
+        html: `<div class="s" style="background:#e63946">
+<div style="left:6%;top:10%;width:88%;font:1.05cqw/1 'Space Mono';color:#1d3557;letter-spacing:.2em">03 · DAILY ATTENDANCE BY GRADE</div>
+<div style="left:6%;top:22%;width:44%;font:12.5cqw/.88 'Bitter';font-weight:700;color:#f7f4ec">96.4%</div>
+<div style="left:6%;top:60%;width:42%;font:1.55cqw/1.4 'DM Sans';font-weight:700;color:#f7f4ec">Whole-school average across 840 learners — exceeding the 95% district target.</div>
+<div style="left:54%;top:26%;width:40%;font:1.25cqw/1 'Space Mono';color:#f7f4ec">GRADE 12 · 98.2%</div>
+<div style="left:54%;top:31%;width:40%;height:3.8%;background:#ffffff33"></div>
+<div style="left:54%;top:31%;width:39%;height:3.8%;background:#f1c40f"></div>
+<div style="left:54%;top:41%;width:40%;font:1.25cqw/1 'Space Mono';color:#f7f4ec">GRADE 11 · 96.8%</div>
+<div style="left:54%;top:46%;width:40%;height:3.8%;background:#ffffff33"></div>
+<div style="left:54%;top:46%;width:37.5%;height:3.8%;background:#f7f4ec"></div>
+<div style="left:54%;top:56%;width:40%;font:1.25cqw/1 'Space Mono';color:#f7f4ec">GRADE 10 · 95.4%</div>
+<div style="left:54%;top:61%;width:40%;height:3.8%;background:#ffffff33"></div>
+<div style="left:54%;top:61%;width:35.8%;height:3.8%;background:#f7f4ec"></div>
+<div style="left:54%;top:71%;width:40%;font:1.25cqw/1 'Space Mono';color:#f7f4ec">GRADE 09 · 94.9%</div>
+<div style="left:54%;top:76%;width:40%;height:3.8%;background:#ffffff33"></div>
+<div style="left:54%;top:76%;width:34.5%;height:3.8%;background:#1d3557"></div>
+</div>` },
       { id: "pres-idea-73-school-term-report-s04", layoutLabel: "Grade Distribution", title: "Achievement Bands",
-        html: `<div class="s" style="background:#ffffff"><div style="left:6%;top:82%;width:88%;height:2px;background:#1d3557"></div><div style="left:10%;top:36%;width:15%;height:46%;background:#1d3557"></div><div style="left:32%;top:24%;width:15%;height:58%;background:#457b9d"></div><div style="left:54%;top:50%;width:15%;height:32%;background:#f1c40f"></div><div style="left:76%;top:68%;width:15%;height:14%;background:#e63946"></div><div style="left:10%;top:86%;width:84%;font:1.1cqw/1 'Space Mono';color:#1d3557">80–100% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 60–79% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 40–59% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; SUPPORT</div></div>` },
+        html: `<div class="s" style="background:#ffffff">
+<div style="left:6%;top:8%;width:88%;font:1.05cqw/1 'Space Mono';color:#1d3557;letter-spacing:.18em">04 · TERM 4 ACHIEVEMENT DISTRIBUTION</div>
+<div style="left:6%;top:13.5%;width:88%;font:3.2cqw/1 'Bitter';font-weight:700;color:#1d3557">Share of Learners per Performance Band</div>
+<div style="left:6%;top:80%;width:88%;height:2px;background:#1d3557"></div>
+<div style="left:11%;top:42%;width:15%;height:38%;background:#1d3557"></div>
+<div style="left:11%;top:35.5%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#1d3557;text-align:center">26%</div>
+<div style="left:11%;top:84%;width:15%;font:1.05cqw/1 'Space Mono';color:#1d3557;text-align:center">80–100% (A)</div>
+<div style="left:32%;top:28%;width:15%;height:52%;background:#457b9d"></div>
+<div style="left:32%;top:21.5%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#457b9d;text-align:center">44%</div>
+<div style="left:32%;top:84%;width:15%;font:1.05cqw/1 'Space Mono';color:#1d3557;text-align:center">60–79% (B–C)</div>
+<div style="left:53%;top:50%;width:15%;height:30%;background:#f1c40f"></div>
+<div style="left:53%;top:43.5%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#997600;text-align:center">22%</div>
+<div style="left:53%;top:84%;width:15%;font:1.05cqw/1 'Space Mono';color:#1d3557;text-align:center">40–59% (D–E)</div>
+<div style="left:74%;top:68%;width:15%;height:12%;background:#e63946"></div>
+<div style="left:74%;top:61.5%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#e63946;text-align:center">8%</div>
+<div style="left:74%;top:84%;width:15%;font:1.05cqw/1 'Space Mono';color:#e63946;text-align:center">SUPPORT PLAN</div>
+</div>` },
       { id: "pres-idea-73-school-term-report-s05", layoutLabel: "Term Highlights", title: "Key Milestones",
-        html: `<div class="s" style="background:#1d3557"><div style="left:6%;top:24%;width:88%;font:1.4cqw/2.1 'DM Sans';color:#f7f4ec">• New computer lab opened with 36 workstations<br>• District Choir placed 1st at regional finals<br>• Zero unexcused absenteeism in Grade 12 cohort<br>• 100% textbook recovery at year-end check</div></div>` },
-      { id: "pres-idea-73-school-term-report-s06", layoutLabel: "Intervention Plan", title: "Support Classes",
-        html: `<div class="s" style="background:#f1c40f"><div style="left:6%;top:26%;width:84%;font:3.8cqw/1.15 'Bitter';font-weight:700;color:#1d3557">Saturday extra-maths &amp; reading clinics lifted pass rates by +11.6% in Grades 8–10.</div></div>` },
+        html: `<div class="s" style="background:#1d3557">
+<div style="left:6%;top:9%;width:88%;font:1.05cqw/1 'Space Mono';color:#f1c40f;letter-spacing:.18em">05 · SCHOOL HIGHLIGHTS</div>
+<div style="left:6%;top:22%;width:42%;height:30%;background:#264673;border-left:5px solid #f1c40f"></div>
+<div style="left:9%;top:27%;width:36%;font:1.8cqw/1 'Bitter';font-weight:700;color:#f7f4ec">Digital Computer Lab</div>
+<div style="left:9%;top:36%;width:36%;font:1.2cqw/1.55 'DM Sans';color:#d0dbe8">36 new solar-backed workstations serving Coding &amp; CAT classes daily.</div>
+<div style="left:52%;top:22%;width:42%;height:30%;background:#264673;border-left:5px solid #e63946"></div>
+<div style="left:55%;top:27%;width:36%;font:1.8cqw/1 'Bitter';font-weight:700;color:#f7f4ec">Regional Choir Champions</div>
+<div style="left:55%;top:36%;width:36%;font:1.2cqw/1.55 'DM Sans';color:#d0dbe8">Placed 1st out of 22 competing schools at the provincial arts eisteddfod.</div>
+<div style="left:6%;top:57%;width:42%;height:30%;background:#264673;border-left:5px solid #457b9d"></div>
+<div style="left:9%;top:62%;width:36%;font:1.8cqw/1 'Bitter';font-weight:700;color:#f7f4ec">Zero Grade 12 Absences</div>
+<div style="left:9%;top:71%;width:36%;font:1.2cqw/1.55 'DM Sans';color:#d0dbe8">Every matric candidate sat all final examination papers on schedule.</div>
+<div style="left:52%;top:57%;width:42%;height:30%;background:#264673;border-left:5px solid #1e6b52"></div>
+<div style="left:55%;top:62%;width:36%;font:1.8cqw/1 'Bitter';font-weight:700;color:#f7f4ec">100% Textbook Recovery</div>
+<div style="left:55%;top:71%;width:36%;font:1.2cqw/1.55 'DM Sans';color:#d0dbe8">Full inventory audited and ready for Term 1 distribution in January.</div>
+</div>` },
+      { id: "pres-idea-73-school-term-report-s06", layoutLabel: "Intervention Impact", title: "Support Classes",
+        html: `<div class="s" style="background:#f1c40f">
+<div style="left:6%;top:10%;width:88%;font:1.05cqw/1 'Space Mono';color:#1d3557;letter-spacing:.18em">06 · SATURDAY EXTRA-LESSON IMPACT</div>
+<div style="left:6%;top:22%;width:52%;font:4.2cqw/1.1 'Bitter';font-weight:700;color:#1d3557">Maths &amp; reading clinics lifted pass rates by +11.6% in Grades 8–10.</div>
+<div style="left:62%;top:24%;width:32%;height:56%;background:#1d3557"></div>
+<div style="left:66%;top:32%;width:24%;font:1.05cqw/1 'Space Mono';color:#f1c40f">COHORT BEFORE → AFTER</div>
+<div style="left:66%;top:43%;width:24%;font:2.6cqw/1 'Space Mono';font-weight:700;color:#f7f4ec">62% → 74%</div>
+<div style="left:66%;top:55%;width:24%;font:1.15cqw/1.6 'DM Sans';color:#d0dbe8">148 learners attended ≥8 Saturday sessions during Terms 2–4.</div>
+</div>` },
       { id: "pres-idea-73-school-term-report-s07", layoutLabel: "Co-Curricular Split", title: "Sport & Culture",
-        html: `<div class="s" style="background:#f7f4ec"><div style="left:6%;top:26%;width:42%;border-top:4px solid #1d3557;padding-top:1.3cqw;font:2.6cqw/1.1 'Bitter';color:#1d3557">Athletics &amp; Soccer<br><span style="font-size:1.25cqw;font-family:'DM Sans'">420 participants · 14 medals</span></div><div style="left:52%;top:26%;width:42%;border-top:4px solid #e63946;padding-top:1.3cqw;font:2.6cqw/1.1 'Bitter';color:#e63946">Choir &amp; Debate<br><span style="font-size:1.25cqw;font-family:'DM Sans';color:#1d3557">195 learners · Regional champs</span></div></div>` },
+        html: `<div class="s" style="background:#f7f4ec">
+<div style="left:6%;top:10%;width:88%;font:1.05cqw/1 'Space Mono';color:#1d3557;letter-spacing:.18em">07 · CO-CURRICULAR PARTICIPATION</div>
+<div style="left:6%;top:24%;width:42%;height:60%;background:#ffffff;border-top:5px solid #1d3557"></div>
+<div style="left:10%;top:33%;width:34%;font:2.6cqw/1 'Bitter';font-weight:700;color:#1d3557">Athletics &amp; Soccer</div>
+<div style="left:10%;top:46%;width:34%;font:1.35cqw/1.85 'DM Sans';color:#334155">• 420 active learners registered<br>• 14 district athletics medals<br>• U15 squad reached provincial final</div>
+<div style="left:52%;top:24%;width:42%;height:60%;background:#ffffff;border-top:5px solid #e63946"></div>
+<div style="left:56%;top:33%;width:34%;font:2.6cqw/1 'Bitter';font-weight:700;color:#e63946">Choir &amp; Debate</div>
+<div style="left:56%;top:46%;width:34%;font:1.35cqw/1.85 'DM Sans';color:#334155">• 195 learners across 4 clubs<br>• Regional choir champions<br>• Top junior speaker award</div>
+</div>` },
       { id: "pres-idea-73-school-term-report-s08", layoutLabel: "School Budget", title: "Fee & Grant Usage",
-        html: `<div class="s" style="background:#ffffff"><div style="left:6%;top:32%;width:52%;height:16%;background:#1d3557"></div><div style="left:59%;top:32%;width:22%;height:16%;background:#457b9d"></div><div style="left:82%;top:32%;width:12%;height:16%;background:#f1c40f"></div><div style="left:6%;top:54%;width:88%;font:1.15cqw/1 'Space Mono';color:#1d3557">TEACHING &amp; LABS 58% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; MAINTENANCE 26% &nbsp;&nbsp;&nbsp; SPORT 16%</div></div>` },
+        html: `<div class="s" style="background:#ffffff">
+<div style="left:6%;top:9%;width:88%;font:1.05cqw/1 'Space Mono';color:#1d3557;letter-spacing:.18em">08 · AUDITED SCHOOL BUDGET ALLOCATION</div>
+<div style="left:6%;top:15%;width:88%;font:3.2cqw/1 'Bitter';font-weight:700;color:#1d3557">How every tuition rand is invested</div>
+<div style="left:6%;top:34%;width:51%;height:16%;background:#1d3557"></div>
+<div style="left:58%;top:34%;width:23%;height:16%;background:#457b9d"></div>
+<div style="left:82%;top:34%;width:12%;height:16%;background:#f1c40f"></div>
+<div style="left:6%;top:55%;width:51%;font:1.15cqw/1 'Space Mono';color:#1d3557">TEACHING, LABS &amp; BOOKS · 58%</div>
+<div style="left:58%;top:55%;width:23%;font:1.15cqw/1 'Space Mono';color:#457b9d">FACILITIES · 26%</div>
+<div style="left:82%;top:55%;width:12%;font:1.15cqw/1 'Space Mono';color:#997600">SPORT · 16%</div>
+<div style="left:6%;top:72%;width:88%;border-top:1px solid #1d355722;padding-top:1.2cqw;font:1.25cqw/1.5 'DM Sans';color:#334155">Full audited financial statements available to all parents through the School Governing Body office.</div>
+</div>` },
       { id: "pres-idea-73-school-term-report-s09", layoutLabel: "Next Term Dates", title: "Term 1 Calendar",
-        html: `<div class="s" style="background:#f7f4ec"><div style="left:6%;top:28%;width:88%;font:1.35cqw/2.2 'Space Mono';color:#1d3557">13 JAN · STAFF PLANNING DAY<br>15 JAN · LEARNERS RETURN (07:30)<br>04 FEB · PARENTS' EVENING &amp; SGB<br>28 MAR · TERM 1 REPORTS ISSUED</div></div>` },
+        html: `<div class="s" style="background:#f7f4ec">
+<div style="left:6%;top:9%;width:88%;font:1.05cqw/1 'Space Mono';color:#e63946;letter-spacing:.18em">09 · KEY DATES — TERM 1 (2027)</div>
+<div style="left:6%;top:14.5%;width:88%;font:3.2cqw/1 'Bitter';font-weight:700;color:#1d3557">Opening Quarter Schedule</div>
+<div style="left:6%;top:30%;width:88%;height:1px;background:#1d3557"></div>
+<div style="left:6%;top:34%;width:18%;font:1.4cqw/1 'Space Mono';font-weight:700;color:#e63946">13 JAN</div>
+<div style="left:26%;top:34%;width:68%;font:1.5cqw/1 'DM Sans';font-weight:700;color:#1d3557">Staff Planning &amp; Curriculum Workshop (No Learners)</div>
+<div style="left:6%;top:45%;width:88%;height:1px;background:#1d355722"></div>
+<div style="left:6%;top:49%;width:18%;font:1.4cqw/1 'Space Mono';font-weight:700;color:#1d3557">15 JAN</div>
+<div style="left:26%;top:49%;width:68%;font:1.5cqw/1 'DM Sans';font-weight:700;color:#1d3557">Learners Return · Assembly at 07:30 Sharp</div>
+<div style="left:6%;top:60%;width:88%;height:1px;background:#1d355722"></div>
+<div style="left:6%;top:64%;width:18%;font:1.4cqw/1 'Space Mono';font-weight:700;color:#1d3557">04 FEB</div>
+<div style="left:26%;top:64%;width:68%;font:1.5cqw/1 'DM Sans';font-weight:700;color:#1d3557">Parents' Evening &amp; SGB Annual Meeting (17:30)</div>
+<div style="left:6%;top:75%;width:88%;height:1px;background:#1d355722"></div>
+<div style="left:6%;top:79%;width:18%;font:1.4cqw/1 'Space Mono';font-weight:700;color:#1e6b52">28 MAR</div>
+<div style="left:26%;top:79%;width:68%;font:1.5cqw/1 'DM Sans';font-weight:700;color:#1d3557">Term 1 Progress Reports Issued &amp; School Closes</div>
+</div>` },
       { id: "pres-idea-73-school-term-report-s10", layoutLabel: "Principal Note", title: "Principal Sign-Off",
-        html: `<div class="s" style="background:#1d3557"><div style="left:6%;top:24%;width:88%;font:5.4cqw/1.05 'Bitter';font-weight:700;color:#f7f4ec">Proud of every<br><span style="color:#f1c40f">learner this year.</span></div><div style="left:6%;top:72%;width:88%;font:1.15cqw/1 'Space Mono';color:#d0dbe8">[PRINCIPAL NAME] · [ADMIN@SCHOOL.EDU.ZA]</div></div>` }
+        html: `<div class="s" style="background:#1d3557">
+<div style="left:6%;top:24%;width:88%;font:5.4cqw/1.05 'Bitter';font-weight:700;color:#f7f4ec">Proud of every<br><span style="color:#f1c40f">learner this year.</span></div>
+<div style="left:6%;top:72%;width:88%;border-top:1px solid #f1c40f55;padding-top:1.2cqw;font:1.15cqw/1 'Space Mono';color:#d0dbe8">[PRINCIPAL NAME] · [ADMIN@SCHOOL.EDU.ZA] · [SCHOOL TELEPHONE]</div>
+</div>` }
     ]
   },
 
