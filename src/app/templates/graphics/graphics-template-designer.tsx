@@ -76,8 +76,7 @@ import { removeImageBackgroundToPng } from "@/lib/background-removal";
 import { DrixFontPicker } from "@/components/drix-font-picker";
 import { LiveGraphicCanvas, type CanvasBackdropMode, type CanvasRenderEngineMode } from "@/components/live-graphic-canvas";
 import { DesignElementsBrowser } from "@/components/design-elements-browser";
-import { SlidesStudioClient } from "@/components/slides-studio-client";
-import { DrixIntroStudio } from "@/components/drix-intro-studio";
+import { VideoSequencesStudio } from "@/components/video-sequences-studio";
 import { VectorArtboardStudio } from "@/components/vector-artboard-studio";
 import { ExactTemplateCollectionsStudio, type ExactCollectionKind } from "@/components/exact-template-collections-studio";
 import { isLegacyTemplateReplaced } from "@/lib/template-replacement-policy";
@@ -405,6 +404,7 @@ export function GraphicsTemplateDesigner({
 }) {
   const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector" | "exact">("graphics");
   const [initialDeckId, setInitialDeckId] = useState<string | undefined>(undefined);
+  const [initialVideoId, setInitialVideoId] = useState<string | undefined>(undefined);
   const [initialArtboardId, setInitialArtboardId] = useState<string | undefined>(undefined);
   const [initialExactCollection, setInitialExactCollection] = useState<ExactCollectionKind>("broadcast");
   const [initialExactItemId, setInitialExactItemId] = useState<string | undefined>(undefined);
@@ -530,8 +530,13 @@ export function GraphicsTemplateDesigner({
       } else if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
         const modeParam = params.get("mode");
-        if (modeParam === "slides" || modeParam === "videos" || modeParam === "vector") {
+        if (modeParam === "videos" || modeParam === "vector") {
           setDesignMode(modeParam);
+        } else if (modeParam === "slides") {
+          setDesignMode("exact");
+          setInitialExactCollection("presentations");
+          const deckParam = params.get("deck") ?? params.get("item");
+          if (deckParam) setInitialExactItemId(deckParam);
         } else if (
           modeParam === "broadcast" ||
           modeParam === "church" ||
@@ -540,12 +545,14 @@ export function GraphicsTemplateDesigner({
           modeParam === "exact"
         ) {
           setDesignMode("exact");
-          setInitialExactCollection(modeParam === "exact" ? "broadcast" : modeParam);
+          setInitialExactCollection(modeParam === "exact" ? "presentations" : modeParam);
           const itemParam = params.get("item");
           if (itemParam) setInitialExactItemId(itemParam);
         }
         const deckParam = params.get("deck");
         if (deckParam) setInitialDeckId(deckParam);
+        const videoParam = params.get("video");
+        if (videoParam) setInitialVideoId(videoParam);
         const artboardParam = params.get("artboard");
         if (artboardParam) setInitialArtboardId(artboardParam);
         const tplId = params.get("template");
@@ -1326,11 +1333,10 @@ export function GraphicsTemplateDesigner({
                 key={mode}
                 type="button"
                 onClick={() => setDesignMode(mode)}
-                className={`h-6 rounded-md px-2.5 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
-                  designMode === mode
+                className={`h-6 rounded-md px-2.5 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${designMode === mode
                     ? "bg-white/[0.14] text-[#f5f5f7]"
                     : "text-[#a1a1aa] hover:text-[#f5f5f7]"
-                }`}
+                  }`}
               >
                 {label}
               </button>
@@ -1350,9 +1356,8 @@ export function GraphicsTemplateDesigner({
                 />
                 <span
                   title={historyPast.length > 0 ? "Unsaved edits" : "Document ready"}
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-200 ${
-                    historyPast.length > 0 ? "bg-[#ffd60a]" : "bg-white/[0.06]"
-                  }`}
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-200 ${historyPast.length > 0 ? "bg-[#ffd60a]" : "bg-white/[0.06]"
+                    }`}
                 />
               </div>
             </>
@@ -1458,2197 +1463,2184 @@ export function GraphicsTemplateDesigner({
       ) : designMode === "vector" ? (
         <VectorArtboardStudio initialArtboardId={initialArtboardId} />
       ) : designMode === "slides" ? (
-        <SlidesStudioClient initialDeckId={initialDeckId} />
+        <ExactTemplateCollectionsStudio
+          initialCollection="presentations"
+          initialItemId={initialDeckId ?? initialExactItemId}
+        />
       ) : designMode === "videos" ? (
-        <DrixIntroStudio />
+        <VideoSequencesStudio initialVideoId={initialVideoId} />
       ) : (
-      <>
-      {importError && (
-        <div role="alert" className="rounded-md border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] px-3 py-1.5 text-[11.5px] text-[#ff453a]">
-          {importError}
-        </div>
-      )}
-
-      {/* ── B / C / D. MAIN 3-ZONE PROFESSIONAL CREATIVE WORKSPACE ── */}
-      <div
-        className={`grid items-stretch gap-2 ${
-          leftOpen && rightOpen
-            ? "xl:grid-cols-[296px_minmax(0,1fr)_272px]"
-            : leftOpen && !rightOpen
-              ? "xl:grid-cols-[296px_minmax(0,1fr)]"
-              : !leftOpen && rightOpen
-                ? "xl:grid-cols-[minmax(0,1fr)_272px]"
-                : "xl:grid-cols-[minmax(0,1fr)]"
-        }`}
-      >
-        {/* B. Left Resource Rail + Collapsible Panel */}
-        {leftOpen && (
-        <aside className="glass-panel flex h-[calc(100vh-118px)] min-h-[620px] overflow-hidden rounded-xl">
-          {/* Slim 50px Grouped Icon Rail */}
-          <nav aria-label="Workspace resources" className="flex w-[50px] shrink-0 flex-col items-center border-r border-white/[0.08] bg-white/[0.025] py-2">
-            <div className="flex w-full flex-col items-center gap-1">
-              {(
-                [
-                  ["templates", "Templates", LayoutGrid],
-                  ["videos", "Video & Motion", Video],
-                  ["photos", "Photos & Grade", ImageIcon],
-                  ["elements", "Vector Elements", Shapes]
-                ] as const
-              ).map(([id, label, Icon]) => {
-                const isActive = toolTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setToolTab(id)}
-                    title={label}
-                    aria-label={label}
-                    aria-pressed={isActive}
-                    className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
-                      isActive
-                        ? "bg-[rgba(18,18,24,0.58)] text-white"
-                        : "text-[#71717a] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
-                    }`}
-                  >
-                    {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#d11a2a]" />}
-                    <Icon className="h-[16px] w-[16px]" strokeWidth={1.75} />
-                  </button>
-                );
-              })}
+        <>
+          {importError && (
+            <div role="alert" className="rounded-md border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] px-3 py-1.5 text-[11.5px] text-[#ff453a]">
+              {importError}
             </div>
+          )}
 
-            <div className="my-2.5 h-px w-5 bg-[rgba(18,18,24,0.58)]" />
-
-            <div className="flex w-full flex-col items-center gap-1">
-              {(
-                [
-                  ["layers", "Layers Stack", Layers3],
-                  ["brand", "Brand Identity", Palette]
-                ] as const
-              ).map(([id, label, Icon]) => {
-                const isActive = toolTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setToolTab(id)}
-                    title={label}
-                    aria-label={label}
-                    aria-pressed={isActive}
-                    className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
-                      isActive
-                        ? "bg-[rgba(18,18,24,0.58)] text-white"
-                        : "text-[#71717a] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
-                    }`}
-                  >
-                    {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#d11a2a]" />}
-                    <Icon className="h-[16px] w-[16px]" strokeWidth={1.75} />
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-
-          {/* Drawer Content */}
-          <div className="flex min-w-0 flex-1 flex-col p-2.5">
-            {toolTab === "templates" && (
-              <div className="flex min-h-0 flex-1 flex-col space-y-2">
-                <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[11px] font-semibold tracking-[0.02em] text-[#f5f5f7]">Templates</span>
-                  <span className="font-mono text-[10px] tabular-nums text-[#71717a]">{visibleTemplates.length}</span>
-                </div>
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]" />
-                  <input
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    placeholder="Filter templates…"
-                    className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] pl-7 pr-7 text-[11px] text-[#f5f5f7] placeholder:text-[#71717a] transition-colors duration-150 focus:border-white/[0.16] focus:outline-none"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => setSearch("")}
-                      aria-label="Clear search"
-                      className="absolute right-1.5 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded text-[#71717a] hover:text-white cursor-pointer"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-                <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {CATEGORIES.map(item => {
-                    const active = category === item;
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setCategory(item)}
-                        className={`shrink-0 rounded-[4px] px-2 py-1 text-[10px] font-medium transition-colors duration-150 cursor-pointer ${
-                          active
-                            ? "bg-white/[0.06] text-white"
-                            : "text-[#a1a1aa] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
-                  {visibleTemplates.map(item => {
-                    const isSelected = design.id === item.id;
-                    const kindLabel =
-                      item.category === "Intros"
-                        ? "Intro"
-                        : item.category === "Outros"
-                          ? "Outro"
-                          : item.category === "Presentations"
-                            ? "Slide"
-                            : isVideoTemplate(item)
-                              ? "Motion"
-                              : null;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setDesign({ ...item, customLayers: item.customLayers ? [...item.customLayers] : [] });
-                          setSelectedLayerId(null);
-                          setSelectedTextSlot(null);
-                          setPreviewActive(true);
-                          setAnimNonce(Date.now());
-                          setStatus(`Loaded ${item.name}`);
-                        }}
-                        className={`group w-full overflow-hidden rounded-[5px] border text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
-                          isSelected
-                            ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
-                            : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.11] hover:bg-white/[0.08]"
-                        }`}
-                      >
-                        <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[rgba(8,8,12,0.68)]">
-                          <div className="h-full w-full transition-transform duration-200 group-hover:scale-[1.02]">
-                            <LiveGraphicCanvas
-                              template={item}
-                              scale={0.22}
-                              backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"}
-                            />
-                          </div>
-                          {isSelected && (
-                            <span className="absolute right-1.5 top-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#d11a2a] text-white">
-                              <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
-                            </span>
-                          )}
-                          {kindLabel && (
-                            <span className="absolute left-1.5 top-1.5 rounded-[3px] bg-black/75 px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.06em] text-[#f5f5f7]">
-                              {kindLabel}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center justify-between gap-2 px-2 py-1.5">
-                          <div className="min-w-0">
-                            <div className="truncate text-[11px] font-medium text-[#f5f5f7]">{item.name}</div>
-                            <div className="truncate text-[9.5px] text-[#71717a]">{item.category}</div>
-                          </div>
-                          <span className="shrink-0 font-mono text-[9px] tabular-nums text-[#71717a]">
-                            {item.id.startsWith("custom-") ? "SAVED" : item.aspectRatio ?? "16:9"}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                  {visibleTemplates.length === 0 && (
-                    <div className="py-10 text-center text-[11px] text-[#71717a]">
-                      No templates match your filter.
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {toolTab === "videos" && (
-              <div className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto pr-1">
-                <div>
-                  <div className="text-[12px] font-semibold text-white">Motion &amp; Video Studio</div>
-                  <p className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
-                    Add a looping MP4/WebM video file or apply a real-time 60fps motion backdrop to any template, then click <strong>Export Video</strong>.
-                  </p>
-                </div>
-
-                <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-white/[0.11] bg-[rgba(18,18,24,0.58)] py-4 text-center text-[11px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45">
-                  <Video className="h-5 w-5 text-[#ff453a]" />
-                  <span>Upload MP4 / WebM / MOV</span>
-                  <span className="text-[9.5px] font-normal text-[#a1a1aa]">Or drag a video straight onto the poster</span>
-                  <input
-                    type="file"
-                    accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-                    className="hidden"
-                    onChange={e => {
-                      handleStageDropFile(e.target.files?.[0]);
-                      e.currentTarget.value = "";
-                    }}
-                  />
-                </label>
-
-                {design.backgroundVideoUrl && (
-                  <button
-                    type="button"
-                    onClick={() => update({ backgroundVideoUrl: undefined })}
-                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#ff453a] hover:bg-white/[0.08] cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Remove Active Video File
-                  </button>
-                )}
-
-                <div className="space-y-1.5 border-t border-white/[0.08] pt-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
-                    60fps Motion Backdrops (1-Click)
-                  </div>
-                  <div className="grid grid-cols-1 gap-1.5">
-                    {MOTION_VIDEO_PRESETS.map(mp => (
-                      <button
-                        key={mp.value}
-                        type="button"
-                        onClick={() => {
-                          update({ motionPreset: mp.value as LiveGraphicMotionPreset });
-                          setStatus(`Applied motion video style: ${mp.label}`);
-                        }}
-                        className={`flex items-center justify-between rounded-md border px-2.5 py-2 text-left transition cursor-pointer ${
-                          (design.motionPreset ?? "none") === mp.value
-                            ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
-                            : "border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.11]"
-                        }`}
-                      >
-                        <div>
-                          <div className="text-[11px] font-semibold">{mp.label}</div>
-                          <div className="text-[9.5px] text-[#a1a1aa]">{mp.desc}</div>
-                        </div>
-                        {mp.value !== "none" && <Play className="h-3 w-3 shrink-0 text-[#ff453a]" />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={recordingVideo}
-                  onClick={() => void exportMotionVideo()}
-                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#d11a2a] text-[11.5px] font-semibold text-white hover:bg-[#ff3746] disabled:opacity-60 cursor-pointer"
-                >
-                  <Video className="h-3.5 w-3.5" />
-                  {recordingVideo ? `Recording ${recordSecondsLeft}s…` : "Export 5s Video (30fps)"}
-                </button>
-              </div>
-            )}
-
-            {toolTab === "photos" && (
-              <div className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto pr-1">
-                <div>
-                  <div className="text-[12px] font-semibold text-white">Studio Photos &amp; Grading</div>
-                  <p className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
-                    Drag any photo straight onto the poster—or click a photo—to replace the existing image instantly.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] py-2 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45">
-                    <ImagePlus className="h-3.5 w-3.5" />
-                    <span>Replace Photo</span>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="hidden"
-                      onChange={e => {
-                        handleStageDropFile(e.target.files?.[0]);
-                        e.currentTarget.value = "";
-                      }}
-                    />
-                  </label>
-                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] py-2 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45">
-                    <ImagePlus className="h-3.5 w-3.5" />
-                    <span>Add Layer</span>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="hidden"
-                      onChange={e => {
-                        uploadCustomPhotoForTarget(e.target.files?.[0], "layer");
-                        e.currentTarget.value = "";
-                      }}
-                    />
-                  </label>
-                </div>
-
-                {/* Live Photo Color Grading & Adjustments */}
-                <div className="space-y-2 rounded-md border border-[var(--hairline-strong)] bg-[var(--rail)] p-2.5">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Photo Look</div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {PHOTO_FILTERS.map(f => (
-                      <button
-                        key={f.value}
-                        type="button"
-                        onClick={() => update({ photoFilter: f.value })}
-                        className={`rounded px-1.5 py-1 text-[9.5px] font-medium cursor-pointer ${
-                          (design.photoFilter ?? "none") === f.value
-                            ? "bg-[#d11a2a] text-white"
-                            : "bg-[rgba(255,255,255,0.06)] text-[#a1a1aa] hover:text-white"
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-                  <label className="block text-[10px] text-[#a1a1aa]">
-                    Scrim / Tint · {design.backgroundScrimOpacity ?? 40}%
-                    <input
-                      type="range"
-                      min={0}
-                      max={90}
-                      value={design.backgroundScrimOpacity ?? 40}
-                      onChange={e => update({ backgroundScrimOpacity: Number(e.target.value) })}
-                      className="w-full accent-[#d11a2a]"
-                    />
-                  </label>
-                  <label className="block text-[10px] text-[#a1a1aa]">
-                    Brightness · {design.photoBrightness ?? 100}%
-                    <input
-                      type="range"
-                      min={60}
-                      max={140}
-                      value={design.photoBrightness ?? 100}
-                      onChange={e => update({ photoBrightness: Number(e.target.value) })}
-                      className="w-full accent-[#d11a2a]"
-                    />
-                  </label>
-                  <label className="block text-[10px] text-[#a1a1aa]">
-                    Contrast · {design.photoContrast ?? 100}%
-                    <input
-                      type="range"
-                      min={70}
-                      max={145}
-                      value={design.photoContrast ?? 100}
-                      onChange={e => update({ photoContrast: Number(e.target.value) })}
-                      className="w-full accent-[#d11a2a]"
-                    />
-                  </label>
-                  <label className="block text-[10px] text-[#a1a1aa]">
-                    Soft Focus Blur · {design.photoBlur ?? 0}px
-                    <input
-                      type="range"
-                      min={0}
-                      max={16}
-                      value={design.photoBlur ?? 0}
-                      onChange={e => update({ photoBlur: Number(e.target.value) })}
-                      className="w-full accent-[#d11a2a]"
-                    />
-                  </label>
-                </div>
-
-                {/* Curated Studio Photography Grid (Draggable Canva-style Photo Replacement!) */}
-                <div className="grid grid-cols-2 gap-2">
-                  {STUDIO_TEMPLATE_PHOTOS.map(photo => (
-                    <div
-                      key={photo.id}
-                      draggable
-                      onDragStart={e => {
-                        e.dataTransfer.setData("application/x-drix-photo", JSON.stringify({ src: photo.src, name: photo.name }));
-                        e.dataTransfer.setData("text/plain", photo.src);
-                        e.dataTransfer.effectAllowed = "copy";
-                      }}
-                      className="group overflow-hidden rounded-md border border-[rgba(255,255,255,0.10)] bg-[rgba(18,18,24,0.58)] transition hover:border-[#ff3746]/45 cursor-grab active:cursor-grabbing"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => replacePosterPhoto(photo.src, photo.name, "auto")}
-                        title={`Click or drag to replace poster photo with ${photo.name}`}
-                        className="relative block h-20 w-full overflow-hidden bg-[rgba(8,8,12,0.68)] cursor-grab active:cursor-grabbing"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={photo.src} alt={photo.name} draggable={false} className="h-full w-full object-cover transition group-hover:scale-105" />
-                        <span className="absolute inset-x-0 bottom-0 bg-black/75 py-0.5 text-[8px] font-semibold uppercase tracking-wider text-white opacity-0 transition group-hover:opacity-100">
-                          Replace Poster Photo
-                        </span>
-                      </button>
-                      <div className="p-1.5">
-                        <div className="truncate text-[9.5px] font-medium text-[#f5f5f7]">{photo.name}</div>
-                        <div className="mt-1 flex gap-1">
-                          <button
-                            type="button"
-                            onClick={() => replacePosterPhoto(photo.src, photo.name, "bg")}
-                            className="flex-1 rounded bg-white/[0.06] py-0.5 text-[8.5px] font-semibold text-white hover:bg-white/[0.06] cursor-pointer"
-                          >
-                            BG
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => replacePosterPhoto(photo.src, photo.name, "feature")}
-                            className="flex-1 rounded bg-white/[0.06] py-0.5 text-[8.5px] font-semibold text-white hover:bg-white/[0.06] cursor-pointer"
-                          >
-                            Frame
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => addElement("image", { imageSrc: photo.src, imageShape: "rounded", name: photo.name })}
-                            className="rounded bg-[#d11a2a] px-1.5 py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
-                            title="Add as extra draggable photo layer"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {toolTab === "elements" && (
-              <DesignElementsBrowser
-                accentColor={design.accent}
-                foregroundColor={design.foreground}
-                onAddElement={addElement}
-                onAddIconLayer={(pngDataUrl, name) => {
-                  const id = `layer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-                  const size = Math.round(Math.min(stageDims.width, stageDims.height) * 0.16);
-                  const newLayer: LiveGraphicCustomLayer = {
-                    id,
-                    kind: "image",
-                    name: `${name} Icon`,
-                    x: Math.round((stageDims.width - size) / 2),
-                    y: Math.round((stageDims.height - size) / 2),
-                    width: size,
-                    height: size,
-                    text: "",
-                    fontSize: 24,
-                    fontWeight: 700,
-                    color: design.foreground,
-                    background: "#000000",
-                    strokeWidth: 0,
-                    imageSrc: pngDataUrl,
-                    imageShape: "rect",
-                    opacity: 100,
-                    borderRadius: 0,
-                    align: "center",
-                    visible: true
-                  };
-                  commitChange(curr => ({ ...curr, customLayers: [...(curr.customLayers ?? []), newLayer] }));
-                  setSelectedLayerId(id);
-                  setStatus(`Added vector icon: ${name}. Drag or resize anywhere on the canvas.`);
-                }}
-              />
-            )}
-
-            {toolTab === "layers" && (
-              <div className="flex min-h-0 flex-1 flex-col space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-semibold text-white">Layer Stack</span>
-                  <span className="font-mono text-[10px] text-[#a1a1aa]">{layers.length} custom</span>
-                </div>
-                <div className="space-y-1.5 overflow-y-auto">
-                  {[...layers].reverse().map(layer => (
-                    <div
-                      key={layer.id}
-                      onClick={() => setSelectedLayerId(layer.id)}
-                      className={`flex items-center justify-between gap-1.5 rounded border px-2 py-1.5 text-[11px] cursor-pointer ${
-                        selectedLayerId === layer.id
-                          ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
-                          : "border-[rgba(255,255,255,0.10)] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.11]"
-                      }`}
-                    >
-                      <span className="truncate font-medium">{layer.name}</span>
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={e => { e.stopPropagation(); updateLayer(layer.id, { visible: !layer.visible }); }}
-                          title={layer.visible ? "Hide layer" : "Show layer"}
-                          className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
-                        >
-                          {layer.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={e => { e.stopPropagation(); updateLayer(layer.id, { locked: !layer.locked }); }}
-                          title={layer.locked ? "Unlock" : "Lock"}
-                          className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
-                        >
-                          {layer.locked ? <Lock className="h-3 w-3 text-[#ffd60a]" /> : <Unlock className="h-3 w-3" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={e => { e.stopPropagation(); reorderLayer(layer.id, "up"); }}
-                          title="Bring forward"
-                          className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
-                        >
-                          <ArrowUp className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={e => { e.stopPropagation(); reorderLayer(layer.id, "down"); }}
-                          title="Send backward"
-                          className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
-                        >
-                          <ArrowDown className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={e => { e.stopPropagation(); duplicateLayer(layer.id); }}
-                          title="Duplicate"
-                          className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
-                        >
-                          <Copy className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={e => { e.stopPropagation(); deleteLayer(layer.id); }}
-                          title="Delete"
-                          className="p-1 text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  {layers.length === 0 && (
-                    <div className="rounded border border-dashed border-white/[0.11] p-4 text-center text-[11px] text-[#a1a1aa]">
-                      No custom layers yet. Open <strong>Elements</strong> to add draggable text, badges, or cards.
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-auto border-t border-white/[0.08] pt-3">
-                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
-                    Base Broadcast Layers
-                  </div>
-                  <div className="space-y-1.5 text-[11px] text-[#f5f5f7]">
+          {/* ── B / C / D. MAIN 3-ZONE PROFESSIONAL CREATIVE WORKSPACE ── */}
+          <div
+            className={`grid items-stretch gap-2 ${leftOpen && rightOpen
+                ? "xl:grid-cols-[296px_minmax(0,1fr)_272px]"
+                : leftOpen && !rightOpen
+                  ? "xl:grid-cols-[296px_minmax(0,1fr)]"
+                  : !leftOpen && rightOpen
+                    ? "xl:grid-cols-[minmax(0,1fr)_272px]"
+                    : "xl:grid-cols-[minmax(0,1fr)]"
+              }`}
+          >
+            {/* B. Left Resource Rail + Collapsible Panel */}
+            {leftOpen && (
+              <aside className="glass-panel flex h-[calc(100vh-118px)] min-h-[620px] overflow-hidden rounded-xl">
+                {/* Slim 50px Grouped Icon Rail */}
+                <nav aria-label="Workspace resources" className="flex w-[50px] shrink-0 flex-col items-center border-r border-white/[0.08] bg-white/[0.025] py-2">
+                  <div className="flex w-full flex-col items-center gap-1">
                     {(
                       [
-                        ["showLogo", "Brand Logo / Bug"],
-                        ["showEyebrow", "Eyebrow / Tagline"],
-                        ["showSubtitle", "Subtitle / Meta"],
-                        ["showTicker", "Scrolling News Ticker"]
+                        ["templates", "Templates", LayoutGrid],
+                        ["videos", "Video & Motion", Video],
+                        ["photos", "Photos & Grade", ImageIcon],
+                        ["elements", "Vector Elements", Shapes]
                       ] as const
-                    ).map(([key, label]) => (
-                      <label key={key} className="flex items-center justify-between">
-                        <span>{label}</span>
+                    ).map(([id, label, Icon]) => {
+                      const isActive = toolTab === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setToolTab(id)}
+                          title={label}
+                          aria-label={label}
+                          aria-pressed={isActive}
+                          className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${isActive
+                              ? "bg-[rgba(18,18,24,0.58)] text-white"
+                              : "text-[#71717a] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
+                            }`}
+                        >
+                          {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#d11a2a]" />}
+                          <Icon className="h-[16px] w-[16px]" strokeWidth={1.75} />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="my-2.5 h-px w-5 bg-[rgba(18,18,24,0.58)]" />
+
+                  <div className="flex w-full flex-col items-center gap-1">
+                    {(
+                      [
+                        ["layers", "Layers Stack", Layers3],
+                        ["brand", "Brand Identity", Palette]
+                      ] as const
+                    ).map(([id, label, Icon]) => {
+                      const isActive = toolTab === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setToolTab(id)}
+                          title={label}
+                          aria-label={label}
+                          aria-pressed={isActive}
+                          className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${isActive
+                              ? "bg-[rgba(18,18,24,0.58)] text-white"
+                              : "text-[#71717a] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
+                            }`}
+                        >
+                          {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#d11a2a]" />}
+                          <Icon className="h-[16px] w-[16px]" strokeWidth={1.75} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </nav>
+
+                {/* Drawer Content */}
+                <div className="flex min-w-0 flex-1 flex-col p-2.5">
+                  {toolTab === "templates" && (
+                    <div className="flex min-h-0 flex-1 flex-col space-y-2">
+                      <div className="flex items-center justify-between px-0.5">
+                        <span className="text-[11px] font-semibold tracking-[0.02em] text-[#f5f5f7]">Templates</span>
+                        <span className="font-mono text-[10px] tabular-nums text-[#71717a]">{visibleTemplates.length}</span>
+                      </div>
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]" />
                         <input
-                          type="checkbox"
-                          checked={design[key]}
-                          onChange={e => update({ [key]: e.target.checked })}
-                          className="accent-[#d11a2a]"
+                          value={search}
+                          onChange={e => setSearch(e.target.value)}
+                          placeholder="Filter templates…"
+                          className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] pl-7 pr-7 text-[11px] text-[#f5f5f7] placeholder:text-[#71717a] transition-colors duration-150 focus:border-white/[0.16] focus:outline-none"
+                        />
+                        {search && (
+                          <button
+                            type="button"
+                            onClick={() => setSearch("")}
+                            aria-label="Clear search"
+                            className="absolute right-1.5 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded text-[#71717a] hover:text-white cursor-pointer"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {CATEGORIES.map(item => {
+                          const active = category === item;
+                          return (
+                            <button
+                              key={item}
+                              type="button"
+                              onClick={() => setCategory(item)}
+                              className={`shrink-0 rounded-[4px] px-2 py-1 text-[10px] font-medium transition-colors duration-150 cursor-pointer ${active
+                                  ? "bg-white/[0.06] text-white"
+                                  : "text-[#a1a1aa] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
+                                }`}
+                            >
+                              {item}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
+                        {visibleTemplates.map(item => {
+                          const isSelected = design.id === item.id;
+                          const kindLabel =
+                            item.category === "Intros"
+                              ? "Intro"
+                              : item.category === "Outros"
+                                ? "Outro"
+                                : item.category === "Presentations"
+                                  ? "Slide"
+                                  : isVideoTemplate(item)
+                                    ? "Motion"
+                                    : null;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                setDesign({ ...item, customLayers: item.customLayers ? [...item.customLayers] : [] });
+                                setSelectedLayerId(null);
+                                setSelectedTextSlot(null);
+                                setPreviewActive(true);
+                                setAnimNonce(Date.now());
+                                setStatus(`Loaded ${item.name}`);
+                              }}
+                              className={`group w-full overflow-hidden rounded-[5px] border text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${isSelected
+                                  ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
+                                  : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.11] hover:bg-white/[0.08]"
+                                }`}
+                            >
+                              <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[rgba(8,8,12,0.68)]">
+                                <div className="h-full w-full transition-transform duration-200 group-hover:scale-[1.02]">
+                                  <LiveGraphicCanvas
+                                    template={item}
+                                    scale={0.22}
+                                    backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"}
+                                  />
+                                </div>
+                                {isSelected && (
+                                  <span className="absolute right-1.5 top-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#d11a2a] text-white">
+                                    <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
+                                  </span>
+                                )}
+                                {kindLabel && (
+                                  <span className="absolute left-1.5 top-1.5 rounded-[3px] bg-black/75 px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.06em] text-[#f5f5f7]">
+                                    {kindLabel}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+                                <div className="min-w-0">
+                                  <div className="truncate text-[11px] font-medium text-[#f5f5f7]">{item.name}</div>
+                                  <div className="truncate text-[9.5px] text-[#71717a]">{item.category}</div>
+                                </div>
+                                <span className="shrink-0 font-mono text-[9px] tabular-nums text-[#71717a]">
+                                  {item.id.startsWith("custom-") ? "SAVED" : item.aspectRatio ?? "16:9"}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                        {visibleTemplates.length === 0 && (
+                          <div className="py-10 text-center text-[11px] text-[#71717a]">
+                            No templates match your filter.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {toolTab === "videos" && (
+                    <div className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto pr-1">
+                      <div>
+                        <div className="text-[12px] font-semibold text-white">Motion &amp; Video Studio</div>
+                        <p className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
+                          Add a looping MP4/WebM video file or apply a real-time 60fps motion backdrop to any template, then click <strong>Export Video</strong>.
+                        </p>
+                      </div>
+
+                      <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-white/[0.11] bg-[rgba(18,18,24,0.58)] py-4 text-center text-[11px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45">
+                        <Video className="h-5 w-5 text-[#ff453a]" />
+                        <span>Upload MP4 / WebM / MOV</span>
+                        <span className="text-[9.5px] font-normal text-[#a1a1aa]">Or drag a video straight onto the poster</span>
+                        <input
+                          type="file"
+                          accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                          className="hidden"
+                          onChange={e => {
+                            handleStageDropFile(e.target.files?.[0]);
+                            e.currentTarget.value = "";
+                          }}
                         />
                       </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
 
-            {toolTab === "brand" && (
-              <div className="space-y-3 overflow-y-auto">
-                <div>
-                  <div className="text-[12px] font-semibold text-white">Brand Kits &amp; Logos</div>
-                  <p className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
-                    Apply saved brand palettes or drop your Brand Library logos directly on air.
-                  </p>
-                </div>
-
-                <label className="block space-y-1 text-[10.5px] text-[#a1a1aa]">
-                  <span>Saved Brand Kit</span>
-                  <select
-                    value={activeKitId}
-                    onChange={e => applyBrandKit(e.target.value)}
-                    className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
-                  >
-                    <option value="">Choose a Brand Kit…</option>
-                    {allKits.map(kit => (
-                      <option key={kit.id} value={kit.id}>
-                        {kit.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] p-2.5 text-[11px] text-[#f5f5f7] hover:border-[#ff3746]/45">
-                  <ImagePlus className="h-4 w-4 shrink-0" />
-                  <span>Upload logo (PNG/JPG/WebP)</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    className="hidden"
-                    onChange={e => uploadLogo(e.target.files?.[0])}
-                  />
-                </label>
-                {logoError && <p className="text-[10.5px] text-[#ff453a]">{logoError}</p>}
-                {design.logoDataUrl && (
-                  <button
-                    type="button"
-                    onClick={() => update({ logoDataUrl: undefined })}
-                    className="text-[10.5px] text-[#ff453a] hover:underline cursor-pointer"
-                  >
-                    Remove active logo from template
-                  </button>
-                )}
-
-                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
-                      Designer Color Palettes (1-Click)
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {DESIGNER_COLOR_PALETTES.map(pal => (
+                      {design.backgroundVideoUrl && (
                         <button
-                          key={pal.id}
                           type="button"
-                          onClick={() => {
-                            update({
-                              accent: pal.accent,
-                              accentSecondary: pal.accentSecondary,
-                              background: pal.background,
-                              foreground: pal.foreground,
-                              muted: pal.muted
-                            });
-                            setStatus(`Applied palette: ${pal.name}`);
-                          }}
-                          className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-1.5 text-left hover:border-[#ff3746]/45 cursor-pointer"
+                          onClick={() => update({ backgroundVideoUrl: undefined })}
+                          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#ff453a] hover:bg-white/[0.08] cursor-pointer"
                         >
-                          <div className="flex h-3.5 overflow-hidden rounded-[2px]">
-                            <span className="flex-1" style={{ background: pal.background }} />
-                            <span className="flex-1" style={{ background: pal.accent }} />
-                            <span className="flex-1" style={{ background: pal.accentSecondary }} />
-                            <span className="flex-1" style={{ background: pal.foreground }} />
-                          </div>
-                          <div className="mt-1 truncate text-[9.5px] font-medium text-[#f5f5f7]">{pal.name}</div>
+                          <Trash2 className="h-3.5 w-3.5" /> Remove Active Video File
                         </button>
-                      ))}
-                    </div>
-                  </div>
+                      )}
 
-                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
-                      Background Photo &amp; Scrim
+                      <div className="space-y-1.5 border-t border-white/[0.08] pt-3">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
+                          60fps Motion Backdrops (1-Click)
+                        </div>
+                        <div className="grid grid-cols-1 gap-1.5">
+                          {MOTION_VIDEO_PRESETS.map(mp => (
+                            <button
+                              key={mp.value}
+                              type="button"
+                              onClick={() => {
+                                update({ motionPreset: mp.value as LiveGraphicMotionPreset });
+                                setStatus(`Applied motion video style: ${mp.label}`);
+                              }}
+                              className={`flex items-center justify-between rounded-md border px-2.5 py-2 text-left transition cursor-pointer ${(design.motionPreset ?? "none") === mp.value
+                                  ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
+                                  : "border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.11]"
+                                }`}
+                            >
+                              <div>
+                                <div className="text-[11px] font-semibold">{mp.label}</div>
+                                <div className="text-[9.5px] text-[#a1a1aa]">{mp.desc}</div>
+                              </div>
+                              {mp.value !== "none" && <Play className="h-3 w-3 shrink-0 text-[#ff453a]" />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={recordingVideo}
+                        onClick={() => void exportMotionVideo()}
+                        className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#d11a2a] text-[11.5px] font-semibold text-white hover:bg-[#ff3746] disabled:opacity-60 cursor-pointer"
+                      >
+                        <Video className="h-3.5 w-3.5" />
+                        {recordingVideo ? `Recording ${recordSecondsLeft}s…` : "Export 5s Video (30fps)"}
+                      </button>
                     </div>
-                    <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] p-2 text-[10.5px] text-[#f5f5f7] hover:border-[#ff3746]/45">
-                      <ImagePlus className="h-3.5 w-3.5 shrink-0" />
-                      <span>Upload background photo</span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={e => uploadBackgroundPhoto(e.target.files?.[0])}
-                      />
-                    </label>
-                    {design.backgroundImageDataUrl && (
-                      <div className="space-y-1.5">
+                  )}
+
+                  {toolTab === "photos" && (
+                    <div className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto pr-1">
+                      <div>
+                        <div className="text-[12px] font-semibold text-white">Studio Photos &amp; Grading</div>
+                        <p className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
+                          Drag any photo straight onto the poster—or click a photo—to replace the existing image instantly.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] py-2 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45">
+                          <ImagePlus className="h-3.5 w-3.5" />
+                          <span>Replace Photo</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="hidden"
+                            onChange={e => {
+                              handleStageDropFile(e.target.files?.[0]);
+                              e.currentTarget.value = "";
+                            }}
+                          />
+                        </label>
+                        <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] py-2 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45">
+                          <ImagePlus className="h-3.5 w-3.5" />
+                          <span>Add Layer</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="hidden"
+                            onChange={e => {
+                              uploadCustomPhotoForTarget(e.target.files?.[0], "layer");
+                              e.currentTarget.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+
+                      {/* Live Photo Color Grading & Adjustments */}
+                      <div className="space-y-2 rounded-md border border-[var(--hairline-strong)] bg-[var(--rail)] p-2.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Photo Look</div>
+                        <div className="grid grid-cols-3 gap-1">
+                          {PHOTO_FILTERS.map(f => (
+                            <button
+                              key={f.value}
+                              type="button"
+                              onClick={() => update({ photoFilter: f.value })}
+                              className={`rounded px-1.5 py-1 text-[9.5px] font-medium cursor-pointer ${(design.photoFilter ?? "none") === f.value
+                                  ? "bg-[#d11a2a] text-white"
+                                  : "bg-[rgba(255,255,255,0.06)] text-[#a1a1aa] hover:text-white"
+                                }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
                         <label className="block text-[10px] text-[#a1a1aa]">
-                          Dark scrim · {design.backgroundScrimOpacity ?? 52}%
+                          Scrim / Tint · {design.backgroundScrimOpacity ?? 40}%
                           <input
                             type="range"
                             min={0}
                             max={90}
-                            value={design.backgroundScrimOpacity ?? 52}
+                            value={design.backgroundScrimOpacity ?? 40}
                             onChange={e => update({ backgroundScrimOpacity: Number(e.target.value) })}
                             className="w-full accent-[#d11a2a]"
                           />
                         </label>
-                        <button
-                          type="button"
-                          onClick={() => update({ backgroundImageDataUrl: undefined })}
-                          className="text-[10px] text-[#ff453a] hover:underline cursor-pointer"
-                        >
-                          Remove background photo
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                {cloudLogos.length > 0 && (
-                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
-                      Your Brand Library Vault ({cloudLogos.length})
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {cloudLogos.map(logo => (
-                        <div
-                          key={logo.id}
-                          draggable
-                          onDragStart={e => {
-                            e.dataTransfer.setData("application/x-drix-photo", JSON.stringify({ src: logo.url, name: logo.name }));
-                            e.dataTransfer.setData("text/plain", logo.url);
-                            e.dataTransfer.effectAllowed = "copy";
-                          }}
-                          className={`overflow-hidden rounded border p-1.5 text-left cursor-grab active:cursor-grabbing ${
-                            design.logoDataUrl === logo.url
-                              ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
-                              : "border-white/[0.11] bg-[rgba(18,18,24,0.58)] hover:border-[#ff3746]/45"
-                          }`}
-                        >
-                          <div className="checkerboard flex h-12 items-center justify-center rounded p-1">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={logo.url} alt={logo.name} draggable={false} className="max-h-full max-w-full object-contain" />
-                          </div>
-                          <div className="mt-1 truncate text-[9.5px] text-[#f5f5f7]">{logo.name}</div>
-                          <div className="mt-1 flex gap-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                update({ logoDataUrl: logo.url, showLogo: true });
-                                setStatus(`Applied logo: ${logo.name}`);
-                              }}
-                              className="flex-1 rounded bg-white/[0.10] py-0.5 text-[9px] text-white hover:bg-white/[0.18] cursor-pointer"
-                            >
-                              Logo
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => replacePosterPhoto(logo.url, logo.name, "auto")}
-                              className="flex-1 rounded bg-white/[0.06] py-0.5 text-[9px] text-[#f5f5f7] hover:bg-white/[0.14] hover:text-white cursor-pointer"
-                            >
-                              Photo
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <Link href="/brand" className="block pt-1 text-[11px] font-medium text-[#ff453a] hover:underline">
-                  Manage Brand Library &amp; Kits ↗
-                </Link>
-              </div>
-            )}
-          </div>
-        </aside>
-        )}
-
-        {/* C. Maximum-Space Liquid Glass Framed Creative Canvas */}
-        <section className="glass-panel relative flex h-[calc(100vh-118px)] min-h-[620px] min-w-0 flex-col overflow-hidden rounded-xl">
-          {showRulers && (
-            <div className="flex h-4 shrink-0 items-end border-b border-white/[0.08] bg-[rgba(18,18,24,0.58)] pl-4 font-mono text-[8px] text-[#71717a] select-none">
-              <div className="relative h-full flex-1 overflow-hidden">
-                {[0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800].map(px => (
-                  <div
-                    key={`rx-${px}`}
-                    className="absolute bottom-0 h-full border-l border-white/[0.11] pl-0.5 pt-0.5 leading-none"
-                    style={{ left: `${(px / stageDims.width) * 100}%` }}
-                  >
-                    {px}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          <div className="flex min-h-0 flex-1">
-            {showRulers && (
-              <div className="relative w-4 shrink-0 border-r border-white/[0.08] bg-[rgba(18,18,24,0.58)] font-mono text-[7px] text-[#71717a] select-none">
-                {[0, 200, 400, 600, 800, 1000].map(px => (
-                  <div
-                    key={`ry-${px}`}
-                    className="absolute left-0 w-full border-t border-white/[0.11] pt-0.5"
-                    style={{ top: `${Math.min(96, (px / stageDims.height) * 100)}%` }}
-                  >
-                    <span className="[writing-mode:vertical-rl]">{px}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div
-              onWheel={e => {
-                if (!e.ctrlKey && !e.metaKey) return;
-                e.preventDefault();
-                setCanvasZoom(z => Math.max(50, Math.min(180, z + (e.deltaY < 0 ? 10 : -10))));
-              }}
-              className="flex flex-1 items-center justify-center overflow-auto bg-[rgba(18,18,24,0.58)] p-5 pb-14 sm:p-7 sm:pb-14"
-            >
-                <div
-                  ref={stageRef}
-                  onPointerDown={() => {
-                    setSelectedLayerId(null);
-                    setEditingLayerId(null);
-                  }}
-                  onDragOver={e => {
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "copy";
-                    if (!photoDropActive) setPhotoDropActive(true);
-                  }}
-                  onDragLeave={e => {
-                    if (e.currentTarget === e.target) {
-                      setPhotoDropActive(false);
-                      setDropTargetLayerId(null);
-                    }
-                  }}
-                  onDrop={e => {
-                    e.preventDefault();
-                    setPhotoDropActive(false);
-                    setDropTargetLayerId(null);
-                    const file = e.dataTransfer.files?.[0];
-                    if (file && (file.type.startsWith("image/") || file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name))) {
-                      handleStageDropFile(file);
-                      return;
-                    }
-                    const raw = e.dataTransfer.getData("application/x-drix-photo");
-                    if (raw) {
-                      try {
-                        const parsed = JSON.parse(raw) as { src?: string; name?: string };
-                        if (parsed.src) replacePosterPhoto(parsed.src, parsed.name, "auto");
-                      } catch {
-                        // ignore malformed payload
-                      }
-                      return;
-                    }
-                    const plain = e.dataTransfer.getData("text/plain");
-                    if (plain && (plain.startsWith("/templates/photos/") || plain.startsWith("data:image/"))) {
-                      replacePosterPhoto(plain, undefined, "auto");
-                    }
-                  }}
-                  style={{
-                    aspectRatio: `${stageDims.width} / ${stageDims.height}`,
-                    width: `${canvasZoom}%`
-                  }}
-                  className={`group relative m-auto shrink-0 overflow-visible rounded-[2px] border bg-[rgba(8,8,12,0.68)] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none transition ${
-                    photoDropActive ? "border-[#ff3746]/45 ring-4 ring-[#ff3746]/45" : "border-white/[0.08]"
-                  } ${
-                    design.aspectRatio === "9:16"
-                      ? "max-w-[440px]"
-                      : design.aspectRatio === "4:5"
-                        ? "max-w-[580px]"
-                        : design.aspectRatio === "1:1"
-                          ? "max-w-[680px]"
-                          : "min-w-[420px]"
-                  }`}
-                >
-                  {photoDropActive && (
-                    <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-[2px] bg-[rgba(8,8,12,0.68)] backdrop-blur-[2px]">
-                      <div className="flex flex-col items-center gap-1.5 rounded-lg border-2 border-dashed border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] px-6 py-4 text-center shadow-2xl">
-                        <ImagePlus className="h-6 w-6 text-[#ff453a]" />
-                        <span className="text-[13px] font-semibold text-white">Drop photo to replace poster image</span>
-                        <span className="text-[10.5px] text-[#a1a1aa]">The previous photo will be removed automatically</span>
-                      </div>
-                    </div>
-                  )}
-                  <div
-                    onPointerDown={e => e.stopPropagation()}
-                    className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-white/20 bg-[rgba(8,8,12,0.68)] px-2 py-1 shadow-xl opacity-0 transition-opacity group-hover:opacity-100"
-                  >
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-medium text-white hover:bg-[#ff3746]">
-                      <ImagePlus className="h-3 w-3" />
-                      <span>{design.backgroundImageDataUrl || design.featureImageDataUrl ? "Replace Photo" : "Add Photo"}</span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={e => {
-                          handleStageDropFile(e.target.files?.[0]);
-                          e.currentTarget.value = "";
-                        }}
-                      />
-                    </label>
-                    {(design.backgroundImageDataUrl || design.featureImageDataUrl) && (
-                      <button
-                        type="button"
-                        onClick={() => update({ backgroundImageDataUrl: undefined, featureImageDataUrl: undefined })}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-[#f5f5f7] hover:bg-white/[0.08] hover:text-[#ff453a] cursor-pointer"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        <span>Remove Photo</span>
-                      </button>
-                    )}
-                  </div>
-                  <LiveGraphicCanvas
-                    template={design}
-                    v2Document={v2Doc}
-                    renderEngine={renderEngine}
-                    fx={gpuFx}
-                    enableGpuPipeline
-                    onBackendChange={setActiveBackend}
-                    onTextBounds={handleTextBounds}
-                    animated
-                    active={previewActive}
-                    changedAt={animNonce}
-                    backdrop={backdrop}
-                    safeGuides={safeGuides}
-                    width={stageDims.width}
-                    height={stageDims.height}
-                  />
-
-                  {/* Always-Unlocked Direct-Manipulation Handles for Authentic Template Text */}
-                  {(["title", "subtitle", "eyebrow", "brand"] as const).map(slot => {
-                    const box = textBounds[slot];
-                    if (!box) return null;
-                    const meta = TEXT_SLOT_META[slot];
-                    const value = design[meta.field] ?? "";
-                    if (!value.trim()) return null;
-                    const isSelected = selectedTextSlot === slot;
-                    const isEditing = editingTextSlot === slot;
-                    const hasOffset = Boolean(design.textOffsets?.[slot]?.x || design.textOffsets?.[slot]?.y);
-
-                    return (
-                      <div
-                        key={`slot-${slot}`}
-                        onPointerDown={e => {
-                          setSelectedLayerId(null);
-                          setSelectedTextSlot(slot);
-                          if (!isEditing) startTextSlotDrag(e, slot);
-                        }}
-                        onDoubleClick={e => {
-                          e.stopPropagation();
-                          setSelectedLayerId(null);
-                          setSelectedTextSlot(slot);
-                          setEditingTextSlot(slot);
-                        }}
-                        title={`Drag to move ${meta.label} · Double-click to edit text`}
-                        style={{
-                          left: `${(box.x / stageDims.width) * 100}%`,
-                          top: `${(box.y / stageDims.height) * 100}%`,
-                          width: `${(box.width / stageDims.width) * 100}%`,
-                          height: `${(box.height / stageDims.height) * 100}%`
-                        }}
-                        className={`absolute z-20 cursor-move rounded-[2px] transition-colors ${
-                          isSelected
-                            ? "border border-[#ff3746]/45 bg-[#d11a2a]/[0.05]"
-                            : "border border-transparent hover:border-white/55 hover:bg-white/[0.04]"
-                        }`}
-                      >
-                        {(isSelected || isEditing) && (
-                          <div
-                            onPointerDown={e => e.stopPropagation()}
-                            className="absolute -top-7 left-0 flex items-center gap-1 whitespace-nowrap rounded border border-white/[0.08] bg-[#0b0b0e]/95 px-2 py-0.5 font-mono text-[9.5px] text-white shadow-lg"
-                          >
-                            <span className="font-semibold text-[#f5f5f7]">{meta.label}</span>
-                            {slot === "title" && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => update({ titleScale: Math.max(55, (design.titleScale ?? 100) - 8) })}
-                                  className="rounded px-1 text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-                                  title="Decrease headline size"
-                                >
-                                  A-
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => update({ titleScale: Math.min(180, (design.titleScale ?? 100) + 8) })}
-                                  className="rounded px-1 text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-                                  title="Increase headline size"
-                                >
-                                  A+
-                                </button>
-                              </>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setEditingTextSlot(slot)}
-                              className="rounded px-1 text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-                            >
-                              Edit
-                            </button>
-                            {hasOffset && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  commitChange(curr => {
-                                    const nextOff = { ...(curr.textOffsets ?? {}) };
-                                    delete nextOff[slot];
-                                    return { ...curr, textOffsets: nextOff };
-                                  })
-                                }
-                                className="rounded px-1 text-[#ff453a] hover:bg-white/[0.08] cursor-pointer"
-                                title="Reset text back to default position"
-                              >
-                                Reset
-                              </button>
-                            )}
-                          </div>
-                        )}
-                        {isEditing && (
+                        <label className="block text-[10px] text-[#a1a1aa]">
+                          Brightness · {design.photoBrightness ?? 100}%
                           <input
-                            autoFocus
-                            type="text"
-                            value={value}
-                            onChange={e => update({ [meta.field]: e.target.value } as Partial<LiveGraphicTemplate>)}
-                            onBlur={() => setEditingTextSlot(null)}
-                            onKeyDown={e => {
-                              if (e.key === "Enter" || e.key === "Escape") {
-                                setEditingTextSlot(null);
-                              }
-                            }}
-                            className="h-full w-full rounded-[2px] border border-[#ff3746]/45 bg-[#0b0b0e]/92 px-2 text-[13px] font-semibold text-white outline-none"
+                            type="range"
+                            min={60}
+                            max={140}
+                            value={design.photoBrightness ?? 100}
+                            onChange={e => update({ photoBrightness: Number(e.target.value) })}
+                            className="w-full accent-[#d11a2a]"
                           />
-                        )}
+                        </label>
+                        <label className="block text-[10px] text-[#a1a1aa]">
+                          Contrast · {design.photoContrast ?? 100}%
+                          <input
+                            type="range"
+                            min={70}
+                            max={145}
+                            value={design.photoContrast ?? 100}
+                            onChange={e => update({ photoContrast: Number(e.target.value) })}
+                            className="w-full accent-[#d11a2a]"
+                          />
+                        </label>
+                        <label className="block text-[10px] text-[#a1a1aa]">
+                          Soft Focus Blur · {design.photoBlur ?? 0}px
+                          <input
+                            type="range"
+                            min={0}
+                            max={16}
+                            value={design.photoBlur ?? 0}
+                            onChange={e => update({ photoBlur: Number(e.target.value) })}
+                            className="w-full accent-[#d11a2a]"
+                          />
+                        </label>
                       </div>
-                    );
-                  })}
 
-                  {showSwissGrid && (
-                    <div className="pointer-events-none absolute inset-0 z-20 grid grid-cols-12 gap-2 px-4">
-                      {Array.from({ length: 12 }, (_, idx) => (
-                        <div key={idx} className="h-full border-x border-[#ff3746]/45 bg-[#d11a2a]/[0.025]" />
-                      ))}
+                      {/* Curated Studio Photography Grid (Draggable Canva-style Photo Replacement!) */}
+                      <div className="grid grid-cols-2 gap-2">
+                        {STUDIO_TEMPLATE_PHOTOS.map(photo => (
+                          <div
+                            key={photo.id}
+                            draggable
+                            onDragStart={e => {
+                              e.dataTransfer.setData("application/x-drix-photo", JSON.stringify({ src: photo.src, name: photo.name }));
+                              e.dataTransfer.setData("text/plain", photo.src);
+                              e.dataTransfer.effectAllowed = "copy";
+                            }}
+                            className="group overflow-hidden rounded-md border border-[rgba(255,255,255,0.10)] bg-[rgba(18,18,24,0.58)] transition hover:border-[#ff3746]/45 cursor-grab active:cursor-grabbing"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => replacePosterPhoto(photo.src, photo.name, "auto")}
+                              title={`Click or drag to replace poster photo with ${photo.name}`}
+                              className="relative block h-20 w-full overflow-hidden bg-[rgba(8,8,12,0.68)] cursor-grab active:cursor-grabbing"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={photo.src} alt={photo.name} draggable={false} className="h-full w-full object-cover transition group-hover:scale-105" />
+                              <span className="absolute inset-x-0 bottom-0 bg-black/75 py-0.5 text-[8px] font-semibold uppercase tracking-wider text-white opacity-0 transition group-hover:opacity-100">
+                                Replace Poster Photo
+                              </span>
+                            </button>
+                            <div className="p-1.5">
+                              <div className="truncate text-[9.5px] font-medium text-[#f5f5f7]">{photo.name}</div>
+                              <div className="mt-1 flex gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => replacePosterPhoto(photo.src, photo.name, "bg")}
+                                  className="flex-1 rounded bg-white/[0.06] py-0.5 text-[8.5px] font-semibold text-white hover:bg-white/[0.06] cursor-pointer"
+                                >
+                                  BG
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => replacePosterPhoto(photo.src, photo.name, "feature")}
+                                  className="flex-1 rounded bg-white/[0.06] py-0.5 text-[8.5px] font-semibold text-white hover:bg-white/[0.06] cursor-pointer"
+                                >
+                                  Frame
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => addElement("image", { imageSrc: photo.src, imageShape: "rounded", name: photo.name })}
+                                  className="rounded bg-[#d11a2a] px-1.5 py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
+                                  title="Add as extra draggable photo layer"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
 
-            {/* Magnetic Center Guides */}
-            {snapGuideX && (
-              <div className="pointer-events-none absolute inset-y-0 left-1/2 z-30 w-px -translate-x-1/2 bg-[#d11a2a]" />
-            )}
-            {snapGuideY && (
-              <div className="pointer-events-none absolute inset-x-0 top-1/2 z-30 h-px -translate-y-1/2 bg-[#d11a2a]" />
-            )}
-
-            {/* Direct Manipulation Handles & Double-Click Inline Editing for Custom Canvas Layers */}
-            {layers.map(layer => {
-              if (!layer.visible) return null;
-              const isSelected = selectedLayerId === layer.id;
-              const isEditing = editingLayerId === layer.id;
-              const canInlineEdit = layer.kind === "text" || layer.kind === "pill" || layer.kind === "live-badge";
-              return (
-                <div
-                  key={layer.id}
-                  onPointerDown={e => {
-                    setSelectedLayerId(layer.id);
-                    if (!isEditing) startLayerDrag(e, layer);
-                  }}
-                  onDoubleClick={e => {
-                    if (!canInlineEdit || layer.locked) return;
-                    e.stopPropagation();
-                    setSelectedLayerId(layer.id);
-                    setEditingLayerId(layer.id);
-                  }}
-                  onDragOver={e => {
-                    if (layer.kind !== "image" || layer.locked) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setDropTargetLayerId(layer.id);
-                  }}
-                  onDrop={e => {
-                    if (layer.kind !== "image" || layer.locked) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setPhotoDropActive(false);
-                    setDropTargetLayerId(null);
-                    const file = e.dataTransfer.files?.[0];
-                    if (file && file.type.startsWith("image/")) {
-                      handleStageDropFile(file, layer.id);
-                      return;
-                    }
-                    const raw = e.dataTransfer.getData("application/x-drix-photo");
-                    if (raw) {
-                      try {
-                        const parsed = JSON.parse(raw) as { src?: string; name?: string };
-                        if (parsed.src) {
-                          commitChange(curr => ({
-                            ...curr,
-                            customLayers: (curr.customLayers ?? []).map(l => (l.id === layer.id ? { ...l, imageSrc: parsed.src } : l))
-                          }));
-                          setStatus(`Replaced photo in ${layer.name}.`);
-                        }
-                      } catch {
-                        // ignore
-                      }
-                    }
-                  }}
-                  style={{
-                    left: `${(layer.x / stageDims.width) * 100}%`,
-                    top: `${(layer.y / stageDims.height) * 100}%`,
-                    width: `${(layer.width / stageDims.width) * 100}%`,
-                    height: `${(layer.height / stageDims.height) * 100}%`
-                  }}
-                  className={`absolute z-20 ${layer.locked ? "cursor-not-allowed" : "cursor-move"} ${
-                    dropTargetLayerId === layer.id
-                      ? "ring-4 ring-[#ff3746]/45 bg-[#d11a2a]/15"
-                      : isSelected
-                        ? "ring-2 ring-white bg-white/[0.04]"
-                        : "hover:ring-1 hover:ring-white/50"
-                  }`}
-                >
-                  {isEditing && canInlineEdit && (
-                    <textarea
-                      autoFocus
-                      value={layer.text}
-                      maxLength={240}
-                      onPointerDown={e => e.stopPropagation()}
-                      onChange={e => updateLayer(layer.id, { text: e.target.value })}
-                      onBlur={() => setEditingLayerId(null)}
-                      onKeyDown={e => {
-                        if (e.key === "Escape") setEditingLayerId(null);
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          setEditingLayerId(null);
-                        }
+                  {toolTab === "elements" && (
+                    <DesignElementsBrowser
+                      accentColor={design.accent}
+                      foregroundColor={design.foreground}
+                      onAddElement={addElement}
+                      onAddIconLayer={(pngDataUrl, name) => {
+                        const id = `layer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+                        const size = Math.round(Math.min(stageDims.width, stageDims.height) * 0.16);
+                        const newLayer: LiveGraphicCustomLayer = {
+                          id,
+                          kind: "image",
+                          name: `${name} Icon`,
+                          x: Math.round((stageDims.width - size) / 2),
+                          y: Math.round((stageDims.height - size) / 2),
+                          width: size,
+                          height: size,
+                          text: "",
+                          fontSize: 24,
+                          fontWeight: 700,
+                          color: design.foreground,
+                          background: "#000000",
+                          strokeWidth: 0,
+                          imageSrc: pngDataUrl,
+                          imageShape: "rect",
+                          opacity: 100,
+                          borderRadius: 0,
+                          align: "center",
+                          visible: true
+                        };
+                        commitChange(curr => ({ ...curr, customLayers: [...(curr.customLayers ?? []), newLayer] }));
+                        setSelectedLayerId(id);
+                        setStatus(`Added vector icon: ${name}. Drag or resize anywhere on the canvas.`);
                       }}
-                      style={{ textAlign: layer.align, fontWeight: layer.fontWeight }}
-                      className="h-full w-full resize-none bg-[rgba(8,8,12,0.68)] px-2 py-1 text-[14px] leading-snug text-white outline-none ring-2 ring-[#ff3746]/45"
                     />
                   )}
-                  {isSelected && (
-                    <>
-                      <div className="absolute -top-8 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 shadow-xl whitespace-nowrap">
-                        <span className="mr-1 max-w-[100px] truncate font-mono text-[8.5px] uppercase text-[#a1a1aa]">
-                          {layer.name}
-                        </span>
-                        <button
-                          type="button"
-                          onPointerDown={e => e.stopPropagation()}
-                          onClick={() => updateLayer(layer.id, { x: Math.round(stageDims.width / 2 - layer.width / 2) })}
-                          title="Center horizontally"
-                          className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
-                        >
-                          <AlignCenter className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onPointerDown={e => e.stopPropagation()}
-                          onClick={() => updateLayer(layer.id, { y: Math.round(stageDims.height / 2 - layer.height / 2) })}
-                          title="Center vertically"
-                          className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
-                        >
-                          <AlignVerticalJustifyCenter className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onPointerDown={e => e.stopPropagation()}
-                          onClick={() => updateLayer(layer.id, { locked: !layer.locked })}
-                          title={layer.locked ? "Unlock layer" : "Lock layer"}
-                          className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
-                        >
-                          {layer.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                        </button>
-                        <button
-                          type="button"
-                          onPointerDown={e => e.stopPropagation()}
-                          onClick={() => duplicateLayer(layer.id)}
-                          title="Duplicate (Ctrl+D)"
-                          className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
-                        >
-                          <Copy className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onPointerDown={e => e.stopPropagation()}
-                          onClick={() => deleteLayer(layer.id)}
-                          title="Delete"
-                          className="p-0.5 text-[#f5f5f7] hover:text-[#ff453a] cursor-pointer"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
+
+                  {toolTab === "layers" && (
+                    <div className="flex min-h-0 flex-1 flex-col space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[12px] font-semibold text-white">Layer Stack</span>
+                        <span className="font-mono text-[10px] text-[#a1a1aa]">{layers.length} custom</span>
                       </div>
-                      {!layer.locked && (
-                        <>
-                          {([
-                            ["nw", "-top-1.5 -left-1.5 cursor-nwse-resize"],
-                            ["n", "-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize"],
-                            ["ne", "-top-1.5 -right-1.5 cursor-nesw-resize"],
-                            ["e", "top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize"],
-                            ["se", "-bottom-1.5 -right-1.5 cursor-nwse-resize"],
-                            ["s", "-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize"],
-                            ["sw", "-bottom-1.5 -left-1.5 cursor-nesw-resize"],
-                            ["w", "top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize"]
-                          ] as const).map(([handle, posClass]) => (
-                            <div
-                              key={handle}
-                              onPointerDown={e => startLayerResize(e, layer, handle)}
-                              title="Drag to resize"
-                              className={`absolute h-2.5 w-2.5 rounded-[1px] border border-white/[0.08] bg-white shadow ${posClass}`}
-                            />
+                      <div className="space-y-1.5 overflow-y-auto">
+                        {[...layers].reverse().map(layer => (
+                          <div
+                            key={layer.id}
+                            onClick={() => setSelectedLayerId(layer.id)}
+                            className={`flex items-center justify-between gap-1.5 rounded border px-2 py-1.5 text-[11px] cursor-pointer ${selectedLayerId === layer.id
+                                ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
+                                : "border-[rgba(255,255,255,0.10)] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.11]"
+                              }`}
+                          >
+                            <span className="truncate font-medium">{layer.name}</span>
+                            <div className="flex shrink-0 items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={e => { e.stopPropagation(); updateLayer(layer.id, { visible: !layer.visible }); }}
+                                title={layer.visible ? "Hide layer" : "Show layer"}
+                                className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
+                              >
+                                {layer.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={e => { e.stopPropagation(); updateLayer(layer.id, { locked: !layer.locked }); }}
+                                title={layer.locked ? "Unlock" : "Lock"}
+                                className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
+                              >
+                                {layer.locked ? <Lock className="h-3 w-3 text-[#ffd60a]" /> : <Unlock className="h-3 w-3" />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={e => { e.stopPropagation(); reorderLayer(layer.id, "up"); }}
+                                title="Bring forward"
+                                className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
+                              >
+                                <ArrowUp className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={e => { e.stopPropagation(); reorderLayer(layer.id, "down"); }}
+                                title="Send backward"
+                                className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
+                              >
+                                <ArrowDown className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={e => { e.stopPropagation(); duplicateLayer(layer.id); }}
+                                title="Duplicate"
+                                className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
+                              >
+                                <Copy className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={e => { e.stopPropagation(); deleteLayer(layer.id); }}
+                                title="Delete"
+                                className="p-1 text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                        {layers.length === 0 && (
+                          <div className="rounded border border-dashed border-white/[0.11] p-4 text-center text-[11px] text-[#a1a1aa]">
+                            No custom layers yet. Open <strong>Elements</strong> to add draggable text, badges, or cards.
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-auto border-t border-white/[0.08] pt-3">
+                        <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
+                          Base Broadcast Layers
+                        </div>
+                        <div className="space-y-1.5 text-[11px] text-[#f5f5f7]">
+                          {(
+                            [
+                              ["showLogo", "Brand Logo / Bug"],
+                              ["showEyebrow", "Eyebrow / Tagline"],
+                              ["showSubtitle", "Subtitle / Meta"],
+                              ["showTicker", "Scrolling News Ticker"]
+                            ] as const
+                          ).map(([key, label]) => (
+                            <label key={key} className="flex items-center justify-between">
+                              <span>{label}</span>
+                              <input
+                                type="checkbox"
+                                checked={design[key]}
+                                onChange={e => update({ [key]: e.target.checked })}
+                                className="accent-[#d11a2a]"
+                              />
+                            </label>
                           ))}
-                        </>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {toolTab === "brand" && (
+                    <div className="space-y-3 overflow-y-auto">
+                      <div>
+                        <div className="text-[12px] font-semibold text-white">Brand Kits &amp; Logos</div>
+                        <p className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
+                          Apply saved brand palettes or drop your Brand Library logos directly on air.
+                        </p>
+                      </div>
+
+                      <label className="block space-y-1 text-[10.5px] text-[#a1a1aa]">
+                        <span>Saved Brand Kit</span>
+                        <select
+                          value={activeKitId}
+                          onChange={e => applyBrandKit(e.target.value)}
+                          className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
+                        >
+                          <option value="">Choose a Brand Kit…</option>
+                          {allKits.map(kit => (
+                            <option key={kit.id} value={kit.id}>
+                              {kit.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] p-2.5 text-[11px] text-[#f5f5f7] hover:border-[#ff3746]/45">
+                        <ImagePlus className="h-4 w-4 shrink-0" />
+                        <span>Upload logo (PNG/JPG/WebP)</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={e => uploadLogo(e.target.files?.[0])}
+                        />
+                      </label>
+                      {logoError && <p className="text-[10.5px] text-[#ff453a]">{logoError}</p>}
+                      {design.logoDataUrl && (
+                        <button
+                          type="button"
+                          onClick={() => update({ logoDataUrl: undefined })}
+                          className="text-[10.5px] text-[#ff453a] hover:underline cursor-pointer"
+                        >
+                          Remove active logo from template
+                        </button>
                       )}
-                    </>
+
+                      <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
+                          Designer Color Palettes (1-Click)
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {DESIGNER_COLOR_PALETTES.map(pal => (
+                            <button
+                              key={pal.id}
+                              type="button"
+                              onClick={() => {
+                                update({
+                                  accent: pal.accent,
+                                  accentSecondary: pal.accentSecondary,
+                                  background: pal.background,
+                                  foreground: pal.foreground,
+                                  muted: pal.muted
+                                });
+                                setStatus(`Applied palette: ${pal.name}`);
+                              }}
+                              className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-1.5 text-left hover:border-[#ff3746]/45 cursor-pointer"
+                            >
+                              <div className="flex h-3.5 overflow-hidden rounded-[2px]">
+                                <span className="flex-1" style={{ background: pal.background }} />
+                                <span className="flex-1" style={{ background: pal.accent }} />
+                                <span className="flex-1" style={{ background: pal.accentSecondary }} />
+                                <span className="flex-1" style={{ background: pal.foreground }} />
+                              </div>
+                              <div className="mt-1 truncate text-[9.5px] font-medium text-[#f5f5f7]">{pal.name}</div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
+                          Background Photo &amp; Scrim
+                        </div>
+                        <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] p-2 text-[10.5px] text-[#f5f5f7] hover:border-[#ff3746]/45">
+                          <ImagePlus className="h-3.5 w-3.5 shrink-0" />
+                          <span>Upload background photo</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="hidden"
+                            onChange={e => uploadBackgroundPhoto(e.target.files?.[0])}
+                          />
+                        </label>
+                        {design.backgroundImageDataUrl && (
+                          <div className="space-y-1.5">
+                            <label className="block text-[10px] text-[#a1a1aa]">
+                              Dark scrim · {design.backgroundScrimOpacity ?? 52}%
+                              <input
+                                type="range"
+                                min={0}
+                                max={90}
+                                value={design.backgroundScrimOpacity ?? 52}
+                                onChange={e => update({ backgroundScrimOpacity: Number(e.target.value) })}
+                                className="w-full accent-[#d11a2a]"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => update({ backgroundImageDataUrl: undefined })}
+                              className="text-[10px] text-[#ff453a] hover:underline cursor-pointer"
+                            >
+                              Remove background photo
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {cloudLogos.length > 0 && (
+                        <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
+                            Your Brand Library Vault ({cloudLogos.length})
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {cloudLogos.map(logo => (
+                              <div
+                                key={logo.id}
+                                draggable
+                                onDragStart={e => {
+                                  e.dataTransfer.setData("application/x-drix-photo", JSON.stringify({ src: logo.url, name: logo.name }));
+                                  e.dataTransfer.setData("text/plain", logo.url);
+                                  e.dataTransfer.effectAllowed = "copy";
+                                }}
+                                className={`overflow-hidden rounded border p-1.5 text-left cursor-grab active:cursor-grabbing ${design.logoDataUrl === logo.url
+                                    ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
+                                    : "border-white/[0.11] bg-[rgba(18,18,24,0.58)] hover:border-[#ff3746]/45"
+                                  }`}
+                              >
+                                <div className="checkerboard flex h-12 items-center justify-center rounded p-1">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={logo.url} alt={logo.name} draggable={false} className="max-h-full max-w-full object-contain" />
+                                </div>
+                                <div className="mt-1 truncate text-[9.5px] text-[#f5f5f7]">{logo.name}</div>
+                                <div className="mt-1 flex gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      update({ logoDataUrl: logo.url, showLogo: true });
+                                      setStatus(`Applied logo: ${logo.name}`);
+                                    }}
+                                    className="flex-1 rounded bg-white/[0.10] py-0.5 text-[9px] text-white hover:bg-white/[0.18] cursor-pointer"
+                                  >
+                                    Logo
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => replacePosterPhoto(logo.url, logo.name, "auto")}
+                                    className="flex-1 rounded bg-white/[0.06] py-0.5 text-[9px] text-[#f5f5f7] hover:bg-white/[0.14] hover:text-white cursor-pointer"
+                                  >
+                                    Photo
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <Link href="/brand" className="block pt-1 text-[11px] font-medium text-[#ff453a] hover:underline">
+                        Manage Brand Library &amp; Kits ↗
+                      </Link>
+                    </div>
                   )}
                 </div>
-              );
-            })}
-                </div>
-              </div>
-          </div>
+              </aside>
+            )}
 
-          {/* Live Operator Dock (Countdown Timer or Sports Scorebug controls when applicable) */}
-          {design.variant === "countdown" && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-4 py-2.5 pb-12">
-              <div>
-                <div className="text-[12px] font-semibold text-white">Live Countdown Operator</div>
-                <div className="text-[10.5px] text-[#a1a1aa]">
-                  Timer ticks live on this canvas and stays synchronized when pushed to Live Studio.
+            {/* C. Maximum-Space Liquid Glass Framed Creative Canvas */}
+            <section className="glass-panel relative flex h-[calc(100vh-118px)] min-h-[620px] min-w-0 flex-col overflow-hidden rounded-xl">
+              {showRulers && (
+                <div className="flex h-4 shrink-0 items-end border-b border-white/[0.08] bg-[rgba(18,18,24,0.58)] pl-4 font-mono text-[8px] text-[#71717a] select-none">
+                  <div className="relative h-full flex-1 overflow-hidden">
+                    {[0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800].map(px => (
+                      <div
+                        key={`rx-${px}`}
+                        className="absolute bottom-0 h-full border-l border-white/[0.11] pl-0.5 pt-0.5 leading-none"
+                        style={{ left: `${(px / stageDims.width) * 100}%` }}
+                      >
+                        {px}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="flex min-h-0 flex-1">
+                {showRulers && (
+                  <div className="relative w-4 shrink-0 border-r border-white/[0.08] bg-[rgba(18,18,24,0.58)] font-mono text-[7px] text-[#71717a] select-none">
+                    {[0, 200, 400, 600, 800, 1000].map(px => (
+                      <div
+                        key={`ry-${px}`}
+                        className="absolute left-0 w-full border-t border-white/[0.11] pt-0.5"
+                        style={{ top: `${Math.min(96, (px / stageDims.height) * 100)}%` }}
+                      >
+                        <span className="[writing-mode:vertical-rl]">{px}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div
+                  onWheel={e => {
+                    if (!e.ctrlKey && !e.metaKey) return;
+                    e.preventDefault();
+                    setCanvasZoom(z => Math.max(50, Math.min(180, z + (e.deltaY < 0 ? 10 : -10))));
+                  }}
+                  className="flex flex-1 items-center justify-center overflow-auto bg-[rgba(18,18,24,0.58)] p-5 pb-14 sm:p-7 sm:pb-14"
+                >
+                  <div
+                    ref={stageRef}
+                    onPointerDown={() => {
+                      setSelectedLayerId(null);
+                      setEditingLayerId(null);
+                    }}
+                    onDragOver={e => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "copy";
+                      if (!photoDropActive) setPhotoDropActive(true);
+                    }}
+                    onDragLeave={e => {
+                      if (e.currentTarget === e.target) {
+                        setPhotoDropActive(false);
+                        setDropTargetLayerId(null);
+                      }
+                    }}
+                    onDrop={e => {
+                      e.preventDefault();
+                      setPhotoDropActive(false);
+                      setDropTargetLayerId(null);
+                      const file = e.dataTransfer.files?.[0];
+                      if (file && (file.type.startsWith("image/") || file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name))) {
+                        handleStageDropFile(file);
+                        return;
+                      }
+                      const raw = e.dataTransfer.getData("application/x-drix-photo");
+                      if (raw) {
+                        try {
+                          const parsed = JSON.parse(raw) as { src?: string; name?: string };
+                          if (parsed.src) replacePosterPhoto(parsed.src, parsed.name, "auto");
+                        } catch {
+                          // ignore malformed payload
+                        }
+                        return;
+                      }
+                      const plain = e.dataTransfer.getData("text/plain");
+                      if (plain && (plain.startsWith("/templates/photos/") || plain.startsWith("data:image/"))) {
+                        replacePosterPhoto(plain, undefined, "auto");
+                      }
+                    }}
+                    style={{
+                      aspectRatio: `${stageDims.width} / ${stageDims.height}`,
+                      width: `${canvasZoom}%`
+                    }}
+                    className={`group relative m-auto shrink-0 overflow-visible rounded-[2px] border bg-[rgba(8,8,12,0.68)] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none transition ${photoDropActive ? "border-[#ff3746]/45 ring-4 ring-[#ff3746]/45" : "border-white/[0.08]"
+                      } ${design.aspectRatio === "9:16"
+                        ? "max-w-[440px]"
+                        : design.aspectRatio === "4:5"
+                          ? "max-w-[580px]"
+                          : design.aspectRatio === "1:1"
+                            ? "max-w-[680px]"
+                            : "min-w-[420px]"
+                      }`}
+                  >
+                    {photoDropActive && (
+                      <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-[2px] bg-[rgba(8,8,12,0.68)] backdrop-blur-[2px]">
+                        <div className="flex flex-col items-center gap-1.5 rounded-lg border-2 border-dashed border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] px-6 py-4 text-center shadow-2xl">
+                          <ImagePlus className="h-6 w-6 text-[#ff453a]" />
+                          <span className="text-[13px] font-semibold text-white">Drop photo to replace poster image</span>
+                          <span className="text-[10.5px] text-[#a1a1aa]">The previous photo will be removed automatically</span>
+                        </div>
+                      </div>
+                    )}
+                    <div
+                      onPointerDown={e => e.stopPropagation()}
+                      className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-white/20 bg-[rgba(8,8,12,0.68)] px-2 py-1 shadow-xl opacity-0 transition-opacity group-hover:opacity-100"
+                    >
+                      <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-medium text-white hover:bg-[#ff3746]">
+                        <ImagePlus className="h-3 w-3" />
+                        <span>{design.backgroundImageDataUrl || design.featureImageDataUrl ? "Replace Photo" : "Add Photo"}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={e => {
+                            handleStageDropFile(e.target.files?.[0]);
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
+                      {(design.backgroundImageDataUrl || design.featureImageDataUrl) && (
+                        <button
+                          type="button"
+                          onClick={() => update({ backgroundImageDataUrl: undefined, featureImageDataUrl: undefined })}
+                          className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-[#f5f5f7] hover:bg-white/[0.08] hover:text-[#ff453a] cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>Remove Photo</span>
+                        </button>
+                      )}
+                    </div>
+                    <LiveGraphicCanvas
+                      template={design}
+                      v2Document={v2Doc}
+                      renderEngine={renderEngine}
+                      fx={gpuFx}
+                      enableGpuPipeline
+                      onBackendChange={setActiveBackend}
+                      onTextBounds={handleTextBounds}
+                      animated
+                      active={previewActive}
+                      changedAt={animNonce}
+                      backdrop={backdrop}
+                      safeGuides={safeGuides}
+                      width={stageDims.width}
+                      height={stageDims.height}
+                    />
+
+                    {/* Always-Unlocked Direct-Manipulation Handles for Authentic Template Text */}
+                    {(["title", "subtitle", "eyebrow", "brand"] as const).map(slot => {
+                      const box = textBounds[slot];
+                      if (!box) return null;
+                      const meta = TEXT_SLOT_META[slot];
+                      const value = design[meta.field] ?? "";
+                      if (!value.trim()) return null;
+                      const isSelected = selectedTextSlot === slot;
+                      const isEditing = editingTextSlot === slot;
+                      const hasOffset = Boolean(design.textOffsets?.[slot]?.x || design.textOffsets?.[slot]?.y);
+
+                      return (
+                        <div
+                          key={`slot-${slot}`}
+                          onPointerDown={e => {
+                            setSelectedLayerId(null);
+                            setSelectedTextSlot(slot);
+                            if (!isEditing) startTextSlotDrag(e, slot);
+                          }}
+                          onDoubleClick={e => {
+                            e.stopPropagation();
+                            setSelectedLayerId(null);
+                            setSelectedTextSlot(slot);
+                            setEditingTextSlot(slot);
+                          }}
+                          title={`Drag to move ${meta.label} · Double-click to edit text`}
+                          style={{
+                            left: `${(box.x / stageDims.width) * 100}%`,
+                            top: `${(box.y / stageDims.height) * 100}%`,
+                            width: `${(box.width / stageDims.width) * 100}%`,
+                            height: `${(box.height / stageDims.height) * 100}%`
+                          }}
+                          className={`absolute z-20 cursor-move rounded-[2px] transition-colors ${isSelected
+                              ? "border border-[#ff3746]/45 bg-[#d11a2a]/[0.05]"
+                              : "border border-transparent hover:border-white/55 hover:bg-white/[0.04]"
+                            }`}
+                        >
+                          {(isSelected || isEditing) && (
+                            <div
+                              onPointerDown={e => e.stopPropagation()}
+                              className="absolute -top-7 left-0 flex items-center gap-1 whitespace-nowrap rounded border border-white/[0.08] bg-[#0b0b0e]/95 px-2 py-0.5 font-mono text-[9.5px] text-white shadow-lg"
+                            >
+                              <span className="font-semibold text-[#f5f5f7]">{meta.label}</span>
+                              {slot === "title" && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => update({ titleScale: Math.max(55, (design.titleScale ?? 100) - 8) })}
+                                    className="rounded px-1 text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                                    title="Decrease headline size"
+                                  >
+                                    A-
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => update({ titleScale: Math.min(180, (design.titleScale ?? 100) + 8) })}
+                                    className="rounded px-1 text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                                    title="Increase headline size"
+                                  >
+                                    A+
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setEditingTextSlot(slot)}
+                                className="rounded px-1 text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              {hasOffset && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    commitChange(curr => {
+                                      const nextOff = { ...(curr.textOffsets ?? {}) };
+                                      delete nextOff[slot];
+                                      return { ...curr, textOffsets: nextOff };
+                                    })
+                                  }
+                                  className="rounded px-1 text-[#ff453a] hover:bg-white/[0.08] cursor-pointer"
+                                  title="Reset text back to default position"
+                                >
+                                  Reset
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          {isEditing && (
+                            <input
+                              autoFocus
+                              type="text"
+                              value={value}
+                              onChange={e => update({ [meta.field]: e.target.value } as Partial<LiveGraphicTemplate>)}
+                              onBlur={() => setEditingTextSlot(null)}
+                              onKeyDown={e => {
+                                if (e.key === "Enter" || e.key === "Escape") {
+                                  setEditingTextSlot(null);
+                                }
+                              }}
+                              className="h-full w-full rounded-[2px] border border-[#ff3746]/45 bg-[#0b0b0e]/92 px-2 text-[13px] font-semibold text-white outline-none"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {showSwissGrid && (
+                      <div className="pointer-events-none absolute inset-0 z-20 grid grid-cols-12 gap-2 px-4">
+                        {Array.from({ length: 12 }, (_, idx) => (
+                          <div key={idx} className="h-full border-x border-[#ff3746]/45 bg-[#d11a2a]/[0.025]" />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Magnetic Center Guides */}
+                    {snapGuideX && (
+                      <div className="pointer-events-none absolute inset-y-0 left-1/2 z-30 w-px -translate-x-1/2 bg-[#d11a2a]" />
+                    )}
+                    {snapGuideY && (
+                      <div className="pointer-events-none absolute inset-x-0 top-1/2 z-30 h-px -translate-y-1/2 bg-[#d11a2a]" />
+                    )}
+
+                    {/* Direct Manipulation Handles & Double-Click Inline Editing for Custom Canvas Layers */}
+                    {layers.map(layer => {
+                      if (!layer.visible) return null;
+                      const isSelected = selectedLayerId === layer.id;
+                      const isEditing = editingLayerId === layer.id;
+                      const canInlineEdit = layer.kind === "text" || layer.kind === "pill" || layer.kind === "live-badge";
+                      return (
+                        <div
+                          key={layer.id}
+                          onPointerDown={e => {
+                            setSelectedLayerId(layer.id);
+                            if (!isEditing) startLayerDrag(e, layer);
+                          }}
+                          onDoubleClick={e => {
+                            if (!canInlineEdit || layer.locked) return;
+                            e.stopPropagation();
+                            setSelectedLayerId(layer.id);
+                            setEditingLayerId(layer.id);
+                          }}
+                          onDragOver={e => {
+                            if (layer.kind !== "image" || layer.locked) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setDropTargetLayerId(layer.id);
+                          }}
+                          onDrop={e => {
+                            if (layer.kind !== "image" || layer.locked) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setPhotoDropActive(false);
+                            setDropTargetLayerId(null);
+                            const file = e.dataTransfer.files?.[0];
+                            if (file && file.type.startsWith("image/")) {
+                              handleStageDropFile(file, layer.id);
+                              return;
+                            }
+                            const raw = e.dataTransfer.getData("application/x-drix-photo");
+                            if (raw) {
+                              try {
+                                const parsed = JSON.parse(raw) as { src?: string; name?: string };
+                                if (parsed.src) {
+                                  commitChange(curr => ({
+                                    ...curr,
+                                    customLayers: (curr.customLayers ?? []).map(l => (l.id === layer.id ? { ...l, imageSrc: parsed.src } : l))
+                                  }));
+                                  setStatus(`Replaced photo in ${layer.name}.`);
+                                }
+                              } catch {
+                                // ignore
+                              }
+                            }
+                          }}
+                          style={{
+                            left: `${(layer.x / stageDims.width) * 100}%`,
+                            top: `${(layer.y / stageDims.height) * 100}%`,
+                            width: `${(layer.width / stageDims.width) * 100}%`,
+                            height: `${(layer.height / stageDims.height) * 100}%`
+                          }}
+                          className={`absolute z-20 ${layer.locked ? "cursor-not-allowed" : "cursor-move"} ${dropTargetLayerId === layer.id
+                              ? "ring-4 ring-[#ff3746]/45 bg-[#d11a2a]/15"
+                              : isSelected
+                                ? "ring-2 ring-white bg-white/[0.04]"
+                                : "hover:ring-1 hover:ring-white/50"
+                            }`}
+                        >
+                          {isEditing && canInlineEdit && (
+                            <textarea
+                              autoFocus
+                              value={layer.text}
+                              maxLength={240}
+                              onPointerDown={e => e.stopPropagation()}
+                              onChange={e => updateLayer(layer.id, { text: e.target.value })}
+                              onBlur={() => setEditingLayerId(null)}
+                              onKeyDown={e => {
+                                if (e.key === "Escape") setEditingLayerId(null);
+                                if (e.key === "Enter" && !e.shiftKey) {
+                                  e.preventDefault();
+                                  setEditingLayerId(null);
+                                }
+                              }}
+                              style={{ textAlign: layer.align, fontWeight: layer.fontWeight }}
+                              className="h-full w-full resize-none bg-[rgba(8,8,12,0.68)] px-2 py-1 text-[14px] leading-snug text-white outline-none ring-2 ring-[#ff3746]/45"
+                            />
+                          )}
+                          {isSelected && (
+                            <>
+                              <div className="absolute -top-8 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 shadow-xl whitespace-nowrap">
+                                <span className="mr-1 max-w-[100px] truncate font-mono text-[8.5px] uppercase text-[#a1a1aa]">
+                                  {layer.name}
+                                </span>
+                                <button
+                                  type="button"
+                                  onPointerDown={e => e.stopPropagation()}
+                                  onClick={() => updateLayer(layer.id, { x: Math.round(stageDims.width / 2 - layer.width / 2) })}
+                                  title="Center horizontally"
+                                  className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
+                                >
+                                  <AlignCenter className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onPointerDown={e => e.stopPropagation()}
+                                  onClick={() => updateLayer(layer.id, { y: Math.round(stageDims.height / 2 - layer.height / 2) })}
+                                  title="Center vertically"
+                                  className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
+                                >
+                                  <AlignVerticalJustifyCenter className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onPointerDown={e => e.stopPropagation()}
+                                  onClick={() => updateLayer(layer.id, { locked: !layer.locked })}
+                                  title={layer.locked ? "Unlock layer" : "Lock layer"}
+                                  className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
+                                >
+                                  {layer.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                                </button>
+                                <button
+                                  type="button"
+                                  onPointerDown={e => e.stopPropagation()}
+                                  onClick={() => duplicateLayer(layer.id)}
+                                  title="Duplicate (Ctrl+D)"
+                                  className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
+                                >
+                                  <Copy className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onPointerDown={e => e.stopPropagation()}
+                                  onClick={() => deleteLayer(layer.id)}
+                                  title="Delete"
+                                  className="p-0.5 text-[#f5f5f7] hover:text-[#ff453a] cursor-pointer"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </div>
+                              {!layer.locked && (
+                                <>
+                                  {([
+                                    ["nw", "-top-1.5 -left-1.5 cursor-nwse-resize"],
+                                    ["n", "-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize"],
+                                    ["ne", "-top-1.5 -right-1.5 cursor-nesw-resize"],
+                                    ["e", "top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize"],
+                                    ["se", "-bottom-1.5 -right-1.5 cursor-nwse-resize"],
+                                    ["s", "-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize"],
+                                    ["sw", "-bottom-1.5 -left-1.5 cursor-nesw-resize"],
+                                    ["w", "top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize"]
+                                  ] as const).map(([handle, posClass]) => (
+                                    <div
+                                      key={handle}
+                                      onPointerDown={e => startLayerResize(e, layer, handle)}
+                                      title="Drag to resize"
+                                      className={`absolute h-2.5 w-2.5 rounded-[1px] border border-white/[0.08] bg-white shadow ${posClass}`}
+                                    />
+                                  ))}
+                                </>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[3, 5, 10, 15].map(mins => (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => startCountdown(mins)}
-                    className="rounded bg-[#d11a2a] px-3 py-1.5 font-mono text-[11px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
-                  >
-                    Start {mins}:00
-                  </button>
-                ))}
+
+              {/* Live Operator Dock (Countdown Timer or Sports Scorebug controls when applicable) */}
+              {design.variant === "countdown" && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-4 py-2.5 pb-12">
+                  <div>
+                    <div className="text-[12px] font-semibold text-white">Live Countdown Operator</div>
+                    <div className="text-[10.5px] text-[#a1a1aa]">
+                      Timer ticks live on this canvas and stays synchronized when pushed to Live Studio.
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[3, 5, 10, 15].map(mins => (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => startCountdown(mins)}
+                        className="rounded bg-[#d11a2a] px-3 py-1.5 font-mono text-[11px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
+                      >
+                        Start {mins}:00
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => update({ liveCountdownEndMs: undefined, title: "05:00" })}
+                      className="inline-flex items-center gap-1 rounded border border-[rgba(255,255,255,0.14)] bg-[rgba(255,255,255,0.07)] px-2.5 py-1.5 text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" /> Reset
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {(design.variant === "scoreboard" || design.archetype === "sports-versus" || design.archetype === "podcast-dual-frame") && (
+                <div className="grid gap-3 border-t border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-3 pb-12 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Home Team</div>
+                    <input
+                      value={design.homeTeam ?? "HOME"}
+                      maxLength={24}
+                      onChange={e => update({ homeTeam: e.target.value })}
+                      className="h-8 w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 text-[12px] font-semibold text-white"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => adjustScore("home", -1)}
+                        className="h-7 flex-1 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-xs font-bold text-white hover:bg-white/[0.06] cursor-pointer"
+                      >
+                        −1
+                      </button>
+                      <span className="w-10 text-center font-mono text-[15px] font-bold text-white">
+                        {design.homeScore ?? 0}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => adjustScore("home", 1)}
+                        className="h-7 flex-1 rounded bg-[#d11a2a] text-xs font-bold text-white hover:bg-[#ff3746] cursor-pointer"
+                      >
+                        +1
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Match Clock</div>
+                    <input
+                      value={design.matchClock ?? "45:00"}
+                      maxLength={24}
+                      onChange={e => update({ matchClock: e.target.value })}
+                      className="h-8 w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-[12px] text-white"
+                    />
+                    <div className="text-[10px] text-[#a1a1aa]">
+                      Enable <strong>Live Auto-Sync</strong> to update scores live on air instantly.
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Away Team</div>
+                    <input
+                      value={design.awayTeam ?? "AWAY"}
+                      maxLength={24}
+                      onChange={e => update({ awayTeam: e.target.value })}
+                      className="h-8 w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 text-[12px] font-semibold text-white"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => adjustScore("away", -1)}
+                        className="h-7 flex-1 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-xs font-bold text-white hover:bg-white/[0.06] cursor-pointer"
+                      >
+                        −1
+                      </button>
+                      <span className="w-10 text-center font-mono text-[15px] font-bold text-white">
+                        {design.awayScore ?? 0}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => adjustScore("away", 1)}
+                        className="h-7 flex-1 rounded bg-[#d11a2a] text-xs font-bold text-white hover:bg-[#ff3746] cursor-pointer"
+                      >
+                        +1
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {/* Compact Floating Liquid Glass Canvas HUD Pill */}
+              <div className="pointer-events-auto absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/[0.14] bg-[rgba(22,22,28,0.68)] px-2 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_16px_40px_rgba(0,0,0,0.5)] backdrop-blur-2xl backdrop-saturate-[180%]">
                 <button
                   type="button"
-                  onClick={() => update({ liveCountdownEndMs: undefined, title: "05:00" })}
-                  className="inline-flex items-center gap-1 rounded border border-[rgba(255,255,255,0.14)] bg-[rgba(255,255,255,0.07)] px-2.5 py-1.5 text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer"
+                  onClick={() => setLeftOpen(v => !v)}
+                  title={leftOpen ? "Hide left panel" : "Show left panel"}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
                 >
-                  <RotateCcw className="h-3 w-3" /> Reset
+                  {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
                 </button>
-              </div>
-            </div>
-          )}
-
-          {(design.variant === "scoreboard" || design.archetype === "sports-versus" || design.archetype === "podcast-dual-frame") && (
-            <div className="grid gap-3 border-t border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-3 pb-12 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Home Team</div>
-                <input
-                  value={design.homeTeam ?? "HOME"}
-                  maxLength={24}
-                  onChange={e => update({ homeTeam: e.target.value })}
-                  className="h-8 w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 text-[12px] font-semibold text-white"
-                />
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => adjustScore("home", -1)}
-                    className="h-7 flex-1 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-xs font-bold text-white hover:bg-white/[0.06] cursor-pointer"
-                  >
-                    −1
-                  </button>
-                  <span className="w-10 text-center font-mono text-[15px] font-bold text-white">
-                    {design.homeScore ?? 0}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => adjustScore("home", 1)}
-                    className="h-7 flex-1 rounded bg-[#d11a2a] text-xs font-bold text-white hover:bg-[#ff3746] cursor-pointer"
-                  >
-                    +1
-                  </button>
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Match Clock</div>
-                <input
-                  value={design.matchClock ?? "45:00"}
-                  maxLength={24}
-                  onChange={e => update({ matchClock: e.target.value })}
-                  className="h-8 w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-[12px] text-white"
-                />
-                <div className="text-[10px] text-[#a1a1aa]">
-                  Enable <strong>Live Auto-Sync</strong> to update scores live on air instantly.
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Away Team</div>
-                <input
-                  value={design.awayTeam ?? "AWAY"}
-                  maxLength={24}
-                  onChange={e => update({ awayTeam: e.target.value })}
-                  className="h-8 w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 text-[12px] font-semibold text-white"
-                />
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => adjustScore("away", -1)}
-                    className="h-7 flex-1 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-xs font-bold text-white hover:bg-white/[0.06] cursor-pointer"
-                  >
-                    −1
-                  </button>
-                  <span className="w-10 text-center font-mono text-[15px] font-bold text-white">
-                    {design.awayScore ?? 0}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => adjustScore("away", 1)}
-                    className="h-7 flex-1 rounded bg-[#d11a2a] text-xs font-bold text-white hover:bg-[#ff3746] cursor-pointer"
-                  >
-                    +1
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        {/* Compact Floating Liquid Glass Canvas HUD Pill */}
-        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/[0.14] bg-[rgba(22,22,28,0.68)] px-2 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_16px_40px_rgba(0,0,0,0.5)] backdrop-blur-2xl backdrop-saturate-[180%]">
-          <button
-            type="button"
-            onClick={() => setLeftOpen(v => !v)}
-            title={leftOpen ? "Hide left panel" : "Show left panel"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-          >
-            {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const expanding = leftOpen || rightOpen;
-              setLeftOpen(!expanding);
-              setRightOpen(!expanding);
-            }}
-            title={leftOpen || rightOpen ? "Focus canvas" : "Show panels"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-          >
-            {leftOpen || rightOpen ? <Maximize2 className="h-3 w-3" /> : <Minimize2 className="h-3 w-3" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setRightOpen(v => !v)}
-            title={rightOpen ? "Hide inspector" : "Show inspector"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-          >
-            {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
-          </button>
-
-          <div className="mx-1 h-3.5 w-px bg-white/[0.06]" />
-
-          <button
-            type="button"
-            onClick={() => setCanvasZoom(z => Math.max(50, z - 15))}
-            title="Zoom out"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-          >
-            <ZoomOut className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setCanvasZoom(z => (z === 100 ? 92 : 100))}
-            title="Toggle Fit / 100% zoom"
-            className="min-w-[42px] rounded px-1.5 font-mono text-[10px] tabular-nums text-[#f5f5f7] transition-colors duration-150 hover:bg-white/[0.08] cursor-pointer"
-          >
-            {canvasZoom}%
-          </button>
-          <button
-            type="button"
-            onClick={() => setCanvasZoom(z => Math.min(180, z + 15))}
-            title="Zoom in"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-          >
-            <ZoomIn className="h-3 w-3" />
-          </button>
-
-          <div className="mx-1 h-3.5 w-px bg-white/[0.06]" />
-
-          <StudioViewMenu
-            backdrop={backdrop}
-            onBackdropChange={setBackdrop}
-            showRulers={showRulers}
-            onToggleRulers={() => setShowRulers(v => !v)}
-            safeGuides={safeGuides}
-            onToggleSafeGuides={() => setSafeGuides(v => !v)}
-            showSwissGrid={showSwissGrid}
-            onToggleSwissGrid={() => setShowSwissGrid(v => !v)}
-            autoSyncLive={autoSyncLive}
-            onToggleAutoSyncLive={() => {
-              setAutoSyncLive(v => {
-                const next = !v;
-                if (next) pushLiveUpdate(design, false);
-                return next;
-              });
-            }}
-            renderEngine={renderEngine}
-            onRenderEngineChange={setRenderEngine}
-          />
-
-          <button
-            type="button"
-            onClick={() => {
-              const next = !previewActive;
-              setPreviewActive(next);
-              setAnimNonce(Date.now());
-            }}
-            title={previewActive ? "Preview animate out" : "Preview animate in"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-          >
-            {previewActive ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-          </button>
-        </div>
-
-        {/* Whisper Status Indicator */}
-        {status && (
-          <div className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[240px] truncate rounded bg-[rgba(8,8,12,0.68)] px-2 py-0.5 text-[10px] text-[#a1a1aa] backdrop-blur-sm 2xl:block">
-            {status}
-          </div>
-        )}
-        </section>
-
-        {/* D. Right Contextual Properties Inspector */}
-        {rightOpen && (
-        <aside className="glass-panel flex h-[calc(100vh-118px)] min-h-[620px] flex-col overflow-hidden rounded-xl">
-          <div className="flex-1 space-y-4 overflow-y-auto p-3.5">
-          {selectedTextSlot ? (
-            <div className="space-y-3.5">
-              <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
-                <div>
-                  <div className="text-[12px] font-semibold text-white">{TEXT_SLOT_META[selectedTextSlot].label}</div>
-                  <div className="text-[10px] text-[#71717a]">Template text · drag to move</div>
-                </div>
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedTextSlot(null);
-                    setEditingTextSlot(null);
+                    const expanding = leftOpen || rightOpen;
+                    setLeftOpen(!expanding);
+                    setRightOpen(!expanding);
                   }}
-                  className="rounded px-2 py-1 text-[10px] text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                  title={leftOpen || rightOpen ? "Focus canvas" : "Show panels"}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
                 >
-                  Done
+                  {leftOpen || rightOpen ? <Maximize2 className="h-3 w-3" /> : <Minimize2 className="h-3 w-3" />}
                 </button>
-              </div>
-              <label className="block space-y-1 text-[10.5px] text-[#a1a1aa]">
-                Content
-                <textarea
-                  rows={2}
-                  value={design[TEXT_SLOT_META[selectedTextSlot].field] ?? ""}
-                  onChange={e => update({ [TEXT_SLOT_META[selectedTextSlot].field]: e.target.value } as Partial<LiveGraphicTemplate>)}
-                  className="w-full resize-none rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 text-[12px] text-white focus:border-white/[0.16] focus:outline-none"
-                />
-              </label>
-              {selectedTextSlot === "title" && (
-                <>
-                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                    Font
-                    <DrixFontPicker
-                      compact
-                      value={design.fontFamily ?? FONT_FAMILIES[0].value}
-                      onChange={fontStack => update({ fontFamily: fontStack })}
-                    />
-                  </label>
-                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                    Size Scale · {design.titleScale}%
-                    <input
-                      type="range"
-                      min={60}
-                      max={160}
-                      value={design.titleScale}
-                      onChange={e => update({ titleScale: Number(e.target.value) })}
-                      className="w-full accent-[#d11a2a]"
-                    />
-                  </label>
-                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                    Text Effect
-                    <select
-                      value={design.textEffect ?? "none"}
-                      onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
-                      className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
-                    >
-                      {DRIX_TEXT_EFFECTS.map(ef => (
-                        <option key={ef.id} value={ef.id}>{ef.label}</option>
-                      ))}
-                    </select>
-                  </label>
-                </>
-              )}
-              <div className="grid grid-cols-2 gap-2 font-mono text-[10px] text-[#a1a1aa]">
-                <label className="space-y-1">
-                  Offset X
-                  <input
-                    type="number"
-                    value={design.textOffsets?.[selectedTextSlot]?.x ?? 0}
-                    onChange={e =>
-                      update({
-                        textOffsets: {
-                          ...(design.textOffsets ?? {}),
-                          [selectedTextSlot]: { x: Number(e.target.value), y: design.textOffsets?.[selectedTextSlot]?.y ?? 0 }
-                        }
-                      })
-                    }
-                    className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white"
-                  />
-                </label>
-                <label className="space-y-1">
-                  Offset Y
-                  <input
-                    type="number"
-                    value={design.textOffsets?.[selectedTextSlot]?.y ?? 0}
-                    onChange={e =>
-                      update({
-                        textOffsets: {
-                          ...(design.textOffsets ?? {}),
-                          [selectedTextSlot]: { x: design.textOffsets?.[selectedTextSlot]?.x ?? 0, y: Number(e.target.value) }
-                        }
-                      })
-                    }
-                    className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white"
-                  />
-                </label>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  commitChange(curr => {
-                    const nextOff = { ...(curr.textOffsets ?? {}) };
-                    delete nextOff[selectedTextSlot];
-                    return { ...curr, textOffsets: nextOff };
-                  })
-                }
-                className="inline-flex h-8 w-full items-center justify-center rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer"
-              >
-                Reset Position
-              </button>
-            </div>
-          ) : selectedLayer ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
-                <div>
-                  <div className="text-[11.5px] font-semibold text-[#f5f5f7]">Layer</div>
-                  <div className="font-mono text-[9.5px] uppercase tracking-[0.04em] text-[#71717a]">{selectedLayer.kind}</div>
-                </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedLayerId(null)}
-                  className="rounded-[4px] px-2 py-1 text-[10px] text-[#a1a1aa] transition-colors duration-150 hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                  onClick={() => setRightOpen(v => !v)}
+                  title={rightOpen ? "Hide inspector" : "Show inspector"}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
                 >
-                  Done
+                  {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
+                </button>
+
+                <div className="mx-1 h-3.5 w-px bg-white/[0.06]" />
+
+                <button
+                  type="button"
+                  onClick={() => setCanvasZoom(z => Math.max(50, z - 15))}
+                  title="Zoom out"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                >
+                  <ZoomOut className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCanvasZoom(z => (z === 100 ? 92 : 100))}
+                  title="Toggle Fit / 100% zoom"
+                  className="min-w-[42px] rounded px-1.5 font-mono text-[10px] tabular-nums text-[#f5f5f7] transition-colors duration-150 hover:bg-white/[0.08] cursor-pointer"
+                >
+                  {canvasZoom}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCanvasZoom(z => Math.min(180, z + 15))}
+                  title="Zoom in"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                >
+                  <ZoomIn className="h-3 w-3" />
+                </button>
+
+                <div className="mx-1 h-3.5 w-px bg-white/[0.06]" />
+
+                <StudioViewMenu
+                  backdrop={backdrop}
+                  onBackdropChange={setBackdrop}
+                  showRulers={showRulers}
+                  onToggleRulers={() => setShowRulers(v => !v)}
+                  safeGuides={safeGuides}
+                  onToggleSafeGuides={() => setSafeGuides(v => !v)}
+                  showSwissGrid={showSwissGrid}
+                  onToggleSwissGrid={() => setShowSwissGrid(v => !v)}
+                  autoSyncLive={autoSyncLive}
+                  onToggleAutoSyncLive={() => {
+                    setAutoSyncLive(v => {
+                      const next = !v;
+                      if (next) pushLiveUpdate(design, false);
+                      return next;
+                    });
+                  }}
+                  renderEngine={renderEngine}
+                  onRenderEngineChange={setRenderEngine}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !previewActive;
+                    setPreviewActive(next);
+                    setAnimNonce(Date.now());
+                  }}
+                  title={previewActive ? "Preview animate out" : "Preview animate in"}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                >
+                  {previewActive ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
                 </button>
               </div>
-              <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
-                Name
-                <input
-                  value={selectedLayer.name}
-                  onChange={e => updateLayer(selectedLayer.id, { name: e.target.value })}
-                  className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white transition-colors duration-150 focus:border-white/[0.16] focus:outline-none"
-                />
-              </label>
-              {(selectedLayer.kind === "text" || selectedLayer.kind === "pill" || selectedLayer.kind === "live-badge") && (
-                <>
-                  <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
-                    Text
-                    <input
-                      value={selectedLayer.text}
-                      maxLength={240}
-                      onChange={e => updateLayer(selectedLayer.id, { text: e.target.value })}
-                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white transition-colors duration-150 focus:border-white/[0.16] focus:outline-none"
-                    />
-                  </label>
-                  <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
-                    Font
-                    <DrixFontPicker
-                      compact
-                      value={selectedLayer.fontFamily ?? design.fontFamily ?? FONT_FAMILIES[0].value}
-                      onChange={fontStack => updateLayer(selectedLayer.id, { fontFamily: fontStack })}
-                    />
-                  </label>
-                  <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
-                    Text Effect
-                    <select
-                      value={selectedLayer.textEffect ?? "none"}
-                      onChange={e => updateLayer(selectedLayer.id, { textEffect: e.target.value as DrixTextEffect })}
-                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white focus:border-white/[0.16] focus:outline-none"
-                    >
-                      {DRIX_TEXT_EFFECTS.map(ef => (
-                        <option key={ef.id} value={ef.id}>{ef.label}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
-                    <div className="flex justify-between">
-                      <span>Font Size</span>
-                      <span className="font-mono tabular-nums text-[#f5f5f7]">{selectedLayer.fontSize}px</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={14}
-                      max={140}
-                      value={selectedLayer.fontSize}
-                      onChange={e => updateLayer(selectedLayer.id, { fontSize: Number(e.target.value) })}
-                      className="h-1 w-full accent-[#d11a2a] cursor-pointer"
-                    />
-                  </label>
-                  <div className="flex items-center gap-4 pt-0.5 text-[10.5px] text-[#f5f5f7]">
-                    <label className="flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(selectedLayer.uppercase)}
-                        onChange={e => updateLayer(selectedLayer.id, { uppercase: e.target.checked })}
-                        className="accent-[#d11a2a]"
-                      />
-                      Uppercase
-                    </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(selectedLayer.shadow)}
-                        onChange={e => updateLayer(selectedLayer.id, { shadow: e.target.checked })}
-                        className="accent-[#d11a2a]"
-                      />
-                      Shadow
-                    </label>
-                  </div>
-                </>
-              )}
-              {selectedLayer.kind === "image" && (
-                <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Image Frame</div>
-                  <div className="grid grid-cols-4 gap-1 rounded-[4px] bg-[rgba(8,8,12,0.68)] p-0.5">
-                    {(["rounded", "circle", "arch", "rect"] as const).map(shape => (
-                      <button
-                        key={shape}
-                        type="button"
-                        onClick={() => updateLayer(selectedLayer.id, { imageShape: shape })}
-                        className={`rounded-[3px] py-1 text-[9.5px] font-medium capitalize transition-colors duration-150 cursor-pointer ${
-                          (selectedLayer.imageShape ?? "rounded") === shape
-                            ? "bg-white/[0.06] text-white"
-                            : "text-[#a1a1aa] hover:text-white"
-                        }`}
-                      >
-                        {shape}
-                      </button>
-                    ))}
-                  </div>
-                  <label className="flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-dashed border-white/[0.11] bg-[rgba(8,8,12,0.68)] text-[10.5px] text-[#f5f5f7] transition-colors duration-150 hover:border-white/[0.16] hover:text-white">
-                    <ImagePlus className="h-3.5 w-3.5" />
-                    <span>Replace Image</span>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="hidden"
-                      onChange={e => {
-                        uploadCustomPhotoForTarget(e.target.files?.[0], "replace-layer");
-                        e.currentTarget.value = "";
-                      }}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={removingBg || !selectedLayer.imageSrc}
-                    onClick={() => void runPhotoBgRemoval("layer")}
-                    className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#f5f5f7] transition-colors duration-150 hover:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
-                  >
-                    <Scissors className="h-3 w-3" />
-                    {removingBg ? "Removing…" : "Remove Background"}
-                  </button>
-                  <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
-                    <div className="flex justify-between">
-                      <span>Border</span>
-                      <span className="font-mono tabular-nums text-[#f5f5f7]">{selectedLayer.strokeWidth ?? 0}px</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={16}
-                      value={selectedLayer.strokeWidth ?? 0}
-                      onChange={e => updateLayer(selectedLayer.id, { strokeWidth: Number(e.target.value) })}
-                      className="h-1 w-full accent-[#d11a2a] cursor-pointer"
-                    />
-                  </label>
+
+              {/* Whisper Status Indicator */}
+              {status && (
+                <div className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[240px] truncate rounded bg-[rgba(8,8,12,0.68)] px-2 py-0.5 text-[10px] text-[#a1a1aa] backdrop-blur-sm 2xl:block">
+                  {status}
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-2.5">
-                <label className="space-y-1 text-[10px] font-medium text-[#a1a1aa]">
-                  {selectedLayer.kind === "text" ? "Text Color" : "Accent"}
-                  <input
-                    type="color"
-                    value={selectedLayer.color}
-                    onChange={e => updateLayer(selectedLayer.id, { color: e.target.value })}
-                    className="h-7 w-full cursor-pointer rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5"
-                  />
-                </label>
-                <label className="space-y-1 text-[10px] font-medium text-[#a1a1aa]">
-                  Fill
-                  <input
-                    type="color"
-                    value={selectedLayer.background}
-                    onChange={e => updateLayer(selectedLayer.id, { background: e.target.value })}
-                    className="h-7 w-full cursor-pointer rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5"
-                  />
-                </label>
-              </div>
-              <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
-                <div className="flex justify-between">
-                  <span>Opacity</span>
-                  <span className="font-mono tabular-nums text-[#f5f5f7]">{selectedLayer.opacity}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={selectedLayer.opacity}
-                  onChange={e => updateLayer(selectedLayer.id, { opacity: Number(e.target.value) })}
-                  className="h-1 w-full accent-[#d11a2a] cursor-pointer"
-                />
-              </label>
-              {selectedLayer.kind !== "text" && (
-                <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
-                  <div className="flex justify-between">
-                    <span>Corner Radius</span>
-                    <span className="font-mono tabular-nums text-[#f5f5f7]">{Math.min(60, selectedLayer.borderRadius)}px</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={60}
-                    value={Math.min(60, selectedLayer.borderRadius)}
-                    onChange={e => updateLayer(selectedLayer.id, { borderRadius: Number(e.target.value) })}
-                    className="h-1 w-full accent-[#d11a2a] cursor-pointer"
-                  />
-                </label>
-              )}
-              <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
-                <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Transform</div>
-                <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px] tabular-nums text-[#a1a1aa]">
-                  <label className="space-y-1">
-                    X
-                    <input
-                      type="number"
-                      value={selectedLayer.x}
-                      onChange={e => updateLayer(selectedLayer.id, { x: Number(e.target.value) })}
-                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    Y
-                    <input
-                      type="number"
-                      value={selectedLayer.y}
-                      onChange={e => updateLayer(selectedLayer.id, { y: Number(e.target.value) })}
-                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    W
-                    <input
-                      type="number"
-                      value={selectedLayer.width}
-                      onChange={e => updateLayer(selectedLayer.id, { width: Math.max(8, Number(e.target.value)) })}
-                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    H
-                    <input
-                      type="number"
-                      value={selectedLayer.height}
-                      onChange={e => updateLayer(selectedLayer.id, { height: Math.max(2, Number(e.target.value)) })}
-                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
-                    />
-                  </label>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => deleteLayer(selectedLayer.id)}
-                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#ff453a] transition-colors duration-150 hover:bg-white/[0.08] cursor-pointer"
-              >
-                <Trash2 className="h-3 w-3" /> Delete Layer
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-3.5">
-              {/* Precision Underline Tab Bar: Design | Type | Motion | FX */}
-              <div className="grid grid-cols-4 border-b border-white/[0.08]">
-                {(
-                  [
-                    ["design", "Design"],
-                    ["type", "Type"],
-                    ["motion", "Motion"],
-                    ["fx", "FX"]
-                  ] as const
-                ).map(([tab, label]) => {
-                  const active = inspectorTab === tab;
-                  return (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setInspectorTab(tab)}
-                      className={`relative h-8 text-[11px] font-medium tracking-[0.02em] transition-colors duration-150 cursor-pointer focus-visible:outline-none ${
-                        active ? "text-white" : "text-[#71717a] hover:text-[#f5f5f7]"
-                      }`}
-                    >
-                      {label}
-                      {active && (
-                        <span className="absolute bottom-[-1px] left-2 right-2 h-[2px] rounded-t bg-[#d11a2a]" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+            </section>
 
-              {inspectorTab === "design" && (
-                <div className="space-y-3.5">
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="space-y-1 text-[10px] text-[#a1a1aa]">
-                      Format
-                      <select
-                        value={design.variant}
-                        onChange={e => update({ variant: e.target.value as LiveGraphicVariant })}
-                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
-                      >
-                        <option value="lower-third">Lower Third</option>
-                        <option value="full-screen">Full-Screen</option>
-                        <option value="scoreboard">Scoreboard</option>
-                        <option value="podcast">Podcast</option>
-                        <option value="church">Worship</option>
-                        <option value="countdown">Countdown</option>
-                      </select>
-                    </label>
-                    <label className="space-y-1 text-[10px] text-[#a1a1aa]">
-                      Style
-                      <select
-                        value={design.stylePreset ?? "broadcast"}
-                        onChange={e => update({ stylePreset: e.target.value as LiveGraphicStylePreset })}
-                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
-                      >
-                        <option value="broadcast">Broadcast</option>
-                        <option value="editorial">Editorial</option>
-                        <option value="glass">Glass</option>
-                        <option value="minimal">Minimal</option>
-                        <option value="sport">Sport</option>
-                      </select>
-                    </label>
-                  </div>
-
-                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                    Layout Engine
-                    <select
-                      value={design.archetype ?? "broadcast-desk"}
-                      onChange={e => update({ archetype: e.target.value as LiveGraphicArchetype })}
-                      className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
-                    >
-                      {ARCHETYPE_OPTIONS.map(opt => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
-                    <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Text Content</div>
-                    <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                      Headline
-                      <input
-                        value={design.title}
-                        maxLength={80}
-                        onChange={e => update({ title: e.target.value })}
-                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-[12px] font-medium text-white"
-                      />
-                    </label>
-                    <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                      Subtitle
-                      <input
-                        value={design.subtitle}
-                        maxLength={120}
-                        onChange={e => update({ subtitle: e.target.value })}
-                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
-                      />
-                    </label>
-                    <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                      Eyebrow
-                      <input
-                        value={design.eyebrow}
-                        maxLength={64}
-                        onChange={e => update({ eyebrow: e.target.value })}
-                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
-                      />
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="space-y-1 text-[10px] text-[#a1a1aa]">
-                        Badge
-                        <input
-                          value={design.badgeText ?? ""}
-                          maxLength={24}
-                          placeholder="LIVE"
-                          onChange={e => update({ badgeText: e.target.value })}
-                          className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
+            {/* D. Right Contextual Properties Inspector */}
+            {rightOpen && (
+              <aside className="glass-panel flex h-[calc(100vh-118px)] min-h-[620px] flex-col overflow-hidden rounded-xl">
+                <div className="flex-1 space-y-4 overflow-y-auto p-3.5">
+                  {selectedTextSlot ? (
+                    <div className="space-y-3.5">
+                      <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
+                        <div>
+                          <div className="text-[12px] font-semibold text-white">{TEXT_SLOT_META[selectedTextSlot].label}</div>
+                          <div className="text-[10px] text-[#71717a]">Template text · drag to move</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTextSlot(null);
+                            setEditingTextSlot(null);
+                          }}
+                          className="rounded px-2 py-1 text-[10px] text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                        >
+                          Done
+                        </button>
+                      </div>
+                      <label className="block space-y-1 text-[10.5px] text-[#a1a1aa]">
+                        Content
+                        <textarea
+                          rows={2}
+                          value={design[TEXT_SLOT_META[selectedTextSlot].field] ?? ""}
+                          onChange={e => update({ [TEXT_SLOT_META[selectedTextSlot].field]: e.target.value } as Partial<LiveGraphicTemplate>)}
+                          className="w-full resize-none rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 text-[12px] text-white focus:border-white/[0.16] focus:outline-none"
                         />
                       </label>
-                      <label className="space-y-1 text-[10px] text-[#a1a1aa]">
-                        Brand
-                        <input
-                          value={design.brandLabel}
-                          maxLength={26}
-                          onChange={e => update({ brandLabel: e.target.value })}
-                          className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
-                    <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Colors</div>
-                    <div className="space-y-1.5">
-                      {(
-                        [
-                          ["accent", "Accent"],
-                          ["accentSecondary", "Secondary"],
-                          ["background", "Background"],
-                          ["foreground", "Headline"],
-                          ["muted", "Muted"]
-                        ] as const
-                      ).map(([key, label]) => {
-                        const val = key === "accentSecondary" ? (design.accentSecondary ?? "#2d8cff") : design[key];
-                        return (
-                          <label key={key} className="flex items-center justify-between gap-2 text-[10.5px] text-[#a1a1aa]">
-                            <span>{label}</span>
-                            <div className="flex items-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5">
-                              <input
-                                type="color"
-                                value={val}
-                                onChange={e => update({ [key]: e.target.value })}
-                                className="h-4 w-4 cursor-pointer rounded-[2px] border-0 bg-transparent p-0"
-                              />
-                              <span className="w-[56px] font-mono text-[9.5px] uppercase tabular-nums text-[#f5f5f7]">
-                                {val.slice(0, 7)}
-                              </span>
-                            </div>
+                      {selectedTextSlot === "title" && (
+                        <>
+                          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                            Font
+                            <DrixFontPicker
+                              compact
+                              value={design.fontFamily ?? FONT_FAMILIES[0].value}
+                              onChange={fontStack => update({ fontFamily: fontStack })}
+                            />
                           </label>
-                        );
-                      })}
+                          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                            Size Scale · {design.titleScale}%
+                            <input
+                              type="range"
+                              min={60}
+                              max={160}
+                              value={design.titleScale}
+                              onChange={e => update({ titleScale: Number(e.target.value) })}
+                              className="w-full accent-[#d11a2a]"
+                            />
+                          </label>
+                          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                            Text Effect
+                            <select
+                              value={design.textEffect ?? "none"}
+                              onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
+                              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
+                            >
+                              {DRIX_TEXT_EFFECTS.map(ef => (
+                                <option key={ef.id} value={ef.id}>{ef.label}</option>
+                              ))}
+                            </select>
+                          </label>
+                        </>
+                      )}
+                      <div className="grid grid-cols-2 gap-2 font-mono text-[10px] text-[#a1a1aa]">
+                        <label className="space-y-1">
+                          Offset X
+                          <input
+                            type="number"
+                            value={design.textOffsets?.[selectedTextSlot]?.x ?? 0}
+                            onChange={e =>
+                              update({
+                                textOffsets: {
+                                  ...(design.textOffsets ?? {}),
+                                  [selectedTextSlot]: { x: Number(e.target.value), y: design.textOffsets?.[selectedTextSlot]?.y ?? 0 }
+                                }
+                              })
+                            }
+                            className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          Offset Y
+                          <input
+                            type="number"
+                            value={design.textOffsets?.[selectedTextSlot]?.y ?? 0}
+                            onChange={e =>
+                              update({
+                                textOffsets: {
+                                  ...(design.textOffsets ?? {}),
+                                  [selectedTextSlot]: { x: design.textOffsets?.[selectedTextSlot]?.x ?? 0, y: Number(e.target.value) }
+                                }
+                              })
+                            }
+                            className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white"
+                          />
+                        </label>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          commitChange(curr => {
+                            const nextOff = { ...(curr.textOffsets ?? {}) };
+                            delete nextOff[selectedTextSlot];
+                            return { ...curr, textOffsets: nextOff };
+                          })
+                        }
+                        className="inline-flex h-8 w-full items-center justify-center rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer"
+                      >
+                        Reset Position
+                      </button>
                     </div>
-                  </div>
-
-                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
-                    <label className="flex items-center justify-between text-[11px] text-[#f5f5f7] cursor-pointer">
-                      <span>Scrolling Ticker</span>
-                      <input
-                        type="checkbox"
-                        checked={design.showTicker}
-                        onChange={e => update({ showTicker: e.target.checked })}
-                        className="accent-[#d11a2a]"
-                      />
-                    </label>
-                    {design.showTicker && (
-                      <input
-                        value={design.tickerText}
-                        maxLength={240}
-                        placeholder="Breaking ticker updates…"
-                        onChange={e => update({ tickerText: e.target.value })}
-                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
-                      />
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {inspectorTab === "type" && (
-                <div className="space-y-3.5">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Headline Typography</div>
-                  <DrixFontPicker
-                    value={design.fontFamily ?? FONT_FAMILIES[0].value}
-                    onChange={fontStack => update({ fontFamily: fontStack })}
-                  />
-                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                    Text Effect
-                    <select
-                      value={design.textEffect ?? "none"}
-                      onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
-                      className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
-                    >
-                      {DRIX_TEXT_EFFECTS.map(ef => (
-                        <option key={ef.id} value={ef.id}>{ef.label} — {ef.desc}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                    Title Scale · {design.titleScale}%
-                    <input
-                      type="range"
-                      min={65}
-                      max={145}
-                      value={design.titleScale}
-                      onChange={e => update({ titleScale: Number(e.target.value) })}
-                      className="w-full accent-[#d11a2a]"
-                    />
-                  </label>
-                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                    Vertical Anchor · {design.titleY}
-                    <input
-                      type="range"
-                      min={320}
-                      max={820}
-                      value={design.titleY}
-                      onChange={e => update({ titleY: Number(e.target.value) })}
-                      className="w-full accent-[#d11a2a]"
-                    />
-                  </label>
-                  <p className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 text-[10.5px] leading-relaxed text-[#a1a1aa]">
-                    Tip: Drag Headline, Subtitle, Eyebrow, or Brand directly on the canvas — double-click any text to edit inline.
-                  </p>
-                </div>
-              )}
-
-              {inspectorTab === "motion" && (
-                <div className="space-y-3.5">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Transition &amp; Timing</div>
-                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                    Entrance / Exit
-                    <select
-                      value={design.animation}
-                      onChange={e => {
-                        update({ animation: e.target.value as LiveGraphicAnimation });
-                        setPreviewActive(true);
-                        setAnimNonce(Date.now());
-                      }}
-                      className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
-                    >
-                      <option value="none">Instant Cut</option>
-                      <option value="fade">Dissolve</option>
-                      <option value="slide-up">Slide Up</option>
-                      <option value="slide-left">Slide Left</option>
-                      <option value="zoom">Scale Zoom</option>
-                    </select>
-                  </label>
-                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
-                    Duration · {design.animationDurationMs} ms
-                    <input
-                      type="range"
-                      min={150}
-                      max={2500}
-                      step={50}
-                      value={design.animationDurationMs}
-                      onChange={e => update({ animationDurationMs: Number(e.target.value) })}
-                      className="w-full accent-[#d11a2a]"
-                    />
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPreviewActive(true);
-                        setAnimNonce(Date.now());
-                      }}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-white hover:bg-white/[0.08] cursor-pointer"
-                    >
-                      <Play className="h-3 w-3" /> Play In
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPreviewActive(false);
-                        setAnimNonce(Date.now());
-                      }}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
-                    >
-                      <Pause className="h-3 w-3" /> Play Out
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {inspectorTab === "fx" && (
-                <div className="space-y-3.5">
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">GPU Color FX</span>
-                      <span className="font-mono text-[9.5px] uppercase text-[#a1a1aa]">{activeBackend}</span>
-                    </div>
-                    {(
-                      [
-                        ["exposure", "Exposure", 0.5, 1.8, 0.02],
-                        ["contrast", "Contrast", 0.6, 1.8, 0.02],
-                        ["saturation", "Saturation", 0, 2.0, 0.02],
-                        ["vignette", "Vignette", 0, 0.85, 0.02]
-                      ] as const
-                    ).map(([key, label, min, max, step]) => (
-                      <label key={key} className="block space-y-1.5 text-[10px] font-medium text-[#a1a1aa]">
+                  ) : selectedLayer ? (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
+                        <div>
+                          <div className="text-[11.5px] font-semibold text-[#f5f5f7]">Layer</div>
+                          <div className="font-mono text-[9.5px] uppercase tracking-[0.04em] text-[#71717a]">{selectedLayer.kind}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedLayerId(null)}
+                          className="rounded-[4px] px-2 py-1 text-[10px] text-[#a1a1aa] transition-colors duration-150 hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                        >
+                          Done
+                        </button>
+                      </div>
+                      <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                        Name
+                        <input
+                          value={selectedLayer.name}
+                          onChange={e => updateLayer(selectedLayer.id, { name: e.target.value })}
+                          className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white transition-colors duration-150 focus:border-white/[0.16] focus:outline-none"
+                        />
+                      </label>
+                      {(selectedLayer.kind === "text" || selectedLayer.kind === "pill" || selectedLayer.kind === "live-badge") && (
+                        <>
+                          <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                            Text
+                            <input
+                              value={selectedLayer.text}
+                              maxLength={240}
+                              onChange={e => updateLayer(selectedLayer.id, { text: e.target.value })}
+                              className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white transition-colors duration-150 focus:border-white/[0.16] focus:outline-none"
+                            />
+                          </label>
+                          <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                            Font
+                            <DrixFontPicker
+                              compact
+                              value={selectedLayer.fontFamily ?? design.fontFamily ?? FONT_FAMILIES[0].value}
+                              onChange={fontStack => updateLayer(selectedLayer.id, { fontFamily: fontStack })}
+                            />
+                          </label>
+                          <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                            Text Effect
+                            <select
+                              value={selectedLayer.textEffect ?? "none"}
+                              onChange={e => updateLayer(selectedLayer.id, { textEffect: e.target.value as DrixTextEffect })}
+                              className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white focus:border-white/[0.16] focus:outline-none"
+                            >
+                              {DRIX_TEXT_EFFECTS.map(ef => (
+                                <option key={ef.id} value={ef.id}>{ef.label}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                            <div className="flex justify-between">
+                              <span>Font Size</span>
+                              <span className="font-mono tabular-nums text-[#f5f5f7]">{selectedLayer.fontSize}px</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={14}
+                              max={140}
+                              value={selectedLayer.fontSize}
+                              onChange={e => updateLayer(selectedLayer.id, { fontSize: Number(e.target.value) })}
+                              className="h-1 w-full accent-[#d11a2a] cursor-pointer"
+                            />
+                          </label>
+                          <div className="flex items-center gap-4 pt-0.5 text-[10.5px] text-[#f5f5f7]">
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(selectedLayer.uppercase)}
+                                onChange={e => updateLayer(selectedLayer.id, { uppercase: e.target.checked })}
+                                className="accent-[#d11a2a]"
+                              />
+                              Uppercase
+                            </label>
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(selectedLayer.shadow)}
+                                onChange={e => updateLayer(selectedLayer.id, { shadow: e.target.checked })}
+                                className="accent-[#d11a2a]"
+                              />
+                              Shadow
+                            </label>
+                          </div>
+                        </>
+                      )}
+                      {selectedLayer.kind === "image" && (
+                        <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
+                          <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Image Frame</div>
+                          <div className="grid grid-cols-4 gap-1 rounded-[4px] bg-[rgba(8,8,12,0.68)] p-0.5">
+                            {(["rounded", "circle", "arch", "rect"] as const).map(shape => (
+                              <button
+                                key={shape}
+                                type="button"
+                                onClick={() => updateLayer(selectedLayer.id, { imageShape: shape })}
+                                className={`rounded-[3px] py-1 text-[9.5px] font-medium capitalize transition-colors duration-150 cursor-pointer ${(selectedLayer.imageShape ?? "rounded") === shape
+                                    ? "bg-white/[0.06] text-white"
+                                    : "text-[#a1a1aa] hover:text-white"
+                                  }`}
+                              >
+                                {shape}
+                              </button>
+                            ))}
+                          </div>
+                          <label className="flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-dashed border-white/[0.11] bg-[rgba(8,8,12,0.68)] text-[10.5px] text-[#f5f5f7] transition-colors duration-150 hover:border-white/[0.16] hover:text-white">
+                            <ImagePlus className="h-3.5 w-3.5" />
+                            <span>Replace Image</span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              className="hidden"
+                              onChange={e => {
+                                uploadCustomPhotoForTarget(e.target.files?.[0], "replace-layer");
+                                e.currentTarget.value = "";
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={removingBg || !selectedLayer.imageSrc}
+                            onClick={() => void runPhotoBgRemoval("layer")}
+                            className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#f5f5f7] transition-colors duration-150 hover:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
+                          >
+                            <Scissors className="h-3 w-3" />
+                            {removingBg ? "Removing…" : "Remove Background"}
+                          </button>
+                          <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                            <div className="flex justify-between">
+                              <span>Border</span>
+                              <span className="font-mono tabular-nums text-[#f5f5f7]">{selectedLayer.strokeWidth ?? 0}px</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={16}
+                              value={selectedLayer.strokeWidth ?? 0}
+                              onChange={e => updateLayer(selectedLayer.id, { strokeWidth: Number(e.target.value) })}
+                              className="h-1 w-full accent-[#d11a2a] cursor-pointer"
+                            />
+                          </label>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-2.5">
+                        <label className="space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                          {selectedLayer.kind === "text" ? "Text Color" : "Accent"}
+                          <input
+                            type="color"
+                            value={selectedLayer.color}
+                            onChange={e => updateLayer(selectedLayer.id, { color: e.target.value })}
+                            className="h-7 w-full cursor-pointer rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5"
+                          />
+                        </label>
+                        <label className="space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                          Fill
+                          <input
+                            type="color"
+                            value={selectedLayer.background}
+                            onChange={e => updateLayer(selectedLayer.id, { background: e.target.value })}
+                            className="h-7 w-full cursor-pointer rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5"
+                          />
+                        </label>
+                      </div>
+                      <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
                         <div className="flex justify-between">
-                          <span>{label}</span>
-                          <span className="font-mono tabular-nums text-[#f5f5f7]">{gpuFx[key].toFixed(2)}</span>
+                          <span>Opacity</span>
+                          <span className="font-mono tabular-nums text-[#f5f5f7]">{selectedLayer.opacity}%</span>
                         </div>
                         <input
                           type="range"
-                          min={min}
-                          max={max}
-                          step={step}
-                          value={gpuFx[key]}
-                          onChange={e => setGpuFx({ ...gpuFx, [key]: Number(e.target.value) })}
+                          min={10}
+                          max={100}
+                          value={selectedLayer.opacity}
+                          onChange={e => updateLayer(selectedLayer.id, { opacity: Number(e.target.value) })}
                           className="h-1 w-full accent-[#d11a2a] cursor-pointer"
                         />
                       </label>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setGpuFx(DEFAULT_SHADER_FX)}
-                      className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10.5px] text-[#f5f5f7] hover:text-white cursor-pointer"
-                    >
-                      Reset GPU FX
-                    </button>
-                  </div>
-
-                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
-                    <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Surface Texture</div>
-                    <select
-                      value={design.surfaceTexture ?? "none"}
-                      onChange={e => update({ surfaceTexture: e.target.value as SurfaceTextureKind })}
-                      className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
-                    >
-                      {SURFACE_TEXTURES.map(tex => (
-                        <option key={tex.id} value={tex.id}>{tex.label}</option>
-                      ))}
-                    </select>
-                    {design.surfaceTexture && design.surfaceTexture !== "none" && (
-                      <label className="block text-[10px] text-[#a1a1aa]">
-                        Intensity · {design.surfaceTextureOpacity ?? 32}%
-                        <input
-                          type="range"
-                          min={5}
-                          max={85}
-                          value={design.surfaceTextureOpacity ?? 32}
-                          onChange={e => update({ surfaceTextureOpacity: Number(e.target.value) })}
-                          className="w-full accent-[#d11a2a]"
-                        />
-                      </label>
-                    )}
-                    {(design.featureImageDataUrl || design.logoDataUrl) && (
-                      <div className="flex gap-1.5 pt-1">
-                        {design.featureImageDataUrl && (
-                          <button
-                            type="button"
-                            disabled={removingBg}
-                            onClick={() => void runPhotoBgRemoval("feature")}
-                            className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10px] text-[#f5f5f7] hover:text-white disabled:opacity-45 cursor-pointer"
-                          >
-                            <Scissors className="h-3 w-3" /> Cutout BG
-                          </button>
-                        )}
-                        {design.logoDataUrl && (
-                          <button
-                            type="button"
-                            disabled={removingBg}
-                            onClick={() => void runPhotoBgRemoval("logo")}
-                            className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10px] text-[#f5f5f7] hover:text-white disabled:opacity-45 cursor-pointer"
-                          >
-                            <Scissors className="h-3 w-3" /> Logo BG
-                          </button>
-                        )}
+                      {selectedLayer.kind !== "text" && (
+                        <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                          <div className="flex justify-between">
+                            <span>Corner Radius</span>
+                            <span className="font-mono tabular-nums text-[#f5f5f7]">{Math.min(60, selectedLayer.borderRadius)}px</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={60}
+                            value={Math.min(60, selectedLayer.borderRadius)}
+                            onChange={e => updateLayer(selectedLayer.id, { borderRadius: Number(e.target.value) })}
+                            className="h-1 w-full accent-[#d11a2a] cursor-pointer"
+                          />
+                        </label>
+                      )}
+                      <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
+                        <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Transform</div>
+                        <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px] tabular-nums text-[#a1a1aa]">
+                          <label className="space-y-1">
+                            X
+                            <input
+                              type="number"
+                              value={selectedLayer.x}
+                              onChange={e => updateLayer(selectedLayer.id, { x: Number(e.target.value) })}
+                              className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            Y
+                            <input
+                              type="number"
+                              value={selectedLayer.y}
+                              onChange={e => updateLayer(selectedLayer.id, { y: Number(e.target.value) })}
+                              className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            W
+                            <input
+                              type="number"
+                              value={selectedLayer.width}
+                              onChange={e => updateLayer(selectedLayer.id, { width: Math.max(8, Number(e.target.value)) })}
+                              className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            H
+                            <input
+                              type="number"
+                              value={selectedLayer.height}
+                              onChange={e => updateLayer(selectedLayer.id, { height: Math.max(2, Number(e.target.value)) })}
+                              className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
+                            />
+                          </label>
+                        </div>
                       </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
-                    <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Render Engine</div>
-                    <div className="grid grid-cols-2 gap-1 rounded bg-[rgba(8,8,12,0.68)] p-0.5">
-                      {(
-                        [
-                          ["auto", "Studio"],
-                          ["v2", "V2 Engine"]
-                        ] as const
-                      ).map(([mode, label]) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => setRenderEngine(mode)}
-                          className={`h-7 rounded text-[10.5px] font-medium cursor-pointer ${
-                            renderEngine === mode ? "bg-white/[0.06] text-white" : "text-[#a1a1aa] hover:text-white"
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                      <button
+                        type="button"
+                        onClick={() => deleteLayer(selectedLayer.id)}
+                        className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#ff453a] transition-colors duration-150 hover:bg-white/[0.08] cursor-pointer"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete Layer
+                      </button>
                     </div>
-                  </div>
-                </div>
-              )}
+                  ) : (
+                    <div className="space-y-3.5">
+                      {/* Precision Underline Tab Bar: Design | Type | Motion | FX */}
+                      <div className="grid grid-cols-4 border-b border-white/[0.08]">
+                        {(
+                          [
+                            ["design", "Design"],
+                            ["type", "Type"],
+                            ["motion", "Motion"],
+                            ["fx", "FX"]
+                          ] as const
+                        ).map(([tab, label]) => {
+                          const active = inspectorTab === tab;
+                          return (
+                            <button
+                              key={tab}
+                              type="button"
+                              onClick={() => setInspectorTab(tab)}
+                              className={`relative h-8 text-[11px] font-medium tracking-[0.02em] transition-colors duration-150 cursor-pointer focus-visible:outline-none ${active ? "text-white" : "text-[#71717a] hover:text-[#f5f5f7]"
+                                }`}
+                            >
+                              {label}
+                              {active && (
+                                <span className="absolute bottom-[-1px] left-2 right-2 h-[2px] rounded-t bg-[#d11a2a]" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
 
-              {design.id.startsWith("custom-") && (
-                <button
-                  type="button"
-                  onClick={() => deleteSaved(design.id)}
-                  className="inline-flex items-center gap-1.5 border-t border-white/[0.08] pt-3 text-[11px] text-[#ff453a] hover:underline cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Delete Saved Template
-                </button>
-              )}
-            </div>
-          )}
+                      {inspectorTab === "design" && (
+                        <div className="space-y-3.5">
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="space-y-1 text-[10px] text-[#a1a1aa]">
+                              Format
+                              <select
+                                value={design.variant}
+                                onChange={e => update({ variant: e.target.value as LiveGraphicVariant })}
+                                className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
+                              >
+                                <option value="lower-third">Lower Third</option>
+                                <option value="full-screen">Full-Screen</option>
+                                <option value="scoreboard">Scoreboard</option>
+                                <option value="podcast">Podcast</option>
+                                <option value="church">Worship</option>
+                                <option value="countdown">Countdown</option>
+                              </select>
+                            </label>
+                            <label className="space-y-1 text-[10px] text-[#a1a1aa]">
+                              Style
+                              <select
+                                value={design.stylePreset ?? "broadcast"}
+                                onChange={e => update({ stylePreset: e.target.value as LiveGraphicStylePreset })}
+                                className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
+                              >
+                                <option value="broadcast">Broadcast</option>
+                                <option value="editorial">Editorial</option>
+                                <option value="glass">Glass</option>
+                                <option value="minimal">Minimal</option>
+                                <option value="sport">Sport</option>
+                              </select>
+                            </label>
+                          </div>
+
+                          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                            Layout Engine
+                            <select
+                              value={design.archetype ?? "broadcast-desk"}
+                              onChange={e => update({ archetype: e.target.value as LiveGraphicArchetype })}
+                              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
+                            >
+                              {ARCHETYPE_OPTIONS.map(opt => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                              ))}
+                            </select>
+                          </label>
+
+                          <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                            <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Text Content</div>
+                            <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                              Headline
+                              <input
+                                value={design.title}
+                                maxLength={80}
+                                onChange={e => update({ title: e.target.value })}
+                                className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-[12px] font-medium text-white"
+                              />
+                            </label>
+                            <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                              Subtitle
+                              <input
+                                value={design.subtitle}
+                                maxLength={120}
+                                onChange={e => update({ subtitle: e.target.value })}
+                                className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
+                              />
+                            </label>
+                            <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                              Eyebrow
+                              <input
+                                value={design.eyebrow}
+                                maxLength={64}
+                                onChange={e => update({ eyebrow: e.target.value })}
+                                className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
+                              />
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                              <label className="space-y-1 text-[10px] text-[#a1a1aa]">
+                                Badge
+                                <input
+                                  value={design.badgeText ?? ""}
+                                  maxLength={24}
+                                  placeholder="LIVE"
+                                  onChange={e => update({ badgeText: e.target.value })}
+                                  className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
+                                />
+                              </label>
+                              <label className="space-y-1 text-[10px] text-[#a1a1aa]">
+                                Brand
+                                <input
+                                  value={design.brandLabel}
+                                  maxLength={26}
+                                  onChange={e => update({ brandLabel: e.target.value })}
+                                  className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
+                                />
+                              </label>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                            <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Colors</div>
+                            <div className="space-y-1.5">
+                              {(
+                                [
+                                  ["accent", "Accent"],
+                                  ["accentSecondary", "Secondary"],
+                                  ["background", "Background"],
+                                  ["foreground", "Headline"],
+                                  ["muted", "Muted"]
+                                ] as const
+                              ).map(([key, label]) => {
+                                const val = key === "accentSecondary" ? (design.accentSecondary ?? "#2d8cff") : design[key];
+                                return (
+                                  <label key={key} className="flex items-center justify-between gap-2 text-[10.5px] text-[#a1a1aa]">
+                                    <span>{label}</span>
+                                    <div className="flex items-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5">
+                                      <input
+                                        type="color"
+                                        value={val}
+                                        onChange={e => update({ [key]: e.target.value })}
+                                        className="h-4 w-4 cursor-pointer rounded-[2px] border-0 bg-transparent p-0"
+                                      />
+                                      <span className="w-[56px] font-mono text-[9.5px] uppercase tabular-nums text-[#f5f5f7]">
+                                        {val.slice(0, 7)}
+                                      </span>
+                                    </div>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                            <label className="flex items-center justify-between text-[11px] text-[#f5f5f7] cursor-pointer">
+                              <span>Scrolling Ticker</span>
+                              <input
+                                type="checkbox"
+                                checked={design.showTicker}
+                                onChange={e => update({ showTicker: e.target.checked })}
+                                className="accent-[#d11a2a]"
+                              />
+                            </label>
+                            {design.showTicker && (
+                              <input
+                                value={design.tickerText}
+                                maxLength={240}
+                                placeholder="Breaking ticker updates…"
+                                onChange={e => update({ tickerText: e.target.value })}
+                                className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {inspectorTab === "type" && (
+                        <div className="space-y-3.5">
+                          <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Headline Typography</div>
+                          <DrixFontPicker
+                            value={design.fontFamily ?? FONT_FAMILIES[0].value}
+                            onChange={fontStack => update({ fontFamily: fontStack })}
+                          />
+                          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                            Text Effect
+                            <select
+                              value={design.textEffect ?? "none"}
+                              onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
+                              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
+                            >
+                              {DRIX_TEXT_EFFECTS.map(ef => (
+                                <option key={ef.id} value={ef.id}>{ef.label} — {ef.desc}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                            Title Scale · {design.titleScale}%
+                            <input
+                              type="range"
+                              min={65}
+                              max={145}
+                              value={design.titleScale}
+                              onChange={e => update({ titleScale: Number(e.target.value) })}
+                              className="w-full accent-[#d11a2a]"
+                            />
+                          </label>
+                          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                            Vertical Anchor · {design.titleY}
+                            <input
+                              type="range"
+                              min={320}
+                              max={820}
+                              value={design.titleY}
+                              onChange={e => update({ titleY: Number(e.target.value) })}
+                              className="w-full accent-[#d11a2a]"
+                            />
+                          </label>
+                          <p className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 text-[10.5px] leading-relaxed text-[#a1a1aa]">
+                            Tip: Drag Headline, Subtitle, Eyebrow, or Brand directly on the canvas — double-click any text to edit inline.
+                          </p>
+                        </div>
+                      )}
+
+                      {inspectorTab === "motion" && (
+                        <div className="space-y-3.5">
+                          <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Transition &amp; Timing</div>
+                          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                            Entrance / Exit
+                            <select
+                              value={design.animation}
+                              onChange={e => {
+                                update({ animation: e.target.value as LiveGraphicAnimation });
+                                setPreviewActive(true);
+                                setAnimNonce(Date.now());
+                              }}
+                              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
+                            >
+                              <option value="none">Instant Cut</option>
+                              <option value="fade">Dissolve</option>
+                              <option value="slide-up">Slide Up</option>
+                              <option value="slide-left">Slide Left</option>
+                              <option value="zoom">Scale Zoom</option>
+                            </select>
+                          </label>
+                          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                            Duration · {design.animationDurationMs} ms
+                            <input
+                              type="range"
+                              min={150}
+                              max={2500}
+                              step={50}
+                              value={design.animationDurationMs}
+                              onChange={e => update({ animationDurationMs: Number(e.target.value) })}
+                              className="w-full accent-[#d11a2a]"
+                            />
+                          </label>
+                          <div className="grid grid-cols-2 gap-1.5 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPreviewActive(true);
+                                setAnimNonce(Date.now());
+                              }}
+                              className="inline-flex h-8 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-white hover:bg-white/[0.08] cursor-pointer"
+                            >
+                              <Play className="h-3 w-3" /> Play In
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPreviewActive(false);
+                                setAnimNonce(Date.now());
+                              }}
+                              className="inline-flex h-8 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
+                            >
+                              <Pause className="h-3 w-3" /> Play Out
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {inspectorTab === "fx" && (
+                        <div className="space-y-3.5">
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">GPU Color FX</span>
+                              <span className="font-mono text-[9.5px] uppercase text-[#a1a1aa]">{activeBackend}</span>
+                            </div>
+                            {(
+                              [
+                                ["exposure", "Exposure", 0.5, 1.8, 0.02],
+                                ["contrast", "Contrast", 0.6, 1.8, 0.02],
+                                ["saturation", "Saturation", 0, 2.0, 0.02],
+                                ["vignette", "Vignette", 0, 0.85, 0.02]
+                              ] as const
+                            ).map(([key, label, min, max, step]) => (
+                              <label key={key} className="block space-y-1.5 text-[10px] font-medium text-[#a1a1aa]">
+                                <div className="flex justify-between">
+                                  <span>{label}</span>
+                                  <span className="font-mono tabular-nums text-[#f5f5f7]">{gpuFx[key].toFixed(2)}</span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={min}
+                                  max={max}
+                                  step={step}
+                                  value={gpuFx[key]}
+                                  onChange={e => setGpuFx({ ...gpuFx, [key]: Number(e.target.value) })}
+                                  className="h-1 w-full accent-[#d11a2a] cursor-pointer"
+                                />
+                              </label>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => setGpuFx(DEFAULT_SHADER_FX)}
+                              className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10.5px] text-[#f5f5f7] hover:text-white cursor-pointer"
+                            >
+                              Reset GPU FX
+                            </button>
+                          </div>
+
+                          <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                            <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Surface Texture</div>
+                            <select
+                              value={design.surfaceTexture ?? "none"}
+                              onChange={e => update({ surfaceTexture: e.target.value as SurfaceTextureKind })}
+                              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
+                            >
+                              {SURFACE_TEXTURES.map(tex => (
+                                <option key={tex.id} value={tex.id}>{tex.label}</option>
+                              ))}
+                            </select>
+                            {design.surfaceTexture && design.surfaceTexture !== "none" && (
+                              <label className="block text-[10px] text-[#a1a1aa]">
+                                Intensity · {design.surfaceTextureOpacity ?? 32}%
+                                <input
+                                  type="range"
+                                  min={5}
+                                  max={85}
+                                  value={design.surfaceTextureOpacity ?? 32}
+                                  onChange={e => update({ surfaceTextureOpacity: Number(e.target.value) })}
+                                  className="w-full accent-[#d11a2a]"
+                                />
+                              </label>
+                            )}
+                            {(design.featureImageDataUrl || design.logoDataUrl) && (
+                              <div className="flex gap-1.5 pt-1">
+                                {design.featureImageDataUrl && (
+                                  <button
+                                    type="button"
+                                    disabled={removingBg}
+                                    onClick={() => void runPhotoBgRemoval("feature")}
+                                    className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10px] text-[#f5f5f7] hover:text-white disabled:opacity-45 cursor-pointer"
+                                  >
+                                    <Scissors className="h-3 w-3" /> Cutout BG
+                                  </button>
+                                )}
+                                {design.logoDataUrl && (
+                                  <button
+                                    type="button"
+                                    disabled={removingBg}
+                                    onClick={() => void runPhotoBgRemoval("logo")}
+                                    className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10px] text-[#f5f5f7] hover:text-white disabled:opacity-45 cursor-pointer"
+                                  >
+                                    <Scissors className="h-3 w-3" /> Logo BG
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                            <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Render Engine</div>
+                            <div className="grid grid-cols-2 gap-1 rounded bg-[rgba(8,8,12,0.68)] p-0.5">
+                              {(
+                                [
+                                  ["auto", "Studio"],
+                                  ["v2", "V2 Engine"]
+                                ] as const
+                              ).map(([mode, label]) => (
+                                <button
+                                  key={mode}
+                                  type="button"
+                                  onClick={() => setRenderEngine(mode)}
+                                  className={`h-7 rounded text-[10.5px] font-medium cursor-pointer ${renderEngine === mode ? "bg-white/[0.06] text-white" : "text-[#a1a1aa] hover:text-white"
+                                    }`}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {design.id.startsWith("custom-") && (
+                        <button
+                          type="button"
+                          onClick={() => deleteSaved(design.id)}
+                          className="inline-flex items-center gap-1.5 border-t border-white/[0.08] pt-3 text-[11px] text-[#ff453a] hover:underline cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete Saved Template
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </aside>
+            )}
           </div>
-        </aside>
-        )}
-      </div>
-      </>
+        </>
       )}
     </div>
   );

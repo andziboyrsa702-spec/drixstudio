@@ -14,7 +14,6 @@ import {
   LayoutTemplate,
   Mic2,
   Pencil,
-  Play,
   Plus,
   Presentation,
   Radio,
@@ -38,9 +37,7 @@ import {
   type LiveGraphicTemplate
 } from "@/lib/live-graphic-template";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
-import { PRESENTATION_DECKS_50 } from "@/lib/presentations-catalog-50";
-import { getSlideTheme } from "@/lib/slides-engine";
-import { SlidePreview } from "@/components/slides-studio-client";
+import { PRESENTATION_DECKS_22 } from "@/lib/presentation-decks-220";
 import { DrixIntroStudio } from "@/components/drix-intro-studio";
 import { VectorArtboardPreview } from "@/components/vector-artboard-studio";
 import { VECTOR_ARTBOARD_CATALOG } from "@/lib/vector-artboard-catalog";
@@ -53,7 +50,6 @@ import {
 import { BROADCAST_OVERLAY_CATEGORIES, BROADCAST_OVERLAYS_25, type BroadcastOverlayCategory } from "@/lib/broadcast-overlays-25";
 import { CHURCH_DESIGNS_10 } from "@/lib/church-designs-10";
 import { SPORTS_EVENTS_DESIGNS_15 } from "@/lib/sports-events-designs-15";
-import { PRESENTATION_IDEAS_22 } from "@/lib/presentation-ideas-22";
 import { isLegacyTemplateReplaced } from "@/lib/template-replacement-policy";
 import {
   getMarketplaceCollections,
@@ -115,7 +111,7 @@ const FORMAT_TILES: Array<{
   icon: typeof Presentation;
   ratioHint: string;
 }> = [
-  { id: "presentations", label: "Presentation", meta: "22 Ideas + 50 Decks", icon: Presentation, ratioHint: "16:9" },
+  { id: "presentations", label: "Presentation", meta: "22 Decks × 10 Slides", icon: Presentation, ratioHint: "16:9" },
   { id: "broadcast", label: "Broadcast", meta: "25 Overlays", icon: Tv, ratioHint: "16:9" },
   { id: "church", label: "Church", meta: "10 Exact Designs", icon: Sparkles, ratioHint: "A3/16:9" },
   { id: "sports", label: "Football & Sports", meta: "15 Exact Designs", icon: Trophy, ratioHint: "A3/9:16" },
@@ -159,7 +155,6 @@ export function TemplatesClient() {
   const [liveFeedback, setLiveFeedback] = useState("");
 
   // Presentations filter
-  const [deckCategory, setDeckCategory] = useState("All");
   const [broadcastCat, setBroadcastCat] = useState<"All" | BroadcastOverlayCategory>("All");
   const [sportsCat, setSportsCat] = useState<"All" | "Football" | "Events & Sports">("All");
 
@@ -188,23 +183,7 @@ export function TemplatesClient() {
     }
   }, []);
 
-  const deckCategories = useMemo(() => {
-    const s = new Set<string>(["All"]);
-    PRESENTATION_DECKS_50.forEach(d => s.add(d.category));
-    return Array.from(s);
-  }, []);
-
   const q = globalQuery.trim().toLowerCase();
-
-  const filteredDecks = useMemo(
-    () =>
-      PRESENTATION_DECKS_50.filter(d => {
-        if (deckCategory !== "All" && d.category !== deckCategory) return false;
-        if (!q) return true;
-        return d.name.toLowerCase().includes(q) || d.category.toLowerCase().includes(q) || d.author.toLowerCase().includes(q);
-      }),
-    [deckCategory, q]
-  );
 
   const allLiveTemplates = useMemo(
     () => (liveCategory === "Saved" ? savedLiveTemplates : [...savedLiveTemplates, ...LIVE_GRAPHIC_CATALOG]),
@@ -253,7 +232,6 @@ export function TemplatesClient() {
     setLiveCategory("All");
     setLiveRatioFilter("All");
     setLiveMoodFilter("All");
-    setDeckCategory("All");
     setLiveFeedback("");
   }
 
@@ -360,8 +338,8 @@ export function TemplatesClient() {
       return item.name.toLowerCase().includes(q) || item.subCategory.toLowerCase().includes(q) || item.code.toLowerCase().includes(q);
     });
   }, [sportsCat, q]);
-  const filteredPresIdeas = useMemo(() => {
-    return PRESENTATION_IDEAS_22.filter(item => {
+  const filteredPresDecks = useMemo(() => {
+    return PRESENTATION_DECKS_22.filter(item => {
       if (!q) return true;
       return item.fullLabel.toLowerCase().includes(q) || item.name.toLowerCase().includes(q);
     });
@@ -401,7 +379,7 @@ export function TemplatesClient() {
               : destination === "library"
                 ? `One unified library (${libraryStats.total} templates) spanning posters, social graphics, presentations, intros, and motion templates.`
                 : destination === "presentations"
-                ? "50 unique editable slide decks with real photography and matte editorial themes — export directly to PowerPoint (.pptx)."
+                ? "22 editable 10-slide presentation decks (220 slides total) — drag, resize, edit inline & export to PowerPoint (.pptx) or HTML."
                 : destination === "intros"
                   ? "10 animated 16:9 YouTube intros with editable titles and silent 1920 × 1080 exports."
                   : "Click any template to open and customize inside the DRIX Design Canvas."}
@@ -935,55 +913,52 @@ export function TemplatesClient() {
             </div>
           </section>
 
-          {/* Row 1: Presentations (.PPTX + 22 Exact Design Ideas) */}
+          {/* Row 1: 22 Full 10-Slide Presentations (.PPTX & Editable HTML) */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
-                  Presentations · .PPTX
+                  Presentations · 22 Decks × 10 Slides
                 </h2>
-                <p className="text-[12px] text-[#a1a1aa]">50 non-repeating decks with real editorial photography &amp; native PowerPoint export</p>
+                <p className="text-[12px] text-[#a1a1aa]">Every design expanded into 10 fully editable slides — click, drag, resize &amp; export to PowerPoint (.pptx) or HTML</p>
               </div>
               <div className="flex items-center gap-2">
                 <Link
-                  href="/templates/graphics?mode=slides"
+                  href="/templates/graphics?mode=presentations"
                   className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-white/[0.13]"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Blank Presentation
+                  <Pencil className="h-3.5 w-3.5" /> Open Slide Editor
                 </Link>
                 <button
                   type="button"
                   onClick={() => openDestination("presentations")}
                   className="inline-flex h-8 items-center gap-1 rounded-md bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.07)] cursor-pointer"
                 >
-                  See all 50 <ArrowRight className="h-3.5 w-3.5" />
+                  See all 22 <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredDecks.slice(0, 6).map(d => {
-                const t = getSlideTheme(d.themeId);
-                return (
-                  <Link
-                    key={d.id}
-                    href={`/templates/graphics?mode=slides&deck=${encodeURIComponent(d.id)}`}
-                    className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
-                  >
-                    <div className="overflow-hidden border-b border-white/[0.09]">
-                      <SlidePreview deck={d} slide={d.slides[0]} slideIndex={0} totalSlides={d.slides.length} theme={t} compact />
+              {filteredPresDecks.slice(0, 6).map(deck => (
+                <Link
+                  key={deck.id}
+                  href={`/templates/graphics?mode=presentations&item=${encodeURIComponent(deck.id)}`}
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
+                >
+                  <div className="overflow-hidden border-b border-white/[0.09]">
+                    <PresentationIdeaPreview item={deck} slide="cover" className="w-full" />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-semibold text-white group-hover:text-[#f5f5f7]">{deck.fullLabel}</div>
+                      <div className="text-[10.5px] text-[#a1a1aa]">Editable HTML &amp; .PPTX export</div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                      <div className="min-w-0">
-                        <div className="truncate text-[13px] font-semibold text-white group-hover:text-[#f5f5f7]">{d.name}</div>
-                        <div className="text-[10.5px] text-[#a1a1aa]">{d.category} · {t.name}</div>
-                      </div>
-                      <span className="shrink-0 rounded bg-[rgba(18,18,24,0.58)] px-2 py-0.5 font-mono text-[9.5px] text-[#a1a1aa]">
-                        {d.slides.length} slides
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
+                    <span className="shrink-0 rounded bg-[rgba(18,18,24,0.58)] px-2 py-0.5 font-mono text-[9.5px] text-[#a1a1aa]">
+                      10 slides
+                    </span>
+                  </div>
+                </Link>
+              ))}
             </div>
           </section>
 
@@ -1049,96 +1024,42 @@ export function TemplatesClient() {
         </div>
       )}
 
-      {/* ── PRESENTATIONS DEDICATED GALLERY (50 UNIQUE DECKS) ────────── */}
+      {/* ── PRESENTATIONS DEDICATED GALLERY (22 DECKS × 10 SLIDES = 220) ── */}
       {destination === "presentations" && (
         <div className="space-y-4">
           <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {deckCategories.map(c => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setDeckCategory(c)}
-                  className={`h-8 rounded-lg border px-3 text-[12px] font-medium transition-colors cursor-pointer ${
-                    deckCategory === c ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
-                  }`}
-                >
-                  {c}
-                </button>
-              ))}
+            <div className="text-[12px] text-[#a1a1aa]">
+              Showing <span className="font-semibold text-white">{filteredPresDecks.length}</span> editable 10-slide decks ({filteredPresDecks.length * 10} slides total) · Legacy presentations removed
             </div>
             <Link
-              href="/templates/graphics?mode=slides"
+              href="/templates/graphics?mode=presentations"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#ff3746]"
             >
-              <Plus className="h-3.5 w-3.5" /> Start Blank Deck
+              <Pencil className="h-3.5 w-3.5" /> Open Interactive Editor
             </Link>
           </div>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
-                22 Distinct Design Ideas (Cover + Layout Pair)
-              </h2>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {filteredPresDecks.map(deck => (
               <Link
-                href="/templates/graphics?mode=presentations"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12]"
+                key={deck.id}
+                href={`/templates/graphics?mode=presentations&item=${encodeURIComponent(deck.id)}`}
+                className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
               >
-                Open Pair Viewer <ArrowRight className="h-3.5 w-3.5" />
+                <div className="grid grid-cols-2 gap-px border-b border-white/[0.09] bg-white/[0.08]">
+                  <PresentationIdeaPreview item={deck} slide="cover" className="w-full" />
+                  <PresentationIdeaPreview item={deck} slide="content" className="w-full" />
+                </div>
+                <div className="flex items-center justify-between gap-2 px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-[13.5px] font-semibold text-[#f5f5f7]">{deck.fullLabel}</div>
+                    <div className="mt-0.5 text-[10.5px] text-[#a1a1aa]">Click, drag, resize &amp; edit all 10 slides · .PPTX &amp; HTML</div>
+                  </div>
+                  <span className="shrink-0 rounded bg-white/[0.06] px-2 py-0.5 font-mono text-[9.5px] text-[#a1a1aa]">
+                    10 slides
+                  </span>
+                </div>
               </Link>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredPresIdeas.map(pi => (
-                <Link
-                  key={pi.id}
-                  href={`/templates/graphics?mode=presentations&item=${encodeURIComponent(pi.id)}`}
-                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
-                >
-                  <div className="overflow-hidden border-b border-white/[0.09]">
-                    <PresentationIdeaPreview item={pi} slide="cover" className="w-full" />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                    <span className="truncate text-[13px] font-semibold text-[#f5f5f7]">{pi.fullLabel}</span>
-                    <span className="shrink-0 font-mono text-[9.5px] text-[#a1a1aa]">2 slides</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          <h2 className="pt-2 text-[17px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
-            50 Multi-Slide Decks (.PPTX Export)
-          </h2>
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {filteredDecks.map(d => {
-              const t = getSlideTheme(d.themeId);
-              return (
-                <Link
-                  key={d.id}
-                  href={`/templates/graphics?mode=slides&deck=${encodeURIComponent(d.id)}`}
-                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
-                >
-                  <div className="overflow-hidden border-b border-white/[0.09]">
-                    <SlidePreview deck={d} slide={d.slides[0]} slideIndex={0} totalSlides={d.slides.length} theme={t} compact />
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between p-4">
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-[14px] font-semibold text-white">{d.name}</h3>
-                        <div className="flex shrink-0 items-center gap-1 pt-1">
-                          <span className="h-2.5 w-2.5 rounded-full ring-1 ring-white/20" style={{ background: t.background }} />
-                          <span className="h-2.5 w-2.5 rounded-full ring-1 ring-white/20" style={{ background: t.accent }} />
-                        </div>
-                      </div>
-                      <p className="mt-1 line-clamp-1 text-[11.5px] text-[#a1a1aa]">{d.slides[0]?.subtitle}</p>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-white/[0.09] pt-2.5 text-[10.5px] text-[#a1a1aa]">
-                      <span>{d.category} · {t.name}</span>
-                      <span className="font-mono">{d.slides.length} slides · .PPTX</span>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
+            ))}
           </div>
         </div>
       )}

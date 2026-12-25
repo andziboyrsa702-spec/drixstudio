@@ -10,12 +10,11 @@
  */
 
 import { isVideoTemplate, LIVE_GRAPHIC_CATALOG, type LiveGraphicTemplate } from "../live-graphic-template";
-import { PRESENTATION_DECKS_50 } from "../presentations-catalog-50";
+import { PRESENTATION_DECKS_22 } from "../presentation-decks-220";
 import { VECTOR_ARTBOARD_CATALOG } from "../vector-artboard-catalog";
 import { BROADCAST_OVERLAYS_25 } from "../broadcast-overlays-25";
 import { CHURCH_DESIGNS_10 } from "../church-designs-10";
 import { SPORTS_EVENTS_DESIGNS_15 } from "../sports-events-designs-15";
-import { PRESENTATION_IDEAS_22 } from "../presentation-ideas-22";
 import { isLegacyTemplateReplaced } from "../template-replacement-policy";
 import {
   convertLiveTemplateToDocument,
@@ -145,34 +144,18 @@ export function getMarketplaceCatalog(): MarketplaceItem[] {
     });
   }
 
-  for (const pi of PRESENTATION_IDEAS_22) {
-    items.push({
-      id: `pi:${pi.id}`,
-      rawId: pi.id,
-      kind: "presentation",
-      formatGroup: "presentations",
-      name: pi.fullLabel,
-      category: "Design Concepts",
-      aspectRatio: "16:9",
-      tags: ["presentation", "slides", "concept", pi.name.toLowerCase()],
-      metaLabel: "2 Slides · Idea",
-      href: `/templates/graphics?mode=presentations&item=${encodeURIComponent(pi.id)}`
-    });
-  }
-
-  for (const deck of PRESENTATION_DECKS_50) {
+  for (const deck of PRESENTATION_DECKS_22) {
     items.push({
       id: `deck:${deck.id}`,
       rawId: deck.id,
       kind: "presentation",
       formatGroup: "presentations",
-      name: deck.name,
-      category: deck.category,
+      name: deck.fullLabel,
+      category: "Presentations",
       aspectRatio: "16:9",
-      previewImageSrc: deck.coverPhotoSrc,
-      tags: [deck.category.toLowerCase(), "slides", "pptx", deck.themeId, "presentations"],
+      tags: ["presentation", "slides", "pptx", "editable", deck.name.toLowerCase()],
       metaLabel: `${deck.slides.length} Slides · .PPTX`,
-      href: `/templates/graphics?mode=slides&deck=${encodeURIComponent(deck.id)}`
+      href: `/templates/graphics?mode=presentations&item=${encodeURIComponent(deck.id)}`
     });
   }
 
