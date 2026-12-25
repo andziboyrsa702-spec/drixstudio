@@ -1,8 +1,11 @@
 /**
- * DRIX STUDIO — 32 Distinct 10-Slide Presentation Decks (320 unique slides total)
+ * DRIX STUDIO — 42 Distinct 10-Slide Presentation Decks (420 unique slides total)
  * Decks 01–22 preserve Slide 1 (Cover) and Slide 2 (Layout 2) 100% verbatim from the user's designs.
  * Decks 23–32 add 10 brand-new original 10-slide presentation themes.
+ * Decks 33–42 add 10 editorial, flat print-grade 10-slide themes in the user's design grammar.
  */
+
+import { PRESENTATION_DECKS_EXTRA_10 } from "./presentation-decks-extra-10.ts";
 
 export type PresentationDeckSlide = {
   id: string;
@@ -2294,11 +2297,12 @@ export const PRESENTATION_DECKS_22: PresentationDeck10[] = [
         "html": "<div class=\"s\" style=\"background:#d9f94e\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#0d0d10\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Syne';color:#0d0d10\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'Inter';color:#3a3f28\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'Inter';font-weight:700;color:#d9f94e\">Electric Citrus · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
       }
     ]
-  }
+  },
+  ...PRESENTATION_DECKS_EXTRA_10
 ];
 
 export const PRESENTATION_DECKS_GOOGLE_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bodoni+Moda&family=Cardo:ital@0;1&family=Caveat&family=DM+Sans:wght@400;600;700&family=Fira+Sans:wght@400;700;900&family=Inter:wght@400;500;600;700;800&family=Italiana&family=Lora:ital,wght@0,400..700;1,400&family=Orbitron&family=Outfit:wght@400;600;700&family=Righteous&family=Shippori+Mincho&family=Space+Mono&family=Syne:wght@400..800&display=swap";
+  "https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;700;800&family=Archivo+Black&family=Bebas+Neue&family=Bodoni+Moda&family=Cardo:ital@0;1&family=Caveat&family=Cormorant+Garamond:ital,wght@0,600;1,500&family=DM+Sans:wght@400;600;700&family=DM+Serif+Display:ital@0;1&family=Fira+Sans:wght@400;700;900&family=Inter:wght@400;500;600;700;800&family=Italiana&family=Lora:ital,wght@0,400..700;1,400&family=Orbitron&family=Outfit:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;1,600&family=Righteous&family=Shippori+Mincho&family=Space+Mono&family=Syne:wght@400..800&display=swap";
 
 export function buildPresentationDeckStandaloneHtml(
   deck: PresentationDeck10,
