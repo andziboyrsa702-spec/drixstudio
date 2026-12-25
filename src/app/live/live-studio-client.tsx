@@ -58,7 +58,11 @@ import {
 } from "@/lib/live-broadcast-engine";
 import { BroadcastGraphicsPanel } from "@/components/live/broadcast-graphics-panel";
 import { drawLiveGraphicTemplate, validateLiveGraphicTemplate, type LiveGraphicCommand } from "@/lib/live-graphic-template";
-import { EXACT_LIVE_OVERLAY_KEY, type ExactLiveOverlayPayload } from "@/lib/send-to-live-studio";
+import {
+  EXACT_LIVE_OVERLAY_KEY,
+  renderExactHtmlBoxesToCanvas,
+  type ExactLiveOverlayPayload
+} from "@/lib/send-to-live-studio";
 import { INTRO_H, INTRO_W, renderDrixIntroFrame } from "@/lib/drix-intros-renderer";
 import { ReplayBufferPanel } from "@/components/live/replay-buffer-panel";
 import { BroadcastAudioProcessingPanel } from "@/components/live/broadcast-audio-processing-panel";
@@ -476,6 +480,7 @@ export function LiveStudioClient({
   const exactOverlayProgramRef = useRef<{ active: boolean; overlay: ExactLiveOverlayPayload; startedAt: number } | null>(null);
   const exactOverlayPreviewStartRef = useRef<number>(0);
   const exactOverlayImgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const exactHtmlCanvasCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const introLiveCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fsIntroTileCanvasRef = useRef<HTMLCanvasElement | null>(null);
   graphicsRef.current = graphics;
@@ -618,6 +623,30 @@ export function LiveStudioClient({
         const pre = new Image();
         pre.src = full.dataUrl;
         exactOverlayImgCacheRef.current.set(full.dataUrl, pre);
+      }
+      // Pre-render rawHtml broadcast overlays straight to a cached transparent 1920x1080 Canvas 2D surface
+      // so Preview, Program, Recording, RTMP, NDI and All Scenes ALWAYS draw them even without a PNG dataUrl.
+      if (full.rawHtml && typeof document !== "undefined") {
+        const key = `${full.id}:${full.nonce}`;
+        if (!exactHtmlCanvasCacheRef.current.has(key)) {
+          const off = document.createElement("canvas");
+          off.width = 1920;
+          off.height = 1080;
+          const octx = off.getContext("2d");
+          if (octx && renderExactHtmlBoxesToCanvas(octx, full.rawHtml, 1920, 1080, {
+            sourceWidth: full.width,
+            sourceHeight: full.height,
+            background: full.background,
+            transparent: full.transparent
+          })) {
+            const cache = exactHtmlCanvasCacheRef.current;
+            if (cache.size >= 4) {
+              const oldest = cache.keys().next().value;
+              if (oldest) cache.delete(oldest);
+            }
+            cache.set(key, off);
+          }
+        }
       }
       setStatus(
         full.introScene
@@ -2805,6 +2834,29 @@ export function LiveStudioClient({
                 return true;
               }
             }
+            if (overlay.rawHtml) {
+              const key = `${overlay.id}:${overlay.nonce}`;
+              let cached = exactHtmlCanvasCacheRef.current.get(key);
+              if (!cached && typeof document !== "undefined") {
+                const off = document.createElement("canvas");
+                off.width = 1920;
+                off.height = 1080;
+                const octx = off.getContext("2d");
+                if (octx && renderExactHtmlBoxesToCanvas(octx, overlay.rawHtml, 1920, 1080, {
+                  sourceWidth: overlay.width,
+                  sourceHeight: overlay.height,
+                  background: overlay.background,
+                  transparent: overlay.transparent
+                })) {
+                  cached = off;
+                  exactHtmlCanvasCacheRef.current.set(key, off);
+                }
+              }
+              if (cached) {
+                targetCtx.drawImage(cached, 0, 0, tw, th);
+                return true;
+              }
+            }
             return false;
           };
 
@@ -2909,6 +2961,13 @@ export function LiveStudioClient({
               exactPvwDrawn = true;
             }
           }
+          if (!exactPvwDrawn && exactPvwOverlay?.rawHtml) {
+            const cached = exactHtmlCanvasCacheRef.current.get(`${exactPvwOverlay.id}:${exactPvwOverlay.nonce}`);
+            if (cached) {
+              pg.drawImage(cached, 0, 0, pw, ph);
+              exactPvwDrawn = true;
+            }
+          }
           const customGraphicInPreview = exactPvwDrawn || (customGraphicPreviewRef.current
             ? drawLiveGraphicTemplate(pg, customGraphicPreviewRef.current, pw, ph)
             : false);
@@ -2999,6 +3058,13 @@ export function LiveStudioClient({
                 exactFsDrawn = true;
               }
             }
+            if (!exactFsDrawn && ep?.active && ep.overlay.rawHtml) {
+              const cached = exactHtmlCanvasCacheRef.current.get(`${ep.overlay.id}:${ep.overlay.nonce}`);
+              if (cached) {
+                fg.drawImage(cached, 0, 0, fw, fh);
+                exactFsDrawn = true;
+              }
+            }
             const customOnAir = exactFsDrawn || (customGraphicProgramRef.current
               ? drawLiveGraphicTemplate(fg, customGraphicProgramRef.current, fw, fh)
               : false);
@@ -3019,6 +3085,13 @@ export function LiveStudioClient({
               const img = exactOverlayImgCacheRef.current.get(epv.dataUrl);
               if (img && img.complete && img.naturalWidth > 0) {
                 fg.drawImage(img, 0, 0, fw, fh);
+                exactFsPvw = true;
+              }
+            }
+            if (!exactFsPvw && epv?.rawHtml) {
+              const cached = exactHtmlCanvasCacheRef.current.get(`${epv.id}:${epv.nonce}`);
+              if (cached) {
+                fg.drawImage(cached, 0, 0, fw, fh);
                 exactFsPvw = true;
               }
             }
@@ -3052,7 +3125,13 @@ export function LiveStudioClient({
                 const img = exactOverlayImgCacheRef.current.get(activeTileOverlay.dataUrl);
                 if (img && img.complete && img.naturalWidth > 0) {
                   tg.drawImage(img, 0, 0, tileCanvas.width, tileCanvas.height);
+                } else if (activeTileOverlay.rawHtml) {
+                  const cached = exactHtmlCanvasCacheRef.current.get(`${activeTileOverlay.id}:${activeTileOverlay.nonce}`);
+                  if (cached) tg.drawImage(cached, 0, 0, tileCanvas.width, tileCanvas.height);
                 }
+              } else if (activeTileOverlay.rawHtml) {
+                const cached = exactHtmlCanvasCacheRef.current.get(`${activeTileOverlay.id}:${activeTileOverlay.nonce}`);
+                if (cached) tg.drawImage(cached, 0, 0, tileCanvas.width, tileCanvas.height);
               }
             }
           }
@@ -5642,7 +5721,7 @@ export function LiveStudioClient({
             <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 py-2 text-[10px] text-[#f5f5f7]">
               {exactOverlayPreview?.name ?? customGraphicPreview?.template.name ?? "Open Design Studio and click Send to Live on any overlay, poster, church, sports or slide design."}
               {exactOverlayPreview?.rawHtml && !exactOverlayPreview.dataUrl && (
-                <div className="mt-1 text-[9px] text-[#ffd60a]">HTML overlay loaded (transparent camera layer ready).</div>
+                <div className="mt-1 text-[9px] text-[#30d158]">Transparent overlay active via native Canvas 2D renderer.</div>
               )}
             </div>
             <div className="grid grid-cols-2 gap-2">
