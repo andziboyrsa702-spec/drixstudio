@@ -1,14 +1,19 @@
 /**
- * DRIX STUDIO — 62 Distinct 10-Slide Presentation Decks (620 unique slides total)
+ * DRIX STUDIO — 102 Distinct 10-Slide Presentation Decks (1,020 unique slides total)
  * Decks 01–22 preserve Slide 1 (Cover) and Slide 2 (Layout 2) 100% verbatim from the user's designs.
  * Decks 23–32 add 10 brand-new original 10-slide presentation themes.
  * Decks 33–42 add 10 editorial, flat print-grade 10-slide themes in the user's design grammar.
  * Decks 43–62 add 20 advanced industry-specific 10-slide decks with distinct layouts and visual systems.
+ * Decks 63–102 add 40 more decks: Weather, Sports, Education/School Reports, Business Meetings & Civic/Science.
  */
 
 import { PRESENTATION_DECKS_EXTRA_10 } from "./presentation-decks-extra-10.ts";
 import { PRESENTATION_DECKS_EXTRA_43_52 } from "./presentation-decks-extra-43-52.ts";
 import { PRESENTATION_DECKS_EXTRA_53_62 } from "./presentation-decks-extra-53-62.ts";
+import { PRESENTATION_DECKS_EXTRA_63_72 } from "./presentation-decks-extra-63-72.ts";
+import { PRESENTATION_DECKS_EXTRA_73_82 } from "./presentation-decks-extra-73-82.ts";
+import { PRESENTATION_DECKS_EXTRA_83_92 } from "./presentation-decks-extra-83-92.ts";
+import { PRESENTATION_DECKS_EXTRA_93_102 } from "./presentation-decks-extra-93-102.ts";
 
 export type PresentationDeckSlide = {
   id: string;
@@ -2303,7 +2308,11 @@ export const PRESENTATION_DECKS_22: PresentationDeck10[] = [
   },
   ...PRESENTATION_DECKS_EXTRA_10,
   ...PRESENTATION_DECKS_EXTRA_43_52,
-  ...PRESENTATION_DECKS_EXTRA_53_62
+  ...PRESENTATION_DECKS_EXTRA_53_62,
+  ...PRESENTATION_DECKS_EXTRA_63_72,
+  ...PRESENTATION_DECKS_EXTRA_73_82,
+  ...PRESENTATION_DECKS_EXTRA_83_92,
+  ...PRESENTATION_DECKS_EXTRA_93_102
 ];
 
 export const PRESENTATION_DECKS_GOOGLE_FONTS_URL =
