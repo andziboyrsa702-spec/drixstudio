@@ -61,6 +61,7 @@ import {
 } from "@/lib/presentation-decks-220";
 import { PRESENTATION_IDEAS_SCOPED_CSS, type PresentationIdeaItem } from "@/lib/presentation-ideas-22";
 import { exportHtmlDeckToPptx } from "@/lib/presentation-pptx-export";
+import { pushExactOverlayToLiveStudio, rasterizeExactHtmlToPngDataUrl } from "@/lib/send-to-live-studio";
 import { DRIX_ALL_TEMPLATE_GOOGLE_FONTS_URL } from "@/lib/template-replacement-policy";
 
 export type ExactCollectionKind = "broadcast" | "church" | "sports" | "presentations";
@@ -450,6 +451,7 @@ export function ExactTemplateCollectionsStudio({
   const [animateKey, setAnimateKey] = useState(0);
   const [copied, setCopied] = useState(false);
   const [exportingPptx, setExportingPptx] = useState(false);
+  const [sendingLive, setSendingLive] = useState(false);
   const [presentMode, setPresentMode] = useState(false);
   const [status, setStatus] = useState("Click any element on the canvas to select, drag, resize or edit. Double-click text to type directly.");
 
@@ -1146,15 +1148,70 @@ export function ExactTemplateCollectionsStudio({
     }
   }
 
-  function handlePushOverlayToLive() {
+  async function handlePushOverlayToLive() {
+    if (sendingLive) return;
+    setSendingLive(true);
+    setStatus("Rendering crisp 1920×1080 overlay and sending to Live Studio…");
     try {
-      const html = buildBroadcastOverlayStandaloneHtml(activeBroadcast, activeHtml, { solo: true });
-      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      window.open(`${url}#${activeBroadcast.id}`, "drix-broadcast-overlay-solo", "width=1280,height=720");
-      setStatus(`Opened “${activeBroadcast.fullLabel}” in transparent solo preview.`);
+      const name =
+        collection === "broadcast"
+          ? activeBroadcast.fullLabel
+          : collection === "church"
+          ? `${activeChurch.code} · ${activeChurch.name}`
+          : collection === "sports"
+          ? `${activeSports.code} · ${activeSports.name}`
+          : `${activeDeck.name} · Slide ${safeSlideIdx + 1}`;
+      const id =
+        collection === "broadcast"
+          ? activeBroadcast.id
+          : collection === "church"
+          ? activeChurch.id
+          : collection === "sports"
+          ? activeSports.id
+          : `${activeDeck.id}-s${safeSlideIdx + 1}`;
+      const extraCss =
+        collection === "broadcast"
+          ? ".drix-bo-stage div{position:absolute;box-sizing:border-box;display:flex;align-items:center;white-space:pre;font-family:'Roboto Condensed','Arial Narrow',sans-serif}.drix-bo-stage b{margin-left:16px;color:#d6ff3f}"
+          : collection === "church"
+          ? ".drix-ch-art{font-family:'DM Sans',sans-serif}.drix-ch-art svg{position:absolute;left:0;top:0}.drix-ch-art .t{position:absolute;line-height:1.05;white-space:nowrap}"
+          : collection === "sports"
+          ? SPORTS_EVENTS_SCOPED_CSS.replaceAll(".drix-se-root ", "")
+          : ".s{position:relative;width:1280px;height:720px;overflow:hidden;container-type:inline-size}.s>div{position:absolute;box-sizing:border-box}";
+      const dataUrl = await rasterizeExactHtmlToPngDataUrl({
+        innerHtml: activeHtml,
+        width: artWidth,
+        height: artHeight,
+        background: collection === "church" ? currentChurchBg : collection === "sports" ? currentSportsVars.bg : collection === "presentations" ? activeDeck.bg : "transparent",
+        extraCss,
+        transparent: collection === "broadcast",
+        containerClass: collection === "broadcast" ? "drix-bo-stage" : collection === "church" ? "drix-ch-art" : collection === "sports" ? "d" : "",
+        containerStyle:
+          collection === "sports"
+            ? `--bg:${currentSportsVars.bg};--ink:${currentSportsVars.ink};--ac:${currentSportsVars.ac};--on:${currentSportsVars.on};font-family:Montserrat,sans-serif;color:${currentSportsVars.ink};text-align:center;`
+            : ""
+      });
+      pushExactOverlayToLiveStudio({
+        id,
+        name,
+        dataUrl,
+        width: 1920,
+        height: 1080,
+        transparent: collection === "broadcast"
+      });
+      setStatus(`Sent “${name}” to Live Studio Preview. Click TAKE TO PGM when ready.`);
     } catch {
-      setStatus("Could not open solo preview.");
+      // Fallback: open transparent solo window for Broadcast Overlays
+      if (collection === "broadcast") {
+        const html = buildBroadcastOverlayStandaloneHtml(activeBroadcast, activeHtml, { solo: true });
+        const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        window.open(`${url}#${activeBroadcast.id}`, "drix-broadcast-overlay-solo", "width=1280,height=720");
+        setStatus(`Opened “${activeBroadcast.fullLabel}” in transparent browser-source preview.`);
+      } else {
+        setStatus("Could not send design to Live Studio.");
+      }
+    } finally {
+      setSendingLive(false);
     }
   }
 
@@ -1331,25 +1388,24 @@ export function ExactTemplateCollectionsStudio({
               </button>
             </>
           )}
+          <button
+            type="button"
+            disabled={sendingLive}
+            onClick={() => void handlePushOverlayToLive()}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#ff3746]/45 bg-[#d11a2a]/20 px-2.5 text-[11px] font-semibold text-white hover:bg-[#d11a2a]/35 disabled:opacity-50 cursor-pointer"
+          >
+            <Radio className="h-3.5 w-3.5 text-[#ff3746]" />
+            {sendingLive ? "Sending…" : "Send to Live"}
+          </button>
           {collection === "broadcast" && (
-            <>
-              <button
-                type="button"
-                onClick={handlePushOverlayToLive}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.16] cursor-pointer"
-              >
-                <Radio className="h-3.5 w-3.5 text-[#ff3746]" />
-                Solo
-              </button>
-              <button
-                type="button"
-                onClick={() => handleExportHtml(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.16] cursor-pointer"
-              >
-                <Code2 className="h-3.5 w-3.5" />
-                ?solo
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => handleExportHtml(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.16] cursor-pointer"
+            >
+              <Code2 className="h-3.5 w-3.5" />
+              ?solo
+            </button>
           )}
           <button
             type="button"

@@ -973,52 +973,86 @@ export function TemplatesClient() {
             </button>
           </section>
 
-          {/* Row 3: Posters, Social & Broadcast Graphics */}
+          {/* Row 3: ALL NEW Posters, Social & Broadcast Graphics (Zero Legacy Posters) */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
                   Posters, Social &amp; Broadcast Graphics
                 </h2>
-                <p className="text-[12px] text-[#a1a1aa]">Drag-to-replace real photography, 1,500+ vector elements &amp; live studio export</p>
+                <p className="text-[12px] text-[#a1a1aa]">All-new editable SVG/HTML designs across Sports, Church, Events, Social &amp; Broadcast — click any design to edit or Send to Live Studio</p>
               </div>
               <div className="flex items-center gap-2">
                 <Link
-                  href="/templates/graphics"
+                  href="/templates/graphics?mode=broadcast"
                   className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-white/[0.13]"
                 >
-                  <Pencil className="h-3.5 w-3.5" /> Open Canvas
+                  <Pencil className="h-3.5 w-3.5" /> Open Live Editor
                 </Link>
                 <button
                   type="button"
-                  onClick={() => openDestination("posters")}
+                  onClick={() => openDestination("broadcast")}
                   className="inline-flex h-8 items-center gap-1 rounded-md bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.07)] cursor-pointer"
                 >
-                  Browse all <ArrowRight className="h-3.5 w-3.5" />
+                  Browse all new <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {LIVE_GRAPHIC_CATALOG.filter(t => !isLegacyTemplateReplaced({ category: t.category, name: t.name }) && (!q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)))
-                .slice(0, 6)
-                .map(item => (
-                  <Link
-                    key={item.id}
-                    href={`/templates/graphics?template=${encodeURIComponent(item.id)}`}
-                    className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
-                  >
-                    <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden border-b border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
-                      <LiveGraphicCanvas template={item} animated={false} changedAt={0} backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"} scale={0.35} />
-                      <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
-                        {item.category} · {item.aspectRatio ?? "16:9"}
-                      </span>
-                    </div>
-                    <div className="px-3.5 py-2.5">
-                      <div className="truncate text-[13px] font-semibold text-white">{item.name}</div>
-                      <div className="truncate text-[10.5px] text-[#a1a1aa]">{item.title}</div>
-                    </div>
-                  </Link>
-                ))}
+              {BROADCAST_OVERLAYS_25.slice(6, 8).map(item => (
+                <Link
+                  key={`home-new-${item.id}`}
+                  href={`/templates/graphics?mode=broadcast&item=${encodeURIComponent(item.id)}`}
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                >
+                  <div className="relative overflow-hidden border-b border-white/[0.09]">
+                    <BroadcastOverlayPreview item={item} backdrop="field" className="w-full" />
+                    <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                      Broadcast · {item.category}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2.5">
+                    <div className="truncate text-[13px] font-semibold text-white">{item.fullLabel}</div>
+                    <div className="truncate text-[10.5px] text-[#a1a1aa]">Transparent 1920×1080 · Send to Live Studio</div>
+                  </div>
+                </Link>
+              ))}
+              {SPORTS_EVENTS_DESIGNS_15.slice(3, 5).map(item => (
+                <Link
+                  key={`home-new-${item.id}`}
+                  href={`/templates/graphics?mode=sports&item=${encodeURIComponent(item.id)}`}
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                >
+                  <div className="relative flex h-[220px] items-center justify-center overflow-hidden border-b border-white/[0.09] bg-black/35 p-2">
+                    <SportsEventPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-xl" />
+                    <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                      {item.subCategory} · {item.formatLabel}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2.5">
+                    <div className="truncate text-[13px] font-semibold text-white">{item.code} · {item.name}</div>
+                    <div className="truncate text-[10.5px] text-[#a1a1aa]">Editable CSS tokens · Send to Live Studio</div>
+                  </div>
+                </Link>
+              ))}
+              {CHURCH_DESIGNS_10.slice(3, 5).map(item => (
+                <Link
+                  key={`home-new-${item.id}`}
+                  href={`/templates/graphics?mode=church&item=${encodeURIComponent(item.id)}`}
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                >
+                  <div className="relative flex h-[220px] items-center justify-center overflow-hidden border-b border-white/[0.09] bg-black/35 p-2">
+                    <ChurchDesignPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-xl" />
+                    <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                      Church · {item.formatLabel}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2.5">
+                    <div className="truncate text-[13px] font-semibold text-white">{item.code} · {item.name}</div>
+                    <div className="truncate text-[10.5px] text-[#a1a1aa]">Editable SVG Artboard · Send to Live Studio</div>
+                  </div>
+                </Link>
+              ))}
             </div>
           </section>
         </div>

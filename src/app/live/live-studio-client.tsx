@@ -55,6 +55,7 @@ import {
 } from "@/lib/live-broadcast-engine";
 import { BroadcastGraphicsPanel } from "@/components/live/broadcast-graphics-panel";
 import { drawLiveGraphicTemplate, validateLiveGraphicTemplate, type LiveGraphicCommand } from "@/lib/live-graphic-template";
+import { EXACT_LIVE_OVERLAY_KEY, type ExactLiveOverlayPayload } from "@/lib/send-to-live-studio";
 import { ReplayBufferPanel } from "@/components/live/replay-buffer-panel";
 import { BroadcastAudioProcessingPanel } from "@/components/live/broadcast-audio-processing-panel";
 
@@ -325,6 +326,8 @@ export function LiveStudioClient({
   const [programGraphics, setProgramGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
   const [customGraphicPreview, setCustomGraphicPreview] = useState<LiveGraphicCommand | null>(null);
   const [customGraphicProgram, setCustomGraphicProgram] = useState<LiveGraphicCommand | null>(null);
+  const [exactOverlayPreview, setExactOverlayPreview] = useState<ExactLiveOverlayPayload | null>(null);
+  const [exactOverlayProgram, setExactOverlayProgram] = useState<{ active: boolean; overlay: ExactLiveOverlayPayload } | null>(null);
   const [recFps, setRecFps] = useState<30 | 60>(30);
   const [recBitrateMbps, setRecBitrateMbps] = useState<4 | 8 | 14>(8);
   const [showLowerThird, setShowLowerThird] = useState(false);
@@ -438,6 +441,9 @@ export function LiveStudioClient({
   const programGraphicsRef = useRef(programGraphics);
   const customGraphicPreviewRef = useRef<LiveGraphicCommand | null>(null);
   const customGraphicProgramRef = useRef<LiveGraphicCommand | null>(null);
+  const exactOverlayPreviewRef = useRef<ExactLiveOverlayPayload | null>(null);
+  const exactOverlayProgramRef = useRef<{ active: boolean; overlay: ExactLiveOverlayPayload } | null>(null);
+  const exactOverlayImgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   graphicsRef.current = graphics;
   programGraphicsRef.current = programGraphics;
   customGraphicPreviewRef.current = customGraphicPreview;
@@ -531,19 +537,75 @@ export function LiveStudioClient({
         setStatus("Could not read the incoming graphics template.");
       }
     };
+    const drawExactOverlay = (
+      ctx: CanvasRenderingContext2D,
+      overlay: ExactLiveOverlayPayload | null | undefined,
+      w: number,
+      h: number
+    ): boolean => {
+      if (!overlay?.dataUrl) return false;
+      const cache = exactOverlayImgCacheRef.current;
+      let img = cache.get(overlay.dataUrl);
+      if (!img) {
+        img = new Image();
+        img.src = overlay.dataUrl;
+        cache.set(overlay.dataUrl, img);
+        return false;
+      }
+      if (!img.complete || img.naturalWidth <= 0) return false;
+      ctx.drawImage(img, 0, 0, w, h);
+      return true;
+    };
+    const applyIncomingExactOverlay = (overlay: unknown) => {
+      if (!overlay || typeof overlay !== "object") return;
+      const cand = overlay as Partial<ExactLiveOverlayPayload>;
+      if (typeof cand.dataUrl !== "string" || !cand.dataUrl.startsWith("data:image/png")) return;
+      const full: ExactLiveOverlayPayload = {
+        id: typeof cand.id === "string" ? cand.id : "exact-overlay",
+        name: typeof cand.name === "string" ? cand.name : "Design Overlay",
+        dataUrl: cand.dataUrl,
+        width: typeof cand.width === "number" ? cand.width : 1920,
+        height: typeof cand.height === "number" ? cand.height : 1080,
+        transparent: Boolean(cand.transparent),
+        nonce: typeof cand.nonce === "number" ? cand.nonce : Date.now()
+      };
+      exactOverlayPreviewRef.current = full;
+      setExactOverlayPreview(full);
+      // Preload into image cache for instant zero-flicker TAKE TO PGM
+      if (!exactOverlayImgCacheRef.current.has(full.dataUrl)) {
+        const pre = new Image();
+        pre.src = full.dataUrl;
+        exactOverlayImgCacheRef.current.set(full.dataUrl, pre);
+      }
+      setStatus(`Overlay ready in Preview: ${full.name}. Click TAKE TO PGM to put it on air.`);
+    };
+    void drawExactOverlay;
     const onStorage = (event: StorageEvent) => {
       if (event.key === "drix_live_graphic_handoff_v1") acceptHandoff(event.newValue);
+      if (event.key === EXACT_LIVE_OVERLAY_KEY && event.newValue) {
+        try {
+          applyIncomingExactOverlay(JSON.parse(event.newValue));
+        } catch { /* ignore */ }
+      }
     };
     const onHandoff = (event: Event) => {
       const detail = (event as CustomEvent<{ template: unknown }>).detail;
       if (detail?.template) applyIncomingTemplate(detail.template);
     };
+    const onExactHandoff = (event: Event) => {
+      const detail = (event as CustomEvent<ExactLiveOverlayPayload>).detail;
+      if (detail) applyIncomingExactOverlay(detail);
+    };
     let channel: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== "undefined") {
       try {
         channel = new BroadcastChannel("drix-live-graphics");
-        channel.onmessage = (event: MessageEvent<{ template?: unknown }>) => {
-          if (event.data?.template) applyIncomingTemplate(event.data.template);
+        channel.onmessage = (event: MessageEvent<{ template?: unknown; kind?: string; overlay?: unknown }>) => {
+          if (event.data?.kind === "exact-overlay" && event.data?.overlay) {
+            applyIncomingExactOverlay(event.data.overlay);
+          } else if (event.data?.template) {
+            applyIncomingTemplate(event.data.template);
+          }
         };
       } catch {
         channel = null;
@@ -551,10 +613,18 @@ export function LiveStudioClient({
     }
     window.addEventListener("storage", onStorage);
     window.addEventListener("drix-live-graphic-handoff", onHandoff);
+    window.addEventListener("drix-exact-live-overlay", onExactHandoff);
     acceptHandoff(localStorage.getItem("drix_live_graphic_handoff_v1"));
+    const savedExact = localStorage.getItem(EXACT_LIVE_OVERLAY_KEY);
+    if (savedExact) {
+      try {
+        applyIncomingExactOverlay(JSON.parse(savedExact));
+      } catch { /* ignore */ }
+    }
     return () => {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("drix-live-graphic-handoff", onHandoff);
+      window.removeEventListener("drix-exact-live-overlay", onExactHandoff);
       try { channel?.close(); } catch { /* ignore */ }
     };
   }, []);
@@ -2539,9 +2609,18 @@ export function LiveStudioClient({
             }
           }
 
-          const customGraphicOnAir = customGraphicProgramRef.current
+          const exactPgmOverlay = exactOverlayProgramRef.current?.active ? exactOverlayProgramRef.current.overlay : null;
+          let exactPgmDrawn = false;
+          if (exactPgmOverlay?.dataUrl) {
+            const img = exactOverlayImgCacheRef.current.get(exactPgmOverlay.dataUrl);
+            if (img && img.complete && img.naturalWidth > 0) {
+              g.drawImage(img, 0, 0, w, h);
+              exactPgmDrawn = true;
+            }
+          }
+          const customGraphicOnAir = exactPgmDrawn || (customGraphicProgramRef.current
             ? drawLiveGraphicTemplate(g, customGraphicProgramRef.current, w, h)
-            : false;
+            : false);
           if (!customGraphicOnAir && programGraphicsRef.current.enabled) {
             drawBroadcastGraphics(g, programGraphicsRef.current, w, h);
           } else if (!customGraphicOnAir && showLowerThirdRef.current) {
@@ -2610,9 +2689,18 @@ export function LiveStudioClient({
             pg.lineWidth = 2;
             pg.strokeRect(pw - pipW - 12, ph - pipH - 12, pipW, pipH);
           }
-          const customGraphicInPreview = customGraphicPreviewRef.current
+          const exactPvwOverlay = exactOverlayPreviewRef.current;
+          let exactPvwDrawn = false;
+          if (exactPvwOverlay?.dataUrl) {
+            const img = exactOverlayImgCacheRef.current.get(exactPvwOverlay.dataUrl);
+            if (img && img.complete && img.naturalWidth > 0) {
+              pg.drawImage(img, 0, 0, pw, ph);
+              exactPvwDrawn = true;
+            }
+          }
+          const customGraphicInPreview = exactPvwDrawn || (customGraphicPreviewRef.current
             ? drawLiveGraphicTemplate(pg, customGraphicPreviewRef.current, pw, ph)
-            : false;
+            : false);
           if (!customGraphicInPreview && graphicsRef.current.enabled) {
             drawBroadcastGraphics(pg, graphicsRef.current, pw, ph);
           } else if (!customGraphicInPreview && showLowerThirdRef.current) {
@@ -5039,19 +5127,31 @@ export function LiveStudioClient({
           {/* Custom Template Deck (balances right column cleanly alongside left column) */}
           <section className="glass-panel space-y-2.5 rounded-xl p-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div><h3 className="text-[12px] font-semibold text-white">Custom Template Deck</h3><p className="mt-0.5 text-[9px] text-[#a1a1aa]">Graphics Studio handoff · Preview → Program</p></div>
-              <span className={`rounded px-2 py-1 text-[9px] font-bold ${customGraphicProgram?.active ? "bg-[rgba(255,255,255,0.07)] text-[#ff453a]" : customGraphicPreview ? "bg-[rgba(48,209,88,0.16)] text-[#30d158]" : "bg-[rgba(255,255,255,0.07)] text-[#a1a1aa]"}`}>{customGraphicProgram?.active ? "ON AIR" : customGraphicPreview ? "PREVIEW READY" : "NO TEMPLATE"}</span>
+              <div><h3 className="text-[12px] font-semibold text-white">Custom Template Deck</h3><p className="mt-0.5 text-[9px] text-[#a1a1aa]">Design Studio handoff · Preview → Program</p></div>
+              <span className={`rounded px-2 py-1 text-[9px] font-bold ${(exactOverlayProgram?.active || customGraphicProgram?.active) ? "bg-[rgba(255,255,255,0.07)] text-[#ff453a]" : (exactOverlayPreview || customGraphicPreview) ? "bg-[rgba(48,209,88,0.16)] text-[#30d158]" : "bg-[rgba(255,255,255,0.07)] text-[#a1a1aa]"}`}>{(exactOverlayProgram?.active || customGraphicProgram?.active) ? "ON AIR" : (exactOverlayPreview || customGraphicPreview) ? "PREVIEW READY" : "NO TEMPLATE"}</span>
             </div>
-            <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 py-2 text-[10px] text-[#f5f5f7]">{customGraphicPreview?.template.name ?? "Open Graphics Studio and choose Send to Live to load a designed template."}</div>
+            <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 py-2 text-[10px] text-[#f5f5f7]">{exactOverlayPreview?.name ?? customGraphicPreview?.template.name ?? "Open Design Studio and click Send to Live on any overlay, poster, church, sports or slide design."}</div>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" disabled={!customGraphicPreview} onClick={() => {
+              <button type="button" disabled={!exactOverlayPreview && !customGraphicPreview} onClick={() => {
+                if (exactOverlayPreviewRef.current) {
+                  const cmd = { active: true, overlay: exactOverlayPreviewRef.current };
+                  exactOverlayProgramRef.current = cmd;
+                  setExactOverlayProgram(cmd);
+                  setStatus(`Overlay taken to Program: ${exactOverlayPreviewRef.current.name}`);
+                  return;
+                }
                 if (!customGraphicPreviewRef.current) return;
                 const command: LiveGraphicCommand = { active: true, template: customGraphicPreviewRef.current.template, changedAt: Date.now() };
                 customGraphicProgramRef.current = command;
                 setCustomGraphicProgram(command);
                 setStatus(`Custom graphic taken to Program: ${command.template.name}`);
               }} className="h-8 rounded bg-[rgba(48,209,88,0.16)] px-2 text-[10px] font-bold text-white disabled:opacity-40 cursor-pointer">TAKE TO PGM</button>
-              <button type="button" disabled={!customGraphicProgram?.active} onClick={() => {
+              <button type="button" disabled={!exactOverlayProgram?.active && !customGraphicProgram?.active} onClick={() => {
+                if (exactOverlayProgramRef.current?.active) {
+                  exactOverlayProgramRef.current = { active: false, overlay: exactOverlayProgramRef.current.overlay };
+                  setExactOverlayProgram(null);
+                  setStatus("Overlay taken off air.");
+                }
                 const current = customGraphicProgramRef.current;
                 if (!current) return;
                 const command: LiveGraphicCommand = { ...current, active: false, changedAt: Date.now() };
@@ -5060,7 +5160,7 @@ export function LiveStudioClient({
                 setStatus("Custom graphic is animating off air.");
               }} className="h-8 rounded border border-white/[0.13] px-2 text-[10px] font-bold text-[#ff453a] disabled:opacity-40 cursor-pointer">TAKE OFF AIR</button>
             </div>
-            <p className="text-[9px] leading-relaxed text-[#a1a1aa]">The Preview monitor shows the incoming template. TAKE TO PGM composites it into the Program canvas, recording, RTMP and NDI feed.</p>
+            <p className="text-[9px] leading-relaxed text-[#a1a1aa]">The Preview monitor shows the incoming design. TAKE TO PGM composites it into the Program canvas, recording, RTMP and NDI feed.</p>
           </section>
 
           {/* Compact NDI® Program Video Output */}

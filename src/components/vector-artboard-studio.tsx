@@ -10,6 +10,7 @@ import {
   Download,
   Image as ImageIcon,
   Plus,
+  Radio,
   Redo2,
   Save,
   Search,
@@ -30,6 +31,7 @@ import {
   type VectorArtboardStyle,
   type VectorArtboardText
 } from "@/lib/vector-artboard-catalog";
+import { pushExactOverlayToLiveStudio, rasterizeVectorArtboardToPngDataUrl } from "@/lib/send-to-live-studio";
 
 const SAVED_VECTOR_KEY = "drix_saved_vector_artboards_v1";
 
@@ -467,6 +469,21 @@ export function VectorArtboardStudio({ initialArtboardId }: { initialArtboardId?
           </button>
           <button type="button" onClick={handleExportSvg} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer">
             <Shapes className="h-3.5 w-3.5" /> SVG
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStatus("Sending vector artboard to Live Studio…");
+              void rasterizeVectorArtboardToPngDataUrl(design)
+                .then(dataUrl => {
+                  pushExactOverlayToLiveStudio({ id: design.id, name: design.name, dataUrl, width: 1920, height: 1080, transparent: false });
+                  setStatus(`Sent “${design.name}” to Live Studio Preview. Click TAKE TO PGM.`);
+                })
+                .catch(() => setStatus("Could not send artboard to Live Studio."));
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#ff3746]/45 bg-[#d11a2a]/20 px-3 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a]/35 cursor-pointer"
+          >
+            <Radio className="h-3.5 w-3.5 text-[#ff3746]" /> Send to Live
           </button>
           <button type="button" onClick={() => void handleExportPng()} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer">
             <Download className="h-3.5 w-3.5" /> Export PNG
