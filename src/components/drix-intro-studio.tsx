@@ -260,20 +260,36 @@ export function DrixIntroStudio() {
 
   function handleSendToLive() {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const dataUrl = canvas.toDataURL("image/png");
+    const dataUrl = canvas ? canvas.toDataURL("image/png") : undefined;
     pushExactOverlayToLiveStudio(
       {
         id: `drix-intro-${active}`,
         name: `${DRIX_INTRO_META[active].name} Intro — ${edit.title}`,
         dataUrl,
+        introScene: {
+          index: active,
+          config: {
+            title: edit.title,
+            kicker: edit.kicker,
+            tagline: edit.tagline,
+            titleFont: edit.titleFont,
+            titleColor: edit.titleColor,
+            titleScale: edit.titleScale,
+            titleOffsetX: edit.titleOffsetX,
+            titleOffsetY: edit.titleOffsetY,
+            duration: edit.duration,
+            showCurtain: edit.showCurtain,
+            accentTint: edit.accentTint
+          },
+          speed: edit.speed
+        },
         width: 1920,
         height: 1080,
         transparent: false
       },
       { onNavigate: () => router.push("/live?graphics=1") }
     );
-    setFeedback(`Sent “${DRIX_INTRO_META[active].name} Intro” frame to Live Studio.`);
+    setFeedback(`Sent live animated “${DRIX_INTRO_META[active].name} Intro” to Live Studio.`);
   }
 
   const filtered = useMemo(() => {

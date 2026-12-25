@@ -56,6 +56,7 @@ import {
 import { BroadcastGraphicsPanel } from "@/components/live/broadcast-graphics-panel";
 import { drawLiveGraphicTemplate, validateLiveGraphicTemplate, type LiveGraphicCommand } from "@/lib/live-graphic-template";
 import { EXACT_LIVE_OVERLAY_KEY, type ExactLiveOverlayPayload } from "@/lib/send-to-live-studio";
+import { INTRO_H, INTRO_W, renderDrixIntroFrame } from "@/lib/drix-intros-renderer";
 import { ReplayBufferPanel } from "@/components/live/replay-buffer-panel";
 import { BroadcastAudioProcessingPanel } from "@/components/live/broadcast-audio-processing-panel";
 
@@ -442,8 +443,11 @@ export function LiveStudioClient({
   const customGraphicPreviewRef = useRef<LiveGraphicCommand | null>(null);
   const customGraphicProgramRef = useRef<LiveGraphicCommand | null>(null);
   const exactOverlayPreviewRef = useRef<ExactLiveOverlayPayload | null>(null);
-  const exactOverlayProgramRef = useRef<{ active: boolean; overlay: ExactLiveOverlayPayload } | null>(null);
+  const exactOverlayProgramRef = useRef<{ active: boolean; overlay: ExactLiveOverlayPayload; startedAt: number } | null>(null);
+  const exactOverlayPreviewStartRef = useRef<number>(0);
   const exactOverlayImgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const introLiveCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fsIntroTileCanvasRef = useRef<HTMLCanvasElement | null>(null);
   graphicsRef.current = graphics;
   programGraphicsRef.current = programGraphics;
   customGraphicPreviewRef.current = customGraphicPreview;
@@ -561,7 +565,8 @@ export function LiveStudioClient({
       const cand = overlay as Partial<ExactLiveOverlayPayload>;
       const hasPng = typeof cand.dataUrl === "string" && cand.dataUrl.startsWith("data:image/png");
       const hasHtml = typeof cand.rawHtml === "string" && cand.rawHtml.trim().length > 0;
-      if (!hasPng && !hasHtml) return;
+      const hasIntro = Boolean(cand.introScene && typeof cand.introScene.index === "number" && cand.introScene.config);
+      if (!hasPng && !hasHtml && !hasIntro) return;
       const full: ExactLiveOverlayPayload = {
         id: typeof cand.id === "string" ? cand.id : "exact-overlay",
         name: typeof cand.name === "string" ? cand.name : "Design Overlay",
@@ -569,12 +574,14 @@ export function LiveStudioClient({
         rawHtml: hasHtml ? cand.rawHtml : undefined,
         extraCss: typeof cand.extraCss === "string" ? cand.extraCss : undefined,
         background: typeof cand.background === "string" ? cand.background : undefined,
+        introScene: hasIntro ? cand.introScene : undefined,
         width: typeof cand.width === "number" ? cand.width : 1920,
         height: typeof cand.height === "number" ? cand.height : 1080,
         transparent: Boolean(cand.transparent),
         nonce: typeof cand.nonce === "number" ? cand.nonce : Date.now()
       };
       exactOverlayPreviewRef.current = full;
+      exactOverlayPreviewStartRef.current = performance.now();
       setExactOverlayPreview(full);
       // Preload PNG into image cache for instant zero-flicker TAKE TO PGM
       if (full.dataUrl && !exactOverlayImgCacheRef.current.has(full.dataUrl)) {
@@ -582,7 +589,11 @@ export function LiveStudioClient({
         pre.src = full.dataUrl;
         exactOverlayImgCacheRef.current.set(full.dataUrl, pre);
       }
-      setStatus(`Overlay ready in Preview: ${full.name}. Click TAKE TO PGM to put it on air.`);
+      setStatus(
+        full.introScene
+          ? `Live animated intro ready in Preview & All Scenes: ${full.name}. Click TAKE TO PGM to play on air.`
+          : `Overlay ready in Preview & All Scenes: ${full.name}. Click TAKE TO PGM to put it on air.`
+      );
     };
     void drawExactOverlay;
     const onStorage = (event: StorageEvent) => {
@@ -2614,15 +2625,46 @@ export function LiveStudioClient({
             }
           }
 
-          const exactPgmOverlay = exactOverlayProgramRef.current?.active ? exactOverlayProgramRef.current.overlay : null;
-          let exactPgmDrawn = false;
-          if (exactPgmOverlay?.dataUrl) {
-            const img = exactOverlayImgCacheRef.current.get(exactPgmOverlay.dataUrl);
-            if (img && img.complete && img.naturalWidth > 0) {
-              g.drawImage(img, 0, 0, w, h);
-              exactPgmDrawn = true;
+          const drawExactOrIntro = (
+            targetCtx: CanvasRenderingContext2D,
+            overlay: ExactLiveOverlayPayload | null | undefined,
+            startedAt: number,
+            tw: number,
+            th: number
+          ): boolean => {
+            if (!overlay) return false;
+            if (overlay.introScene) {
+              if (!introLiveCanvasRef.current && typeof document !== "undefined") {
+                const off = document.createElement("canvas");
+                off.width = INTRO_W;
+                off.height = INTRO_H;
+                introLiveCanvasRef.current = off;
+              }
+              const off = introLiveCanvasRef.current;
+              const octx = off?.getContext("2d");
+              if (off && octx) {
+                const dur = Math.max(2, overlay.introScene.config.duration || 4);
+                const spd = overlay.introScene.speed && overlay.introScene.speed > 0 ? overlay.introScene.speed : 1;
+                const t = Math.max(0, ((now - startedAt) / 1000) * spd) % dur;
+                renderDrixIntroFrame(octx, overlay.introScene.index, t, overlay.introScene.config);
+                targetCtx.drawImage(off, 0, 0, tw, th);
+                return true;
+              }
             }
-          }
+            if (overlay.dataUrl) {
+              const img = exactOverlayImgCacheRef.current.get(overlay.dataUrl);
+              if (img && img.complete && img.naturalWidth > 0) {
+                targetCtx.drawImage(img, 0, 0, tw, th);
+                return true;
+              }
+            }
+            return false;
+          };
+
+          const exactPgmState = exactOverlayProgramRef.current;
+          const exactPgmDrawn = exactPgmState?.active
+            ? drawExactOrIntro(g, exactPgmState.overlay, exactPgmState.startedAt, w, h)
+            : false;
           const customGraphicOnAir = exactPgmDrawn || (customGraphicProgramRef.current
             ? drawLiveGraphicTemplate(g, customGraphicProgramRef.current, w, h)
             : false);
@@ -2696,7 +2738,24 @@ export function LiveStudioClient({
           }
           const exactPvwOverlay = exactOverlayPreviewRef.current;
           let exactPvwDrawn = false;
-          if (exactPvwOverlay?.dataUrl) {
+          if (exactPvwOverlay?.introScene) {
+            if (!introLiveCanvasRef.current && typeof document !== "undefined") {
+              const off = document.createElement("canvas");
+              off.width = INTRO_W;
+              off.height = INTRO_H;
+              introLiveCanvasRef.current = off;
+            }
+            const off = introLiveCanvasRef.current;
+            const octx = off?.getContext("2d");
+            if (off && octx) {
+              const dur = Math.max(2, exactPvwOverlay.introScene.config.duration || 4);
+              const spd = exactPvwOverlay.introScene.speed && exactPvwOverlay.introScene.speed > 0 ? exactPvwOverlay.introScene.speed : 1;
+              const t = Math.max(0, ((now - exactOverlayPreviewStartRef.current) / 1000) * spd) % dur;
+              renderDrixIntroFrame(octx, exactPvwOverlay.introScene.index, t, exactPvwOverlay.introScene.config);
+              pg.drawImage(off, 0, 0, pw, ph);
+              exactPvwDrawn = true;
+            }
+          } else if (exactPvwOverlay?.dataUrl) {
             const img = exactOverlayImgCacheRef.current.get(exactPvwOverlay.dataUrl);
             if (img && img.complete && img.naturalWidth > 0) {
               pg.drawImage(img, 0, 0, pw, ph);
@@ -2781,9 +2840,21 @@ export function LiveStudioClient({
             fg.strokeRect(fw - pw - margin, fh - ph - margin, pw, ph);
           }
           if (overlay === "program") {
-            const customOnAir = customGraphicProgramRef.current
+            const ep = exactOverlayProgramRef.current;
+            let exactFsDrawn = false;
+            if (ep?.active && ep.overlay.introScene && introLiveCanvasRef.current) {
+              fg.drawImage(introLiveCanvasRef.current, 0, 0, fw, fh);
+              exactFsDrawn = true;
+            } else if (ep?.active && ep.overlay.dataUrl) {
+              const img = exactOverlayImgCacheRef.current.get(ep.overlay.dataUrl);
+              if (img && img.complete && img.naturalWidth > 0) {
+                fg.drawImage(img, 0, 0, fw, fh);
+                exactFsDrawn = true;
+              }
+            }
+            const customOnAir = exactFsDrawn || (customGraphicProgramRef.current
               ? drawLiveGraphicTemplate(fg, customGraphicProgramRef.current, fw, fh)
-              : false;
+              : false);
             if (!customOnAir && programGraphicsRef.current.enabled) {
               drawBroadcastGraphics(fg, programGraphicsRef.current, fw, fh);
             }
@@ -2792,9 +2863,21 @@ export function LiveStudioClient({
               fg.fillRect(0, 0, fw, fh);
             }
           } else if (overlay === "preview") {
-            const customInPvw = customGraphicPreviewRef.current
+            const epv = exactOverlayPreviewRef.current;
+            let exactFsPvw = false;
+            if (epv?.introScene && introLiveCanvasRef.current) {
+              fg.drawImage(introLiveCanvasRef.current, 0, 0, fw, fh);
+              exactFsPvw = true;
+            } else if (epv?.dataUrl) {
+              const img = exactOverlayImgCacheRef.current.get(epv.dataUrl);
+              if (img && img.complete && img.naturalWidth > 0) {
+                fg.drawImage(img, 0, 0, fw, fh);
+                exactFsPvw = true;
+              }
+            }
+            const customInPvw = exactFsPvw || (customGraphicPreviewRef.current
               ? drawLiveGraphicTemplate(fg, customGraphicPreviewRef.current, fw, fh)
-              : false;
+              : false);
             if (!customInPvw && graphicsRef.current.enabled) {
               drawBroadcastGraphics(fg, graphicsRef.current, fw, fh);
             }
@@ -2806,6 +2889,25 @@ export function LiveStudioClient({
             const idx = CAM_SCENES.indexOf(item.id);
             if (idx >= 0 && idx >= visibleCamCountRef.current) continue;
             renderSceneTo(fsGridCanvasRefs.current[item.id] ?? null, item.id, "none");
+          }
+          // Render live animated Intro / Overlay tile directly inside All Scenes Fullscreen!
+          const tileCanvas = fsIntroTileCanvasRef.current;
+          const activeTileOverlay = exactOverlayProgramRef.current?.active
+            ? exactOverlayProgramRef.current.overlay
+            : exactOverlayPreviewRef.current;
+          if (tileCanvas && activeTileOverlay) {
+            const tg = tileCanvas.getContext("2d");
+            if (tg) {
+              tg.clearRect(0, 0, tileCanvas.width, tileCanvas.height);
+              if (activeTileOverlay.introScene && introLiveCanvasRef.current) {
+                tg.drawImage(introLiveCanvasRef.current, 0, 0, tileCanvas.width, tileCanvas.height);
+              } else if (activeTileOverlay.dataUrl) {
+                const img = exactOverlayImgCacheRef.current.get(activeTileOverlay.dataUrl);
+                if (img && img.complete && img.naturalWidth > 0) {
+                  tg.drawImage(img, 0, 0, tileCanvas.width, tileCanvas.height);
+                }
+              }
+            }
           }
         } else if (fsTarget.mode === "program") {
           renderSceneTo(fsSingleCanvasRef.current, sceneRef.current, "program");
@@ -5144,10 +5246,14 @@ export function LiveStudioClient({
             <div className="grid grid-cols-2 gap-2">
               <button type="button" disabled={!exactOverlayPreview && !customGraphicPreview} onClick={() => {
                 if (exactOverlayPreviewRef.current) {
-                  const cmd = { active: true, overlay: exactOverlayPreviewRef.current };
+                  const cmd = { active: true, overlay: exactOverlayPreviewRef.current, startedAt: performance.now() };
                   exactOverlayProgramRef.current = cmd;
                   setExactOverlayProgram(cmd);
-                  setStatus(`Overlay taken to Program: ${exactOverlayPreviewRef.current.name}`);
+                  setStatus(
+                    exactOverlayPreviewRef.current.introScene
+                      ? `Live animated intro playing on Program: ${exactOverlayPreviewRef.current.name}`
+                      : `Overlay taken to Program: ${exactOverlayPreviewRef.current.name}`
+                  );
                   return;
                 }
                 if (!customGraphicPreviewRef.current) return;
@@ -5158,7 +5264,7 @@ export function LiveStudioClient({
               }} className="h-8 rounded bg-[rgba(48,209,88,0.16)] px-2 text-[10px] font-bold text-white disabled:opacity-40 cursor-pointer">TAKE TO PGM</button>
               <button type="button" disabled={!exactOverlayProgram?.active && !customGraphicProgram?.active} onClick={() => {
                 if (exactOverlayProgramRef.current?.active) {
-                  exactOverlayProgramRef.current = { active: false, overlay: exactOverlayProgramRef.current.overlay };
+                  exactOverlayProgramRef.current = { active: false, overlay: exactOverlayProgramRef.current.overlay, startedAt: 0 };
                   setExactOverlayProgram(null);
                   setStatus("Overlay taken off air.");
                 }
@@ -5439,6 +5545,63 @@ export function LiveStudioClient({
                     </div>
                   );
                 })}
+                {(exactOverlayPreview || exactOverlayProgram?.active) && (
+                  <div
+                    className={`flex flex-col overflow-hidden rounded-lg border-2 ${
+                      exactOverlayProgram?.active
+                        ? "border-[#d11a2a] bg-black"
+                        : "border-[#30d158] bg-black"
+                    }`}
+                  >
+                    <div className="flex shrink-0 items-center justify-between gap-1 border-b border-white/[0.09] bg-[rgba(12,12,16,0.92)] px-2 py-1">
+                      <span className="truncate text-[10px] font-semibold text-[#f5f5f7]">
+                        {(exactOverlayProgram?.overlay ?? exactOverlayPreview)?.introScene ? "LIVE INTRO" : "OVERLAY"} · {(exactOverlayProgram?.overlay ?? exactOverlayPreview)?.name}
+                      </span>
+                      {exactOverlayProgram?.active ? (
+                        <span className="rounded bg-[#d11a2a] px-1 py-0.5 text-[8.5px] font-bold text-white">PGM</span>
+                      ) : (
+                        <span className="rounded bg-[rgba(48,209,88,0.2)] px-1 py-0.5 text-[8.5px] font-bold text-[#30d158]">PVW</span>
+                      )}
+                    </div>
+                    <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden bg-black">
+                      <canvas
+                        ref={el => {
+                          fsIntroTileCanvasRef.current = el;
+                        }}
+                        width={640}
+                        height={360}
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                    <div className="flex shrink-0 gap-1 border-t border-white/[0.09] p-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!exactOverlayPreviewRef.current) return;
+                          const cmd = { active: true, overlay: exactOverlayPreviewRef.current, startedAt: performance.now() };
+                          exactOverlayProgramRef.current = cmd;
+                          setExactOverlayProgram(cmd);
+                        }}
+                        className="h-6 flex-1 rounded bg-[#d11a2a] text-[9.5px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
+                      >
+                        CUT LIVE
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!exactOverlayProgram?.active}
+                        onClick={() => {
+                          if (exactOverlayProgramRef.current) {
+                            exactOverlayProgramRef.current = { active: false, overlay: exactOverlayProgramRef.current.overlay, startedAt: 0 };
+                          }
+                          setExactOverlayProgram(null);
+                        }}
+                        className="h-6 flex-1 rounded border border-white/[0.09] text-[9.5px] font-semibold text-[#f5f5f7] disabled:opacity-40 cursor-pointer"
+                      >
+                        OFF AIR
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })() : (

@@ -5,8 +5,16 @@
  * WITHOUT opening external blob tabs or popup windows.
  */
 
+import type { IntroRenderConfig } from "./drix-intros-renderer";
+
 export const EXACT_LIVE_OVERLAY_KEY = "drix_exact_live_overlay_v1";
 export const LIVE_GRAPHICS_CHANNEL = "drix-live-graphics";
+
+export type ExactLiveIntroScene = {
+  index: number;
+  config: IntroRenderConfig;
+  speed?: number;
+};
 
 export type ExactLiveOverlayPayload = {
   id: string;
@@ -15,6 +23,7 @@ export type ExactLiveOverlayPayload = {
   rawHtml?: string;
   extraCss?: string;
   background?: string;
+  introScene?: ExactLiveIntroScene;
   width: number;
   height: number;
   transparent: boolean;
