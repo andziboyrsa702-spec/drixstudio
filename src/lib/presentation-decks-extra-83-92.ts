@@ -87,7 +87,10 @@ export const PRESENTATION_DECKS_EXTRA_83_92: PresentationDeck10[] = [
 <div style="left:70%;top:51%;width:6%;height:20%;background:#9bb5cf"></div>
 <div style="left:78%;top:46%;width:6%;height:25%;background:#faf0ca"></div>
 <div style="left:86%;top:41%;width:6%;height:30%;background:#1e7f5c"></div>
-<div style="left:62%;top:73%;width:30%;font:.95cqw/1 'Space Mono';color:#c9d9eb">Q1 &nbsp;&nbsp; Q2 &nbsp;&nbsp; Q3 &nbsp;&nbsp; Q4</div>
+<div style="left:62%;top:73%;width:6%;font:.95cqw/1 'Space Mono';color:#c9d9eb;text-align:center">Q1</div>
+<div style="left:70%;top:73%;width:6%;font:.95cqw/1 'Space Mono';color:#c9d9eb;text-align:center">Q2</div>
+<div style="left:78%;top:73%;width:6%;font:.95cqw/1 'Space Mono';color:#c9d9eb;text-align:center">Q3</div>
+<div style="left:86%;top:73%;width:6%;font:.95cqw/1 'Space Mono';color:#c9d9eb;text-align:center">Q4</div>
 </div>` },
       { id: "pres-idea-83-board-meeting-s05", layoutLabel: "Variance Table", title: "Actual vs Budget",
         html: `<div class="s" style="background:#f6f7f9">
@@ -383,7 +386,7 @@ export const PRESENTATION_DECKS_EXTRA_83_92: PresentationDeck10[] = [
       { id: "pres-idea-90-procurement-audit-s04", layoutLabel: "SLA Score", title: "Supplier Quality",
         html: `<div class="s" style="background:#1b4332"><div style="left:6%;top:28%;width:88%;font:1.4cqw/2.2 'Space Mono';color:#95d5b2">ON-TIME IN FULL (OTIF) ..... 94.8%<br>DEFECT RATE ................ 0.6%<br>B-BBEE LEVEL 1–2 SHARE ..... 78%</div></div>` },
       { id: "pres-idea-90-procurement-audit-s05", layoutLabel: "Category Mix", title: "Addressable Spend",
-        html: `<div class="s" style="background:#eef1f4"><div style="left:6%;top:32%;width:44%;height:16%;background:#1b4332"></div><div style="left:51%;top:32%;width:28%;height:16%;background:#2d6a4f"></div><div style="left:80%;top:32%;width:14%;height:16%;background:#95d5b2"></div><div style="left:6%;top:54%;width:88%;font:1.1cqw/1 'Space Mono';color:#1b4332">LOGISTICS 48% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; IT &amp; SAAS 32% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; FACILITIES 20%</div></div>` },
+        html: `<div class="s" style="background:#eef1f4"><div style="left:6%;top:32%;width:44%;height:16%;background:#1b4332"></div><div style="left:51%;top:32%;width:28%;height:16%;background:#2d6a4f"></div><div style="left:80%;top:32%;width:14%;height:16%;background:#95d5b2"></div><div style="left:6%;top:54%;width:44%;font:1.1cqw/1 'Space Mono';color:#1b4332;text-align:center">LOGISTICS 48%</div><div style="left:51%;top:54%;width:28%;font:1.1cqw/1 'Space Mono';color:#1b4332;text-align:center">IT &amp; SAAS 32%</div><div style="left:80%;top:54%;width:14%;font:1.1cqw/1 'Space Mono';color:#1b4332;text-align:center">FACILITIES 20%</div></div>` },
       { id: "pres-idea-90-procurement-audit-s06", layoutLabel: "Risk Hedge", title: "Dual Sourcing",
         html: `<div class="s" style="background:#95d5b2"><div style="left:6%;top:26%;width:84%;font:3.6cqw/1.15 'Archivo';font-weight:800;color:#1b4332">100% of critical inputs now backed by qualified secondary suppliers.</div></div>` },
       { id: "pres-idea-90-procurement-audit-s07", layoutLabel: "Audit Findings", title: "Compliance",
@@ -453,7 +456,7 @@ export const PRESENTATION_DECKS_EXTRA_83_92: PresentationDeck10[] = [
       { id: "pres-idea-92-ma-integration-s06", layoutLabel: "Customer Continuity", title: "Zero Disruption",
         html: `<div class="s" style="background:#ffffff"><div style="left:6%;top:26%;width:84%;font:3.4cqw/1.2 'DM Sans';font-weight:700;color:#1e3a8a">Existing contracts, SLAs &amp; account managers remain unchanged during transition.</div></div>` },
       { id: "pres-idea-92-ma-integration-s07", layoutLabel: "Cost Split", title: "Synergy Sources",
-        html: `<div class="s" style="background:#f8fafc"><div style="left:6%;top:32%;width:44%;height:16%;background:#1e3a8a"></div><div style="left:51%;top:32%;width:28%;height:16%;background:#0ea5e9"></div><div style="left:80%;top:32%;width:14%;height:16%;background:#94a3b8"></div><div style="left:6%;top:54%;width:88%;font:1.1cqw/1 'Space Mono';color:#0f172a">PROCUREMENT 48% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; TECH STACK 32% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; OVERHEAD 20%</div></div>` },
+        html: `<div class="s" style="background:#f8fafc"><div style="left:6%;top:32%;width:44%;height:16%;background:#1e3a8a"></div><div style="left:51%;top:32%;width:28%;height:16%;background:#0ea5e9"></div><div style="left:80%;top:32%;width:14%;height:16%;background:#94a3b8"></div><div style="left:6%;top:54%;width:44%;font:1.1cqw/1 'Space Mono';color:#0f172a;text-align:center">PROCUREMENT 48%</div><div style="left:51%;top:54%;width:28%;font:1.1cqw/1 'Space Mono';color:#0f172a;text-align:center">TECH STACK 32%</div><div style="left:80%;top:54%;width:14%;font:1.1cqw/1 'Space Mono';color:#0f172a;text-align:center">OVERHEAD 20%</div></div>` },
       { id: "pres-idea-92-ma-integration-s08", layoutLabel: "Retention Guarantee", title: "Key Talent",
         html: `<div class="s" style="background:#1e3a8a"><div style="left:6%;top:26%;width:84%;font:3.8cqw/1.15 'DM Sans';font-weight:700;color:#ffffff">97% retention committed across founding engineers &amp; client directors.</div></div>` },
       { id: "pres-idea-92-ma-integration-s09", layoutLabel: "Tracking Cadence", title: "Weekly IMO",

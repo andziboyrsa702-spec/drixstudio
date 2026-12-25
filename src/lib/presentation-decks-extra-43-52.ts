@@ -169,7 +169,12 @@ export const PRESENTATION_DECKS_EXTRA_43_52: PresentationDeck10[] = [
         title: "Core SKU Matrix",
         html: `<div class="s" style="background:#f8f7f2">
 <div style="left:6%;top:8%;width:88%;font:1.1cqw/1 'Space Mono';color:#8b5a42;letter-spacing:.22em">09 · WHOLESALE LINE SHEET</div>
-<div style="left:6%;top:19%;width:88%;height:6%;border-bottom:2px solid #2d4234;font:1.05cqw/1 'Space Mono';color:#2d4234">SKU &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; FORMAT &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; RRP &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; WHOLESALE &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; MOQ</div>
+<div style="left:6%;top:19.5%;width:34%;font:1.05cqw/1 'Space Mono';color:#2d4234">SKU</div>
+<div style="left:41%;top:19.5%;width:18%;font:1.05cqw/1 'Space Mono';color:#2d4234">FORMAT</div>
+<div style="left:60%;top:19.5%;width:11%;font:1.05cqw/1 'Space Mono';color:#2d4234">RRP</div>
+<div style="left:72%;top:19.5%;width:13%;font:1.05cqw/1 'Space Mono';color:#2d4234">WHOLESALE</div>
+<div style="left:86%;top:19.5%;width:8%;font:1.05cqw/1 'Space Mono';color:#2d4234;text-align:right">MOQ</div>
+<div style="left:6%;top:24.5%;width:88%;height:2px;background:#2d4234"></div>
 <div style="left:6%;top:30%;width:34%;font:2cqw/1 'Cormorant Garamond';font-weight:600;color:#2d4234">No.01 Oat Milk Cleanser</div>
 <div style="left:41%;top:31%;width:18%;font:1.15cqw/1 'Space Mono';color:#4b5c50">200ml Glass</div>
 <div style="left:60%;top:31%;width:11%;font:1.15cqw/1 'Space Mono';color:#2d4234">R[420]</div>
@@ -447,7 +452,11 @@ export const PRESENTATION_DECKS_EXTRA_43_52: PresentationDeck10[] = [
 <div style="left:6%;top:64%;width:20%;font:1.25cqw/1 'DM Sans';font-weight:700;color:#faf6eb">Macadamia</div>
 <div style="left:28%;top:63%;width:36%;height:7%;background:#c67d1e"></div>
 <div style="left:65%;top:63%;width:29%;height:7%;background:#2c5e2e"></div>
-<div style="left:28%;top:79%;width:66%;border-top:1px solid #faf6eb44;padding-top:1cqw;font:1.05cqw/1 'Space Mono';color:#d8dfcc">Q1 SUMMER &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Q2 AUTUMN &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Q3 WINTER &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Q4 SPRING</div>
+<div style="left:28%;top:79%;width:66%;height:1px;background:#faf6eb44"></div>
+<div style="left:28%;top:80.6%;width:16.5%;font:1.05cqw/1 'Space Mono';color:#d8dfcc;text-align:center">Q1 SUMMER</div>
+<div style="left:44.5%;top:80.6%;width:16.5%;font:1.05cqw/1 'Space Mono';color:#d8dfcc;text-align:center">Q2 AUTUMN</div>
+<div style="left:61%;top:80.6%;width:16.5%;font:1.05cqw/1 'Space Mono';color:#d8dfcc;text-align:center">Q3 WINTER</div>
+<div style="left:77.5%;top:80.6%;width:16.5%;font:1.05cqw/1 'Space Mono';color:#d8dfcc;text-align:center">Q4 SPRING</div>
 </div>`
       },
       {
@@ -615,7 +624,14 @@ export const PRESENTATION_DECKS_EXTRA_43_52: PresentationDeck10[] = [
 <div style="left:49%;top:53%;width:38%;height:8%;background:#0e2a3b"></div>
 <div style="left:6%;top:69%;width:16%;font:1.2cqw/1 'Fira Sans';font-weight:900;color:#0e2a3b">REEFER BAY</div>
 <div style="left:40%;top:68%;width:48%;height:8%;background:#5c8799"></div>
-<div style="left:24%;top:84%;width:66%;border-top:1px solid #0e2a3b;padding-top:.8cqw;font:1cqw/1 'Space Mono';color:#0e2a3b">MON &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; TUE &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; WED &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; THU &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; FRI &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; SAT &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; SUN</div>
+<div style="left:24%;top:84%;width:66%;height:1px;background:#0e2a3b"></div>
+<div style="left:24%;top:85.4%;width:9.4%;font:1cqw/1 'Space Mono';color:#0e2a3b;text-align:center">MON</div>
+<div style="left:33.4%;top:85.4%;width:9.4%;font:1cqw/1 'Space Mono';color:#0e2a3b;text-align:center">TUE</div>
+<div style="left:42.9%;top:85.4%;width:9.4%;font:1cqw/1 'Space Mono';color:#0e2a3b;text-align:center">WED</div>
+<div style="left:52.3%;top:85.4%;width:9.4%;font:1cqw/1 'Space Mono';color:#0e2a3b;text-align:center">THU</div>
+<div style="left:61.7%;top:85.4%;width:9.4%;font:1cqw/1 'Space Mono';color:#0e2a3b;text-align:center">FRI</div>
+<div style="left:71.1%;top:85.4%;width:9.4%;font:1cqw/1 'Space Mono';color:#0e2a3b;text-align:center">SAT</div>
+<div style="left:80.6%;top:85.4%;width:9.4%;font:1cqw/1 'Space Mono';color:#0e2a3b;text-align:center">SUN</div>
 </div>`
       },
       {

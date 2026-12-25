@@ -343,6 +343,23 @@ export function PresentationIdeaPreview({
   className?: string;
 }) {
   useEffect(ensureFontsAndStyles, []);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState(0.25);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setScale(w / 1280);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const html =
     slideHtmlOverride ??
     ("slides" in item
@@ -354,10 +371,23 @@ export function PresentationIdeaPreview({
       : item.contentSlideHtml);
   return (
     <div
+      ref={wrapRef}
       className={`drix-pi-slide pointer-events-none select-none relative overflow-hidden ${className}`}
       style={{ aspectRatio: "16 / 9" }}
-      dangerouslySetInnerHTML={{ __html: html || "" }}
-    />
+    >
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: 1280,
+          height: 720,
+          transform: `scale(${scale})`,
+          transformOrigin: "0 0"
+        }}
+        dangerouslySetInnerHTML={{ __html: html || "" }}
+      />
+    </div>
   );
 }
 
@@ -1865,7 +1895,18 @@ export function ExactTemplateCollectionsStudio({
                     height: Math.max(90, 720 * canvasScale)
                   }}
                 >
-                  <div ref={artRootRef} className="h-full w-full" />
+                  <div
+                    ref={artRootRef}
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      top: 0,
+                      width: 1280,
+                      height: 720,
+                      transform: `scale(${canvasScale})`,
+                      transformOrigin: "0 0"
+                    }}
+                  />
                 </div>
               ) : (
                 <div

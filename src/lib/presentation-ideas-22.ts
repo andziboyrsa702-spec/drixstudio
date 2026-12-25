@@ -18,6 +18,7 @@ export const PRESENTATION_IDEAS_GOOGLE_FONTS_URL =
 export const PRESENTATION_IDEAS_SCOPED_CSS = `
 .drix-pi-slide .s{position:relative;aspect-ratio:16/9;overflow:hidden;container-type:inline-size;width:100%}
 .drix-pi-slide .s>div{position:absolute;box-sizing:border-box}
+.drix-pi-slide .s>svg{position:absolute;pointer-events:none}
 `;
 
 export const PRESENTATION_IDEAS_22: PresentationIdeaItem[] = [

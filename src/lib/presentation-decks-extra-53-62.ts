@@ -191,7 +191,14 @@ export const PRESENTATION_DECKS_EXTRA_53_62: PresentationDeck10[] = [
 <div style="left:63%;top:42%;width:8%;height:40%;background:#0f3d2e"></div>
 <div style="left:74%;top:50%;width:8%;height:32%;background:#0f3d2e"></div>
 <div style="left:85%;top:58%;width:8%;height:24%;background:#1f6e8c"></div>
-<div style="left:8%;top:85%;width:85%;font:1.05cqw/1 'Space Mono';color:#0f3d2e">00h &nbsp;&nbsp;&nbsp;&nbsp; 03h &nbsp;&nbsp;&nbsp;&nbsp; 06h &nbsp;&nbsp;&nbsp;&nbsp; 09h &nbsp;&nbsp;&nbsp;&nbsp; 12h &nbsp;&nbsp;&nbsp;&nbsp; 15h &nbsp;&nbsp;&nbsp;&nbsp; 18h &nbsp;&nbsp;&nbsp;&nbsp; 21h</div>
+<div style="left:8%;top:85%;width:8%;font:1.05cqw/1 'Space Mono';color:#0f3d2e;text-align:center">00h</div>
+<div style="left:19%;top:85%;width:8%;font:1.05cqw/1 'Space Mono';color:#0f3d2e;text-align:center">03h</div>
+<div style="left:30%;top:85%;width:8%;font:1.05cqw/1 'Space Mono';color:#0f3d2e;text-align:center">06h</div>
+<div style="left:41%;top:85%;width:8%;font:1.05cqw/1 'Space Mono';color:#0f3d2e;text-align:center">09h</div>
+<div style="left:52%;top:85%;width:8%;font:1.05cqw/1 'Space Mono';color:#0f3d2e;text-align:center">12h</div>
+<div style="left:63%;top:85%;width:8%;font:1.05cqw/1 'Space Mono';color:#0f3d2e;text-align:center">15h</div>
+<div style="left:74%;top:85%;width:8%;font:1.05cqw/1 'Space Mono';color:#0f3d2e;text-align:center">18h</div>
+<div style="left:85%;top:85%;width:8%;font:1.05cqw/1 'Space Mono';color:#0f3d2e;text-align:center">21h</div>
 </div>`
       },
       {
@@ -255,7 +262,10 @@ export const PRESENTATION_DECKS_EXTRA_53_62: PresentationDeck10[] = [
 <div style="left:29%;top:32%;width:26%;height:10%;background:#1f6e8c"></div>
 <div style="left:56%;top:32%;width:20%;height:10%;background:#f1f5f0"></div>
 <div style="left:77%;top:32%;width:17%;height:10%;background:#e5a000"></div>
-<div style="left:6%;top:48%;width:88%;font:1.2cqw/1 'Space Mono';color:#f1f5f0">EIA APPROVAL &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; CIVIL &amp; PILING &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; SUBSTATION TIE &nbsp;&nbsp;&nbsp; COD LIVE</div>
+<div style="left:6%;top:48%;width:22%;font:1.15cqw/1 'Space Mono';color:#f1f5f0;text-align:center">EIA APPROVAL</div>
+<div style="left:29%;top:48%;width:26%;font:1.15cqw/1 'Space Mono';color:#f1f5f0;text-align:center">CIVIL &amp; PILING</div>
+<div style="left:56%;top:48%;width:20%;font:1.15cqw/1 'Space Mono';color:#f1f5f0;text-align:center">SUBSTATION TIE</div>
+<div style="left:77%;top:48%;width:17%;font:1.15cqw/1 'Space Mono';color:#f1f5f0;text-align:center">COD LIVE</div>
 </div>`
       },
       {
@@ -511,7 +521,9 @@ export const PRESENTATION_DECKS_EXTRA_53_62: PresentationDeck10[] = [
 <div style="left:6%;top:34%;width:48%;height:18%;background:#d97706"></div>
 <div style="left:55%;top:34%;width:25%;height:18%;background:#4b5563"></div>
 <div style="left:81%;top:34%;width:13%;height:18%;background:#f5f2eb"></div>
-<div style="left:6%;top:58%;width:88%;font:1.15cqw/1 'Space Mono';color:#f5f2eb">EXPANSION 54% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; SUSTAINING 29% &nbsp;&nbsp;&nbsp;&nbsp; EXPLORATION 17%</div>
+<div style="left:6%;top:58%;width:48%;font:1.15cqw/1 'Space Mono';color:#f5f2eb;text-align:center">EXPANSION 54%</div>
+<div style="left:55%;top:58%;width:25%;font:1.15cqw/1 'Space Mono';color:#f5f2eb;text-align:center">SUSTAINING 29%</div>
+<div style="left:81%;top:58%;width:13%;font:1.0cqw/1 'Space Mono';color:#f5f2eb;text-align:center">EXPLORATION 17%</div>
 </div>`
       },
       {
@@ -879,11 +891,14 @@ export const PRESENTATION_DECKS_EXTRA_53_62: PresentationDeck10[] = [
         title: "Development Milestones",
         html: `<div class="s" style="background:#191627">
 <div style="left:6%;top:10%;width:88%;font:1.05cqw/1 'Space Mono';color:#4ecdc4">05 // 18-MONTH PRODUCTION TIMELINE</div>
-<div style="left:6%;top:32%;width:20%;height:14%;background:#4ecdc4"></div>
-<div style="left:27%;top:32%;width:24%;height:14%;background:#ff5f6d"></div>
-<div style="left:52%;top:32%;width:24%;height:14%;background:#f7f4eb"></div>
-<div style="left:77%;top:32%;width:17%;height:14%;background:#4ecdc4"></div>
-<div style="left:6%;top:52%;width:88%;font:1.15cqw/1 'Space Mono';color:#f7f4eb">ALPHA · Q2 2027 &nbsp;&nbsp;&nbsp; BETA · Q4 2027 &nbsp;&nbsp;&nbsp; CERT · Q1 2028 &nbsp;&nbsp;&nbsp; LAUNCH</div>
+<div style="left:6%;top:40%;width:20%;height:14%;background:#4ecdc4"></div>
+<div style="left:27%;top:40%;width:24%;height:14%;background:#ff5f6d"></div>
+<div style="left:52%;top:40%;width:24%;height:14%;background:#f7f4eb"></div>
+<div style="left:77%;top:40%;width:17%;height:14%;background:#4ecdc4"></div>
+<div style="left:6%;top:58%;width:20%;font:1.15cqw/1 'Space Mono';color:#f7f4eb;text-align:center">ALPHA · Q2 2027</div>
+<div style="left:27%;top:58%;width:24%;font:1.15cqw/1 'Space Mono';color:#f7f4eb;text-align:center">BETA · Q4 2027</div>
+<div style="left:52%;top:58%;width:24%;font:1.15cqw/1 'Space Mono';color:#f7f4eb;text-align:center">CERT · Q1 2028</div>
+<div style="left:77%;top:58%;width:17%;font:1.15cqw/1 'Space Mono';color:#f7f4eb;text-align:center">LAUNCH</div>
 </div>`
       },
       {
@@ -996,7 +1011,9 @@ export const PRESENTATION_DECKS_EXTRA_53_62: PresentationDeck10[] = [
 <div style="left:6%;top:32%;width:40%;height:18%;background:#232d26"></div>
 <div style="left:47%;top:32%;width:28%;height:18%;background:#9c6f44"></div>
 <div style="left:76%;top:32%;width:18%;height:18%;background:#ebe8e0"></div>
-<div style="left:6%;top:55%;width:88%;font:1.15cqw/1 'Space Mono';color:#232d26">INDUSTRIAL 46% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; CONVENIENCE 32% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; RESIDENTIAL 22%</div>
+<div style="left:6%;top:55%;width:40%;font:1.15cqw/1 'Space Mono';color:#232d26;text-align:center">INDUSTRIAL 46%</div>
+<div style="left:47%;top:55%;width:28%;font:1.15cqw/1 'Space Mono';color:#232d26;text-align:center">CONVENIENCE 32%</div>
+<div style="left:76%;top:55%;width:18%;font:1.15cqw/1 'Space Mono';color:#232d26;text-align:center">RESIDENTIAL 22%</div>
 </div>`
       },
       {
@@ -1151,9 +1168,12 @@ export const PRESENTATION_DECKS_EXTRA_53_62: PresentationDeck10[] = [
         layoutLabel: "Guest Origin Mix",
         title: "International Demand",
         html: `<div class="s" style="background:#f4ede1">
-<div style="left:6%;top:28%;width:88%;height:14%;background:#3a4f38"></div>
-<div style="left:6%;top:28%;width:38%;height:14%;background:#b3542d"></div>
-<div style="left:6%;top:48%;width:88%;font:1.15cqw/1 'Space Mono';color:#1d241c">NORTH AMERICA 42% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; UK &amp; EUROPE 36% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; SADC &amp; OTHER 22%</div>
+<div style="left:6%;top:38%;width:36.5%;height:14%;background:#b3542d"></div>
+<div style="left:43%;top:38%;width:31%;height:14%;background:#3a4f38"></div>
+<div style="left:74.5%;top:38%;width:19.5%;height:14%;background:#1d241c"></div>
+<div style="left:6%;top:56%;width:36.5%;font:1.15cqw/1 'Space Mono';color:#1d241c;text-align:center">NORTH AMERICA 42%</div>
+<div style="left:43%;top:56%;width:31%;font:1.15cqw/1 'Space Mono';color:#1d241c;text-align:center">UK &amp; EUROPE 36%</div>
+<div style="left:74.5%;top:56%;width:19.5%;font:1.15cqw/1 'Space Mono';color:#1d241c;text-align:center">SADC &amp; OTHER 22%</div>
 </div>`
       },
       {
@@ -1279,7 +1299,9 @@ export const PRESENTATION_DECKS_EXTRA_53_62: PresentationDeck10[] = [
 <div style="left:6%;top:32%;width:52%;height:16%;background:#0a192f"></div>
 <div style="left:59%;top:32%;width:22%;height:16%;background:#38bdf8"></div>
 <div style="left:82%;top:32%;width:12%;height:16%;background:#f59e0b"></div>
-<div style="left:6%;top:54%;width:88%;font:1.15cqw/1 'Space Mono';color:#0a192f">FIBER CIVIL 58% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; RADIO 5G 26% &nbsp;&nbsp;&nbsp;&nbsp; POWER 16%</div>
+<div style="left:6%;top:54%;width:52%;font:1.15cqw/1 'Space Mono';color:#0a192f;text-align:center">FIBER CIVIL 58%</div>
+<div style="left:59%;top:54%;width:22%;font:1.15cqw/1 'Space Mono';color:#0a192f;text-align:center">RADIO 5G 26%</div>
+<div style="left:82%;top:54%;width:12%;font:1.1cqw/1 'Space Mono';color:#0a192f;text-align:center">POWER 16%</div>
 </div>`
       },
       {
