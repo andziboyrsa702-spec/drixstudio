@@ -130,6 +130,9 @@ export type PodcastAiDockProps = {
   onAnalyzeAudio: () => void;
   audioFingerprint: AudioFingerprint | null;
   audioRecommendations: string[];
+
+  // Optional Readiness pills rendered at the bottom of the right inspector
+  readinessSection?: React.ReactNode;
 };
 
 const TABS: ReadonlyArray<{ id: PodcastDockTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -147,9 +150,9 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
   const totalSkipSec = props.skipRanges.reduce((acc, s) => acc + Math.max(0, s.end - s.start), 0);
 
   return (
-    <aside className="glass-panel flex flex-col overflow-hidden rounded-xl">
+    <aside className="glass-panel flex h-full min-h-0 flex-col overflow-hidden rounded-xl">
       {/* 5-Tab Engineering Switcher */}
-      <div className="grid grid-cols-5 gap-0.5 border-b border-white/[0.08] bg-white/[0.025] p-1">
+      <div className="grid shrink-0 grid-cols-5 gap-0.5 border-b border-white/[0.08] bg-white/[0.025] p-1.5">
         {TABS.map(tab => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -158,11 +161,11 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               key={tab.id}
               type="button"
               onClick={() => onTabChange(tab.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded py-1.5 text-[10px] font-medium cursor-pointer transition-colors ${
-                active ? "bg-white/[0.06] text-white" : "text-[#a1a1aa] hover:text-white"
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[10.5px] font-medium cursor-pointer transition-colors ${
+                active ? "bg-[#d11a2a]/24 text-white" : "text-[#a1a1aa] hover:bg-white/[0.05] hover:text-white"
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 ${active ? "text-[#ff453a]" : ""}`} />
+              <Icon className={`h-3.5 w-3.5 ${active ? "text-[#ff4d63]" : ""}`} />
               <span>{tab.label}</span>
             </button>
           );
@@ -170,7 +173,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
       </div>
 
       {/* Panel Body */}
-      <div className="flex-1 p-3 space-y-2.5 overflow-y-auto max-h-[600px]">
+      <div className="flex-1 space-y-2.5 overflow-y-auto p-3">
         {activeTab === "cuts" && (
           <>
             <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
@@ -853,6 +856,11 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
           </div>
         )}
       </div>
+      {props.readinessSection && (
+        <div className="shrink-0 border-t border-white/[0.08] bg-white/[0.02] p-3">
+          {props.readinessSection}
+        </div>
+      )}
     </aside>
   );
 }

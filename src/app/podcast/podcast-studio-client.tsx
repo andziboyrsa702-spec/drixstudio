@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
-  Camera,
   Check,
   Columns2,
   Copy,
@@ -167,10 +166,10 @@ type PersistedPodcastState = {
 };
 
 const DEFAULT_CAMERAS: PodcastCameraProfile[] = [
-  { slot: 1, label: "CAM A · Host", speakerName: "Host", speakerRole: "Lead Anchor", assetId: "", syncOffsetMs: 0, color: "#ed1c2b" },
-  { slot: 2, label: "CAM B · Guest", speakerName: "Guest", speakerRole: "Featured Guest", assetId: "", syncOffsetMs: 0, color: "#c91522" },
-  { slot: 3, label: "CAM C · Wide", speakerName: "Studio Wide", speakerRole: "Two-Shot", assetId: "", syncOffsetMs: 0, color: "#16a34a" },
-  { slot: 4, label: "CAM D · Extra", speakerName: "Co-Host / Screen", speakerRole: "Angle 4", assetId: "", syncOffsetMs: 0, color: "#d97706" }
+  { slot: 1, label: "CAM A · Host", speakerName: "Host", speakerRole: "Lead Anchor", assetId: "", syncOffsetMs: 0, color: "#ff4d63" },
+  { slot: 2, label: "CAM B · Guest", speakerName: "Guest", speakerRole: "Featured Guest", assetId: "", syncOffsetMs: 0, color: "#6b95ff" },
+  { slot: 3, label: "CAM C · Studio Wide", speakerName: "Studio Wide", speakerRole: "Two-Shot", assetId: "", syncOffsetMs: 0, color: "#3fbf74" },
+  { slot: 4, label: "CAM D · Co-Host", speakerName: "Co-Host / Screen", speakerRole: "Angle 4", assetId: "", syncOffsetMs: 0, color: "#e9a21b" }
 ];
 
 const MAX_BROWSER_AUDIO_BYTES = 220 * 1024 * 1024;
@@ -2096,132 +2095,152 @@ export function PodcastStudioClient({
         onChange={e => void handleQuickUpload(e.target.files?.[0] ?? null)}
       />
 
-      {/* Compact Broadcast Toolbar */}
-      <div className="glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={projectId}
-            onChange={e => setProjectId(e.target.value)}
-            aria-label="Project"
-            className="h-8 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-[#f5f5f7]"
-          >
-            {projects.length ? projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>) : <option value="">No projects</option>}
-          </select>
+      {/* Unified 2-Row DRIX Podcast Studio Header */}
+      <div className="glass-panel overflow-hidden rounded-xl">
+        {/* Row 1: Show Selector & Layout Switcher */}
+        <div className="flex h-12 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-3.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={projectId}
+              onChange={e => setProjectId(e.target.value)}
+              aria-label="Show"
+              className="h-8 min-w-[156px] rounded-[9px] border border-white/[0.12] bg-black/35 px-2.5 text-[12px] font-medium text-[#f5f5f7] outline-none focus:border-[#ff4d63]/55"
+            >
+              {projects.length ? projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>) : <option value="">No projects</option>}
+            </select>
 
-          <div className="flex items-center rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-0.5 text-[11.5px]">
-            {(
-              [
-                { id: "active", label: "Speaker", icon: UserCheck, hint: "F" },
-                { id: "split", label: "2-Up", icon: Columns2, hint: "S" },
-                { id: "pip", label: "PiP", icon: PictureInPicture2, hint: "P" }
-              ] as const
-            ).map(mode => {
-              const Icon = mode.icon;
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  title={`${mode.label} (${mode.hint})`}
-                  onClick={() => setLayoutMode(mode.id)}
-                  className={`inline-flex items-center gap-1 rounded px-2 py-1 cursor-pointer ${
-                    layoutMode === mode.id ? "bg-[rgba(255,255,255,0.11)] font-medium text-white" : "text-[#a1a1aa] hover:text-white"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {mode.label}
-                </button>
-              );
-            })}
+            <div className="flex items-center gap-0.5 rounded-[11px] bg-black/35 p-0.5 ring-1 ring-white/[0.08]">
+              {(
+                [
+                  { id: "active", label: "Speaker", icon: UserCheck, hint: "F" },
+                  { id: "split", label: "2-Up", icon: Columns2, hint: "S" },
+                  { id: "pip", label: "PiP", icon: PictureInPicture2, hint: "P" }
+                ] as const
+              ).map(mode => {
+                const Icon = mode.icon;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    title={`${mode.label} (${mode.hint})`}
+                    onClick={() => setLayoutMode(mode.id)}
+                    className={`inline-flex h-[30px] items-center gap-1.5 rounded-[8px] px-2.5 text-[11.5px] font-medium transition cursor-pointer ${
+                      layoutMode === mode.id ? "bg-white/[0.14] text-white" : "text-[#a1a1aa] hover:text-white"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {mode.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => uploadInputRef.current?.click()}
-            disabled={uploading || !projectId}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-[rgba(255,255,255,0.07)] disabled:opacity-40 cursor-pointer"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            {uploading ? "Uploading…" : "Add Video"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (!guestPair) setGuestPair(createVdoNinjaPair());
-              setShowGuestModal(true);
-            }}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-[rgba(255,255,255,0.07)] cursor-pointer"
-          >
-            <UserPlus className="h-3.5 w-3.5 text-[#a1a1aa]" />
-            Guest
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowRecorder(v => !v)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
-              isRecording
-                ? "border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] text-[#ff453a] animate-pulse"
-                : showRecorder
-                  ? "border-[#ff3746]/50 bg-[rgba(18,18,24,0.58)] text-white"
-                  : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7] hover:bg-[rgba(255,255,255,0.07)]"
-            }`}
-          >
-            <Mic className="h-3.5 w-3.5" />
-            {isRecording ? `REC ${formatTimecode(recordElapsedSec, 30)}` : "Record"}
-          </button>
+          <div className="flex items-center gap-2 text-[11px] text-[#a1a1aa]">
+            <span className="hidden max-w-[320px] truncate lg:inline">{status}</span>
+            {cloudSyncState !== "idle" && (
+              <span className={`rounded-full border px-2 py-0.5 text-[10px] ${cloudSyncState === "synced" ? "border-[#30d158]/35 bg-[#30d158]/10 text-[#7ee2a8]" : "border-white/[0.12] bg-white/[0.04] text-[#a1a1aa]"}`}>
+                {cloudSyncState === "synced" ? "Cloud Synced" : cloudSyncState === "saving" ? "Syncing…" : "Local Saved"}
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            disabled={autoPiloting || !activeVideoAsset}
-            onClick={() => void handleRunAutoPilot()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[rgba(255,255,255,0.07)] border border-white/[0.13] px-2.5 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.11)] disabled:opacity-40 cursor-pointer"
-          >
-            <Activity className="h-3.5 w-3.5" />
-            {autoPiloting ? "Preparing…" : "Prepare Episode"}
-          </button>
-          <button
-            type="button"
-            disabled={detectingFaces || !activeVideoAsset}
-            onClick={() => void handleRunAiFaceDetection()}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(24,24,30,0.58)] px-2.5 text-[11.5px] font-semibold text-[#f5f5f7] hover:text-white disabled:opacity-40 cursor-pointer"
-          >
-            <UserCheck className="h-3.5 w-3.5" />
-            {detectingFaces ? "Scanning…" : "Face Focus"}
-          </button>
-          <button
-            type="button"
-            disabled={autoSwitching || !projectVideos.length}
-            onClick={() => void runVoiceActivityAutoSwitch()}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11.5px] font-medium text-white hover:border-white/[0.20] disabled:opacity-40 cursor-pointer"
-          >
-            <Activity className="h-3.5 w-3.5 text-[#a1a1aa]" />
-            {autoSwitching ? "Analyzing…" : "Auto-Switch"}
-          </button>
-          <button
-            type="button"
-            disabled={exportingMp4 || !projectVideos.length}
-            onClick={() => setShowExportBar(v => !v)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-semibold cursor-pointer disabled:opacity-40 ${
-              showExportBar
-                ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
-                : "border-white/[0.13] bg-[rgba(48,209,88,0.16)] text-[#f5f5f7] hover:text-white"
-            }`}
-          >
-            <Download className="h-3.5 w-3.5" />
-            {exportingMp4 ? "Rendering MP4…" : "Export MP4"}
-          </button>
-          <button
-            type="button"
-            disabled={saving || !projectVideos.length}
-            onClick={() => void sendToVideoEditor()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-3 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saving ? "Saving…" : "Send to Editor"}
-          </button>
+        {/* Row 2: Capture & Production Actions */}
+        <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 px-3.5 py-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => uploadInputRef.current?.click()}
+              disabled={uploading || !projectId}
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.05] px-3 text-[12px] font-medium text-[#f5f5f7] hover:bg-white/[0.1] disabled:opacity-45 cursor-pointer"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              {uploading ? "Uploading…" : "Add Video"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!guestPair) setGuestPair(createVdoNinjaPair());
+                setShowGuestModal(true);
+              }}
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.05] px-3 text-[12px] font-medium text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Guest
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowRecorder(v => !v)}
+              className={`inline-flex h-[34px] items-center gap-1.5 rounded-[9px] px-3.5 text-[12px] font-semibold transition cursor-pointer ${
+                isRecording
+                  ? "bg-[#d11a2a] text-white ring-2 ring-[#ff4d63]/55 animate-pulse"
+                  : "bg-[#d11a2a] text-white hover:bg-[#ff3746]"
+              }`}
+            >
+              <Mic className="h-3.5 w-3.5" />
+              {isRecording ? `REC ${formatTimecode(recordElapsedSec, 30)}` : "Record"}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={autoPiloting || !activeVideoAsset}
+              title={!activeVideoAsset ? "Assign a camera first" : "Transcribe, detect faces, cut & generate notes"}
+              onClick={() => void handleRunAutoPilot()}
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.11] bg-white/[0.04] px-3 text-[12px] font-medium text-[#f5f5f7] hover:bg-white/[0.09] disabled:opacity-45 cursor-pointer"
+            >
+              <Activity className="h-3.5 w-3.5" />
+              {autoPiloting ? "Preparing…" : "Prepare Episode"}
+            </button>
+            <button
+              type="button"
+              disabled={detectingFaces || !activeVideoAsset}
+              title={!activeVideoAsset ? "Assign a camera first" : "Detect & lock speaker faces"}
+              onClick={() => void handleRunAiFaceDetection()}
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.11] bg-white/[0.04] px-3 text-[12px] font-medium text-[#f5f5f7] hover:bg-white/[0.09] disabled:opacity-45 cursor-pointer"
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              {detectingFaces ? "Scanning…" : "Face Focus"}
+            </button>
+            <button
+              type="button"
+              disabled={autoSwitching || !projectVideos.length}
+              title={!projectVideos.length ? "Assign cameras first" : "Auto-cut by voice activity"}
+              onClick={() => void runVoiceActivityAutoSwitch()}
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.11] bg-white/[0.04] px-3 text-[12px] font-medium text-[#f5f5f7] hover:bg-white/[0.09] disabled:opacity-45 cursor-pointer"
+            >
+              <Activity className="h-3.5 w-3.5" />
+              {autoSwitching ? "Analyzing…" : "Auto-Switch"}
+            </button>
+            <button
+              type="button"
+              disabled={exportingMp4 || !projectVideos.length}
+              title={!projectVideos.length ? "Add footage first" : "Export MP4 / Audiogram / Audio"}
+              onClick={() => setShowExportBar(v => !v)}
+              className={`inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border px-3 text-[12px] font-medium disabled:opacity-45 cursor-pointer ${
+                showExportBar
+                  ? "border-[#30d158]/50 bg-[#30d158]/15 text-[#7ee2a8]"
+                  : "border-white/[0.11] bg-white/[0.04] text-[#f5f5f7] hover:bg-white/[0.09]"
+              }`}
+            >
+              <Download className="h-3.5 w-3.5" />
+              {exportingMp4 ? "Rendering MP4…" : "Export MP4"}
+            </button>
+            <button
+              type="button"
+              disabled={saving || !projectVideos.length}
+              title={!projectVideos.length ? "Add footage first" : "Save cut list & open in Video Editor"}
+              onClick={() => void sendToVideoEditor()}
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.06] px-3 text-[12px] font-medium text-white hover:bg-white/[0.12] disabled:opacity-45 cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {saving ? "Saving…" : "Send to Editor"}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -2396,56 +2415,7 @@ export function PodcastStudioClient({
         </div>
       )}
 
-      {/* Episode Readiness Strip — answers "what is needed before publishing?" */}
-      <div className="glass-panel flex flex-wrap items-center gap-1.5 rounded-xl px-3.5 py-2 text-[10.5px]">
-        <span className="mr-1 font-semibold uppercase tracking-[0.08em] text-[#71717a]">Readiness</span>
-        <button
-          type="button"
-          onClick={() => setDockTab("cuts")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${assignedCamCount > 0 ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}
-        >
-          {assignedCamCount}/4 Cameras
-        </button>
-        <button
-          type="button"
-          onClick={() => setDockTab("faces")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${detectedFaces.length > 0 && faceCropMode !== "off" ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}
-        >
-          {detectedFaces.length > 0 ? `Face Lock: ${faceCropMode === "off" ? "Paused" : "ON"} (${detectedFaces.length})` : "No Face Locks"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setDockTab("transcript")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${transcript.length > 0 ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}
-        >
-          {transcript.length > 0 ? `Transcript · ${skipRanges.length} skips` : "Not Transcribed"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setDockTab("audio")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${audioFingerprint ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}
-        >
-          {audioFingerprint ? `Audio ${audioFingerprint.peakDbfs.toFixed(1)} dBFS` : "Audio Unchecked"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setDockTab("notes")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${showNotes ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}
-        >
-          {showNotes ? `${showNotes.viralClips.length} Highlight Clips Ready` : "Show Notes Needed"}
-        </button>
-        {cloudSyncState !== "idle" && (
-          <span
-            className={`ml-auto rounded-full border px-2 py-0.5 text-[10px] ${
-              cloudSyncState === "synced"
-                ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
-                : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"
-            }`}
-          >
-            {cloudSyncState === "synced" ? "Cloud Synced" : cloudSyncState === "saving" ? "Syncing…" : "Local Saved"}
-          </span>
-        )}
-      </div>
+      {/* Live Readiness Pills moved cleanly into right inspector footer */}
 
       {/* Collapsible In-Studio Recorder */}
       {showRecorder && (
@@ -2489,11 +2459,101 @@ export function PodcastStudioClient({
         </section>
       )}
 
-      {/* Main Two-Column Workspace */}
-      <div className="grid gap-2.5 xl:grid-cols-[minmax(0,1fr)_370px]">
-        <div className="min-w-0 space-y-2.5">
+      {/* 3-Column DRIX Podcast Studio Workspace */}
+      <div className="grid min-h-[560px] gap-2.5 xl:grid-cols-[236px_minmax(0,1fr)_268px]">
+        {/* Left Rail: Compact CAM A–D Cards */}
+        <aside className="glass-panel flex flex-col gap-1.5 overflow-y-auto rounded-xl p-2.5">
+          {cameras.map(cam => {
+            const isLive = activeSlot === cam.slot;
+            const isSecondary = layoutMode !== "active" && secondarySlot === cam.slot && Boolean(cam.assetId);
+            return (
+              <div
+                key={cam.slot}
+                style={isLive ? { borderColor: "#ff3b50" } : undefined}
+                className={`flex flex-col gap-1.5 rounded-[12px] border p-2 transition-colors ${
+                  isLive
+                    ? "bg-[#1f1316]/90"
+                    : isSecondary
+                      ? "border-white/[0.18] bg-white/[0.04]"
+                      : "border-white/[0.09] bg-black/25"
+                }`}
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: cam.color }} />
+                  <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-white">{cam.label}</span>
+                  <button
+                    type="button"
+                    onClick={() => switchCamera(cam.slot)}
+                    disabled={!cam.assetId}
+                    className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium transition cursor-pointer disabled:opacity-40 ${
+                      isLive ? "text-white" : "text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white"
+                    }`}
+                  >
+                    {isLive ? "LIVE" : `Cut ${cam.slot}`}
+                  </button>
+                </div>
+                <select
+                  value={cam.assetId}
+                  onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, assetId: e.target.value } : c)))}
+                  aria-label={`${cam.label} source`}
+                  className="h-7 w-full rounded-[8px] border border-white/[0.11] bg-black/40 px-2 text-[11px] text-[#f5f5f7] outline-none focus:border-[#ff4d63]/55"
+                >
+                  <option value="">Unassigned</option>
+                  {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                </select>
+                <div className="grid grid-cols-2 gap-1">
+                  <input
+                    value={cam.speakerName}
+                    onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerName: e.target.value } : c)))}
+                    aria-label={`${cam.label} speaker name`}
+                    placeholder="Name"
+                    className="h-7 w-full min-w-0 rounded-[8px] border border-white/[0.11] bg-black/40 px-2 text-[11px] text-white outline-none focus:border-[#ff4d63]/55"
+                  />
+                  <input
+                    value={cam.speakerRole}
+                    onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerRole: e.target.value } : c)))}
+                    aria-label={`${cam.label} role`}
+                    placeholder="Role"
+                    className="h-7 w-full min-w-0 rounded-[8px] border border-white/[0.11] bg-black/40 px-2 text-[10.5px] text-[#a1a1aa] outline-none focus:border-[#ff4d63]/55"
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[10.5px] text-[#a1a1aa]">
+                  <span>Sync (ms)</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs - 50 } : c)))}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-[7px] border border-white/[0.11] bg-white/[0.04] text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"
+                      aria-label={`Decrease ${cam.label} sync`}
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      step={25}
+                      value={cam.syncOffsetMs}
+                      onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: Number(e.target.value) || 0 } : c)))}
+                      className="h-6 w-11 rounded-[7px] border border-white/[0.09] bg-black/35 px-1 text-center font-mono text-[10.5px] text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs + 50 } : c)))}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-[7px] border border-white/[0.11] bg-white/[0.04] text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"
+                      aria-label={`Increase ${cam.label} sync`}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </aside>
+
+        {/* Center Stage: Program Monitor + Transport + Timeline + Auto-Switch Bar */}
+        <div className="flex min-w-0 flex-col gap-2.5">
           {/* Program Monitor + Transport + Visual Timeline */}
-          <section className="glass-panel rounded-xl p-3">
+          <section className="glass-panel flex flex-1 flex-col gap-2.5 rounded-xl p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#a1a1aa]">
               <span className="flex flex-wrap items-center gap-2 font-medium text-white">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeCamera.color }} />
@@ -2599,15 +2659,13 @@ export function PodcastStudioClient({
                     </>
                   )
                 ) : (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-[#a1a1aa] px-4">
-                    <Mic2 className="h-7 w-7 text-[#71717a]" />
-                    <p className="text-[13px] font-medium text-[#f5f5f7]">No camera footage assigned</p>
-                    <div className="flex flex-wrap justify-center items-center gap-2 text-[12px]">
-                      <button type="button" onClick={() => uploadInputRef.current?.click()} className="text-white underline cursor-pointer">Upload video</button>
-                      <span className="text-[#71717a]">·</span>
-                      <button type="button" onClick={() => setShowRecorder(true)} className="text-[#ff453a] underline cursor-pointer">Record here</button>
-                      <span className="text-[#71717a]">·</span>
-                      <Link href="/media" className="text-[#f5f5f7] underline">Media Library</Link>
+                  <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2.5 px-4 text-center text-[#a1a1aa]">
+                    <Mic2 className="h-8 w-8 text-[#71717a]" />
+                    <p className="text-[14px] font-semibold text-[#f5f5f7]">No camera footage assigned</p>
+                    <div className="flex flex-wrap items-center justify-center gap-2 text-[12px]">
+                      <button type="button" onClick={() => uploadInputRef.current?.click()} className="inline-flex h-[34px] items-center rounded-[9px] border border-white/[0.12] bg-white/[0.06] px-3 font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer">Upload video</button>
+                      <button type="button" onClick={() => setShowRecorder(true)} className="inline-flex h-[34px] items-center rounded-[9px] bg-[#d11a2a] px-3.5 font-semibold text-white hover:bg-[#ff3746] cursor-pointer">Record here</button>
+                      <Link href="/media" className="inline-flex h-[34px] items-center rounded-[9px] border border-white/[0.12] bg-white/[0.06] px-3 font-medium text-[#f5f5f7] hover:bg-white/[0.12]">Media Library</Link>
                     </div>
                   </div>
                 )}
@@ -2742,88 +2800,46 @@ export function PodcastStudioClient({
               </div>
               <p className="truncate text-[11px] text-[#a1a1aa]">{status}</p>
             </div>
-          </section>
 
-          {/* 4-Camera Deck */}
-          <section className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {cameras.map(cam => {
-              const isLive = activeSlot === cam.slot;
-              const isSecondary = layoutMode !== "active" && secondarySlot === cam.slot && Boolean(cam.assetId);
-              return (
-                <div
-                  key={cam.slot}
-                  style={isLive ? { borderColor: cam.color } : undefined}
-                  className={`rounded-md border p-2.5 transition-colors ${isLive ? "bg-[rgba(18,18,24,0.58)]" : isSecondary ? "border-white/[0.13] bg-[rgba(8,8,12,0.68)]" : "border-[var(--hairline-strong)] bg-[var(--surface)]"}`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="inline-flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold text-white">
-                      <Camera className="h-3.5 w-3.5 shrink-0" style={{ color: cam.color }} />
-                      <span className="truncate">{cam.label}</span>
-                    </span>
-                    <button type="button" onClick={() => switchCamera(cam.slot)} disabled={!cam.assetId} style={isLive ? { backgroundColor: cam.color } : undefined} className={`shrink-0 rounded px-2 py-0.5 text-[9.5px] font-semibold cursor-pointer disabled:opacity-35 ${isLive ? "text-white" : "border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7] hover:text-white"}`}>
-                      {isLive ? "LIVE" : `CUT ${cam.slot}`}
-                    </button>
-                  </div>
-                  <div className="mt-2 space-y-1.5">
-                    <select value={cam.assetId} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, assetId: e.target.value } : c)))} aria-label={`${cam.label} video`} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-[#f5f5f7]">
-                      <option value="">Unassigned</option>
-                      {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-                    </select>
-                    <div className="grid grid-cols-2 gap-1">
-                      <input value={cam.speakerName} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerName: e.target.value } : c)))} placeholder="Speaker" className="h-6 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[11px] text-white" />
-                      <input value={cam.speakerRole} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerRole: e.target.value } : c)))} placeholder="Role" className="h-6 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10.5px] text-[#a1a1aa]" />
-                    </div>
-                    <div className="flex items-center justify-between gap-1 text-[10.5px] text-[#a1a1aa]">
-                      <span>Sync (ms)</span>
-                      <div className="flex items-center gap-0.5">
-                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs - 50 } : c)))} className="h-5 w-5 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] text-[10px] text-[#f5f5f7] cursor-pointer">-</button>
-                        <input type="number" step={25} value={cam.syncOffsetMs} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: Number(e.target.value) || 0 } : c)))} className="h-5 w-14 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1 text-center tabular-nums text-[10.5px] text-white" />
-                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs + 50 } : c)))} className="h-5 w-5 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] text-[10px] text-[#f5f5f7] cursor-pointer">+</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </section>
-
-          {/* Auto-Switch Tuning & Intro/Outro */}
-          <section className="glass-panel grid gap-3 rounded-xl p-3.5 md:grid-cols-2 lg:grid-cols-4">
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#a1a1aa]">Episode intro clip</span>
-              <select value={introAssetId} onChange={e => setIntroAssetId(e.target.value)} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
-                <option value="">None</option>
-                {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#a1a1aa]">Episode outro clip</span>
-              <select value={outroAssetId} onChange={e => setOutroAssetId(e.target.value)} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
-                <option value="">None</option>
-                {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#a1a1aa]">Min shot / Silence gate</span>
-              <div className="flex gap-1.5">
-                <select value={minShotSec} onChange={e => setMinShotSec(Number(e.target.value))} className="h-7 flex-1 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
+            {/* Compact Auto-Switch Tuning & Intro/Outro Row */}
+            <div className="grid gap-2 border-t border-white/[0.08] pt-2.5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_0.75fr_0.8fr_auto]">
+              <label className="flex flex-col gap-1 text-[10.5px] text-[#a1a1aa]">
+                <span>Intro clip</span>
+                <select value={introAssetId} onChange={e => setIntroAssetId(e.target.value)} className="h-[34px] w-full rounded-[9px] border border-white/[0.11] bg-black/35 px-2 text-[11.5px] text-white outline-none focus:border-[#ff4d63]/55">
+                  <option value="">None</option>
+                  {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-[10.5px] text-[#a1a1aa]">
+                <span>Outro clip</span>
+                <select value={outroAssetId} onChange={e => setOutroAssetId(e.target.value)} className="h-[34px] w-full rounded-[9px] border border-white/[0.11] bg-black/35 px-2 text-[11.5px] text-white outline-none focus:border-[#ff4d63]/55">
+                  <option value="">None</option>
+                  {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-[10.5px] text-[#a1a1aa]">
+                <span>Min shot</span>
+                <select value={minShotSec} onChange={e => setMinShotSec(Number(e.target.value))} className="h-[34px] w-full rounded-[9px] border border-white/[0.11] bg-black/35 px-2 text-[11.5px] text-white outline-none focus:border-[#ff4d63]/55">
                   <option value={1.5}>1.5s</option>
                   <option value={2}>2s</option>
                   <option value={3}>3s</option>
                   <option value={5}>5s</option>
                   <option value={8}>8s</option>
                 </select>
-                <select value={silenceThreshold} onChange={e => setSilenceThreshold(Number(e.target.value))} aria-label="Noise gate threshold" className="h-7 flex-1 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
+              </label>
+              <label className="flex flex-col gap-1 text-[10.5px] text-[#a1a1aa]">
+                <span>Silence gate</span>
+                <select value={silenceThreshold} onChange={e => setSilenceThreshold(Number(e.target.value))} aria-label="Noise gate threshold" className="h-[34px] w-full rounded-[9px] border border-white/[0.11] bg-black/35 px-2 text-[11.5px] text-white outline-none focus:border-[#ff4d63]/55">
                   <option value={0.015}>Sensitive</option>
                   <option value={0.03}>Normal</option>
                   <option value={0.06}>Strict</option>
                 </select>
-              </div>
-            </label>
-            <label className="flex h-7 items-center gap-2 self-end rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7] cursor-pointer">
-              <input type="checkbox" checked={crosstalkToWide} onChange={e => setCrosstalkToWide(e.target.checked)} className="accent-[#a1a1aa]" />
-              <span className="truncate">Wide shot on crosstalk (CAM C)</span>
-            </label>
+              </label>
+              <label className="flex h-[34px] items-center gap-2 self-end whitespace-nowrap px-1 text-[11.5px] text-[#f5f5f7] cursor-pointer">
+                <input type="checkbox" checked={crosstalkToWide} onChange={e => setCrosstalkToWide(e.target.checked)} className="accent-[#d11a2a]" />
+                <span>Wide on crosstalk</span>
+              </label>
+            </div>
           </section>
         </div>
 
@@ -2924,6 +2940,48 @@ export function PodcastStudioClient({
           onAnalyzeAudio={() => void handleAnalyzeAudio()}
           audioFingerprint={audioFingerprint}
           audioRecommendations={audioRecommendations}
+          readinessSection={
+            <div className="space-y-2">
+              <div className="text-[12.5px] font-semibold text-white">Readiness</div>
+              <div className="flex flex-wrap gap-1.5 text-[10.5px]">
+                <button
+                  type="button"
+                  onClick={() => setDockTab("cuts")}
+                  className={`rounded-full border px-2.5 py-1 transition cursor-pointer ${assignedCamCount > 0 ? "border-[#30d158]/40 bg-[#30d158]/10 text-[#7ee2a8]" : "border-white/[0.12] bg-white/[0.03] text-[#d4d4d8]"}`}
+                >
+                  {assignedCamCount}/4 Cameras
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDockTab("faces")}
+                  className={`rounded-full border px-2.5 py-1 transition cursor-pointer ${detectedFaces.length > 0 && faceCropMode !== "off" ? "border-[#30d158]/40 bg-[#30d158]/10 text-[#7ee2a8]" : "border-white/[0.12] bg-white/[0.03] text-[#d4d4d8]"}`}
+                >
+                  {detectedFaces.length > 0 ? `Faces (${detectedFaces.length})` : "No Face Locks"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDockTab("transcript")}
+                  className={`rounded-full border px-2.5 py-1 transition cursor-pointer ${transcript.length > 0 ? "border-[#30d158]/40 bg-[#30d158]/10 text-[#7ee2a8]" : "border-white/[0.12] bg-white/[0.03] text-[#d4d4d8]"}`}
+                >
+                  {transcript.length > 0 ? `Transcript · ${skipRanges.length} skips` : "Not Transcribed"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDockTab("audio")}
+                  className={`rounded-full border px-2.5 py-1 transition cursor-pointer ${audioFingerprint ? "border-[#30d158]/40 bg-[#30d158]/10 text-[#7ee2a8]" : "border-white/[0.12] bg-white/[0.03] text-[#d4d4d8]"}`}
+                >
+                  {audioFingerprint ? `Audio ${audioFingerprint.peakDbfs.toFixed(1)} dBFS` : "Audio Unchecked"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDockTab("notes")}
+                  className={`rounded-full border px-2.5 py-1 transition cursor-pointer ${showNotes ? "border-[#30d158]/40 bg-[#30d158]/10 text-[#7ee2a8]" : "border-white/[0.12] bg-white/[0.03] text-[#d4d4d8]"}`}
+                >
+                  {showNotes ? `${showNotes.viralClips.length} Clips Ready` : "Show Notes Needed"}
+                </button>
+              </div>
+            </div>
+          }
         />
       </div>
 
