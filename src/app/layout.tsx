@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { DRIX_ALL_TEMPLATE_GOOGLE_FONTS_URL } from "@/lib/template-replacement-policy";
+import { TemplateFontsLoader } from "@/components/template-fonts-loader";
 import { getSiteUrl } from "@/lib/site-config";
 import "./globals.css";
 
@@ -49,12 +49,9 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link rel="stylesheet" href="/fonts/display-fonts.css" />
-        <link
-          rel="stylesheet"
-          href={DRIX_ALL_TEMPLATE_GOOGLE_FONTS_URL}
-        />
       </head>
       <body className="relative min-h-screen overflow-x-hidden bg-[#060608] text-[#f5f5f7] antialiased selection:bg-[#ff3746]/30 selection:text-white">
+        <TemplateFontsLoader />
         <div className="drix-ambient-bg" aria-hidden="true" />
         <div className="drix-ambient-orb-top" aria-hidden="true" />
         <div className="drix-grain-overlay" aria-hidden="true" />

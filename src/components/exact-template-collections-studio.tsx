@@ -185,7 +185,7 @@ function useScaledBox(width: number, height: number, rebindKey?: string) {
 
 function ensureFontsAndStyles() {
   if (typeof document === "undefined") return;
-  const fontId = "drix-all-template-fonts";
+  const fontId = "drix-template-google-fonts";
   if (!document.getElementById(fontId)) {
     const link = document.createElement("link");
     link.id = fontId;

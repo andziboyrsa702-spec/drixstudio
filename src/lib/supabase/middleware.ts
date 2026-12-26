@@ -51,7 +51,8 @@ export async function updateSession(request: NextRequest, forwardedHeaders?: Hea
       });
   }
   const pathname = request.nextUrl.pathname;
-  if (user && !pathname.startsWith("/auth/mfa") && !pathname.startsWith("/auth/callback")) {
+  const hasVerifiedMfa = Array.isArray(user?.factors) && user.factors.some(f => f.status === "verified");
+  if (user && hasVerifiedMfa && !pathname.startsWith("/auth/mfa") && !pathname.startsWith("/auth/callback")) {
     const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     const requiresChallenge = assurance?.nextLevel === "aal2" && assurance.currentLevel !== "aal2";
     if (requiresChallenge) {

@@ -443,6 +443,7 @@ export function TemplatesClient() {
             {heroPoster && (
               <Link
                 href={`/templates/graphics?mode=eventPosters&item=${encodeURIComponent(heroPoster.id)}`}
+                prefetch={false}
                 title={`Open ${heroPoster.fullLabel}`}
                 className="group relative flex h-[280px] items-center justify-center overflow-hidden rounded-[16px] bg-[#c41e2a] shadow-[0_18px_48px_rgba(0,0,0,0.45)] ring-1 ring-white/[0.10] transition hover:ring-white/[0.3] sm:h-[300px]"
               >
@@ -551,6 +552,7 @@ export function TemplatesClient() {
               <Link
                 key={item.id}
                 href={item.href}
+                prefetch={false}
                 className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
               >
                 <div className="relative aspect-video w-full overflow-hidden rounded-[10px] bg-[#120b0d]">
@@ -629,6 +631,7 @@ export function TemplatesClient() {
               <Link
                 key={item.id}
                 href={item.href}
+                prefetch={false}
                 className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
               >
                 <div className="relative aspect-video w-full overflow-hidden border-b border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
@@ -945,6 +948,7 @@ export function TemplatesClient() {
                 <Link
                   key={item.id}
                   href={`/templates/graphics?mode=eventPosters&item=${encodeURIComponent(item.id)}`}
+                  prefetch={false}
                   className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
                   <div className="relative flex h-[330px] items-center justify-center overflow-hidden rounded-[10px] bg-[#120b0d]">
@@ -991,6 +995,7 @@ export function TemplatesClient() {
                 <Link
                   key={item.id}
                   href={`/templates/graphics?mode=vector&artboard=${encodeURIComponent(item.id)}`}
+                  prefetch={false}
                   className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
                   <div className="relative flex h-[236px] items-center justify-center overflow-hidden rounded-[10px] bg-[#120b0d]">
@@ -1028,6 +1033,7 @@ export function TemplatesClient() {
                 <Link
                   key={item.id}
                   href={`/templates/graphics?mode=broadcast&item=${encodeURIComponent(item.id)}`}
+                  prefetch={false}
                   className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
                   <div className="relative overflow-hidden rounded-[10px]">
@@ -1071,6 +1077,7 @@ export function TemplatesClient() {
                 <Link
                   key={item.id}
                   href={`/templates/graphics?mode=church&item=${encodeURIComponent(item.id)}`}
+                  prefetch={false}
                   className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
                   <div className="relative flex h-[220px] items-center justify-center overflow-hidden rounded-[10px] bg-[#120b0d] p-2">
@@ -1084,6 +1091,7 @@ export function TemplatesClient() {
                 <Link
                   key={item.id}
                   href={`/templates/graphics?mode=sports&item=${encodeURIComponent(item.id)}`}
+                  prefetch={false}
                   className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
                   <div className="relative flex h-[220px] items-center justify-center overflow-hidden rounded-[10px] bg-[#120b0d] p-2">
@@ -1126,6 +1134,7 @@ export function TemplatesClient() {
                 <Link
                   key={deck.id}
                   href={`/templates/graphics?mode=presentations&item=${encodeURIComponent(deck.id)}`}
+                  prefetch={false}
                   className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
                   <div className="overflow-hidden rounded-[10px]">
@@ -1183,6 +1192,7 @@ export function TemplatesClient() {
                 <Link
                   key={`home-new-${item.id}`}
                   href={`/templates/graphics?mode=broadcast&item=${encodeURIComponent(item.id)}`}
+                  prefetch={false}
                   className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
                 >
                   <div className="relative overflow-hidden border-b border-white/[0.09]">
@@ -1201,6 +1211,7 @@ export function TemplatesClient() {
                 <Link
                   key={`home-new-${item.id}`}
                   href={`/templates/graphics?mode=sports&item=${encodeURIComponent(item.id)}`}
+                  prefetch={false}
                   className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
                 >
                   <div className="relative flex h-[220px] items-center justify-center overflow-hidden border-b border-white/[0.09] bg-black/35 p-2">
@@ -1219,6 +1230,7 @@ export function TemplatesClient() {
                 <Link
                   key={`home-new-${item.id}`}
                   href={`/templates/graphics?mode=church&item=${encodeURIComponent(item.id)}`}
+                  prefetch={false}
                   className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
                 >
                   <div className="relative flex h-[220px] items-center justify-center overflow-hidden border-b border-white/[0.09] bg-black/35 p-2">
@@ -1257,6 +1269,7 @@ export function TemplatesClient() {
               <Link
                 key={deck.id}
                 href={`/templates/graphics?mode=presentations&item=${encodeURIComponent(deck.id)}`}
+                prefetch={false}
                 className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
               >
                 <div className="grid grid-cols-2 gap-px border-b border-white/[0.09] bg-white/[0.08]">

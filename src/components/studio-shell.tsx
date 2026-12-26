@@ -183,7 +183,7 @@ export function StudioShell({
           isCompact ? "justify-center px-2" : "justify-between px-4"
         }`}
       >
-        <Link href="/" className="focus:outline-none" title="DRIX STUDIO Overview">
+        <Link href="/" prefetch={false} className="focus:outline-none" title="DRIX STUDIO Overview">
           <DrixWordmark compact={isCompact} />
         </Link>
         {!isCompact && (
@@ -237,6 +237,7 @@ export function StudioShell({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
                     title={item.label}
                     onClick={() => setMobileOpen(false)}
                     className={`relative flex min-h-9 items-center rounded-[10px] transition-all duration-150 ${

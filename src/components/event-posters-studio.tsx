@@ -56,10 +56,9 @@ const STORAGE_PREFIX = "drix_event_poster_v1:";
 
 function ensureEventPosterFonts() {
   if (typeof document === "undefined") return;
-  const id = "drix-event-posters-fonts";
-  if (document.getElementById(id)) return;
+  if (document.getElementById("drix-template-google-fonts") || document.getElementById("drix-event-posters-fonts")) return;
   const link = document.createElement("link");
-  link.id = id;
+  link.id = "drix-event-posters-fonts";
   link.rel = "stylesheet";
   link.href = EVENT_POSTERS_GOOGLE_FONTS_URL;
   document.head.appendChild(link);
