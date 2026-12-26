@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { DrixWordmark } from "@/components/studio-shell";
+import { DrixWordmark } from "@/components/drix-wordmark";
 import { updatePassword } from "@/app/auth/actions";
 
 type Props = { searchParams: Promise<{ error?: string }> };
@@ -17,7 +17,7 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--canvas)] text-[var(--ink-primary)]">
       <header className="flex h-16 items-center justify-between border-b border-[var(--hairline)] bg-[var(--rail)] px-6 sm:px-10">
-        <Link href="/">
+        <Link href="/" prefetch={false}>
           <DrixWordmark />
         </Link>
       </header>

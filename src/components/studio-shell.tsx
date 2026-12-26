@@ -30,6 +30,8 @@ import {
 } from "lucide-react";
 import { signOut } from "@/app/auth/actions";
 import { CommandPalette } from "./command-palette";
+import { DrixWordmark } from "./drix-wordmark";
+export { DrixWordmark };
 
 type NavItem = {
   href: string;
@@ -84,26 +86,6 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 const SIDEBAR_KEY = "drix_sidebar_collapsed_v1";
-
-export function DrixWordmark({ compact = false }: { compact?: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-2.5 select-none">
-      <img
-        src="/brand/drix-studio-icon.png"
-        alt=""
-        width={30}
-        height={30}
-        draggable={false}
-        className="h-[30px] w-[30px] shrink-0 object-contain"
-      />
-      {!compact && (
-        <span className="text-[13px] font-semibold tracking-[0.14em] text-[#f5f5f7]">
-          DRIX <span className="font-normal text-[#a1a1aa]">STUDIO</span>
-        </span>
-      )}
-    </span>
-  );
-}
 
 export function StudioShell({
   userEmail,
