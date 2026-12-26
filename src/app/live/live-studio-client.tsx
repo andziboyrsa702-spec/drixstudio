@@ -4410,11 +4410,14 @@ export function LiveStudioClient({
 
   return (
     <div className="fixed inset-0 z-50 flex h-screen w-screen flex-col gap-2 overflow-hidden bg-[#060608] p-2.5 text-[#f5f5f7]">
-      {/* Subtle Apple × Suno ambient dark background glow */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -left-[12%] -top-[18%] h-[58vw] w-[58vw] max-h-[820px] max-w-[820px] rounded-full bg-[radial-gradient(circle,rgba(209,26,42,0.16)_0%,rgba(6,6,8,0)_70%)] blur-[110px]" />
-        <div className="absolute -bottom-[20%] -right-[10%] h-[52vw] w-[52vw] max-h-[760px] max-w-[760px] rounded-full bg-[radial-gradient(circle,rgba(48,209,88,0.08)_0%,rgba(6,6,8,0)_72%)] blur-[110px]" />
-      </div>
+      {/* Subtle Apple × Suno ambient dark background glow (exact colors, zero GPU blur) */}
+      <div
+        className="pointer-events-none fixed inset-0 -z-10"
+        style={{
+          background:
+            "radial-gradient(58vw 58vw at 12% 10%, rgba(209,26,42,0.16) 0%, rgba(6,6,8,0) 70%), radial-gradient(52vw 52vw at 90% 92%, rgba(48,209,88,0.08) 0%, rgba(6,6,8,0) 72%), #060608"
+        }}
+      />
 
       {/* PERMANENT UNIFIED FULL-SCREEN LIVE STUDIO TOP BAR */}
       <header className="glass-panel flex h-11 shrink-0 items-center justify-between gap-2 rounded-xl px-2.5 sm:px-3">

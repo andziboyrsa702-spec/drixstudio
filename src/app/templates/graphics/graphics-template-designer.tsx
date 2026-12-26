@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -76,10 +77,30 @@ import { removeImageBackgroundToPng } from "@/lib/background-removal";
 import { DrixFontPicker } from "@/components/drix-font-picker";
 import { LiveGraphicCanvas, type CanvasBackdropMode, type CanvasRenderEngineMode } from "@/components/live-graphic-canvas";
 import { DesignElementsBrowser } from "@/components/design-elements-browser";
-import { DrixIntroStudio } from "@/components/drix-intro-studio";
-import { VectorArtboardStudio } from "@/components/vector-artboard-studio";
-import { ExactTemplateCollectionsStudio, type ExactCollectionKind } from "@/components/exact-template-collections-studio";
-import { EventPostersStudio } from "@/components/event-posters-studio";
+import type { ExactCollectionKind } from "@/components/exact-template-collections-studio";
+
+const StudioModeLoader = () => (
+  <div className="flex h-[68vh] w-full items-center justify-center rounded-xl border border-white/[0.08] bg-[#0b0b10] text-[12px] text-[#a1a1aa]">
+    Loading studio workspace…
+  </div>
+);
+
+const DrixIntroStudio = dynamic(
+  () => import("@/components/drix-intro-studio").then(m => m.DrixIntroStudio),
+  { ssr: false, loading: StudioModeLoader }
+);
+const VectorArtboardStudio = dynamic(
+  () => import("@/components/vector-artboard-studio").then(m => m.VectorArtboardStudio),
+  { ssr: false, loading: StudioModeLoader }
+);
+const ExactTemplateCollectionsStudio = dynamic(
+  () => import("@/components/exact-template-collections-studio").then(m => m.ExactTemplateCollectionsStudio),
+  { ssr: false, loading: StudioModeLoader }
+);
+const EventPostersStudio = dynamic(
+  () => import("@/components/event-posters-studio").then(m => m.EventPostersStudio),
+  { ssr: false, loading: StudioModeLoader }
+);
 import { isLegacyTemplateReplaced } from "@/lib/template-replacement-policy";
 import { StudioExportMenu } from "@/components/studio-export-menu";
 import { StudioViewMenu } from "@/components/studio-view-menu";

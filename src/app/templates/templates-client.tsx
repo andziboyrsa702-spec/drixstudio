@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -38,7 +39,17 @@ import {
 } from "@/lib/live-graphic-template";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 import { PRESENTATION_DECKS_22 } from "@/lib/presentation-decks-220";
-import { DrixIntroStudio } from "@/components/drix-intro-studio";
+const DrixIntroStudio = dynamic(
+  () => import("@/components/drix-intro-studio").then(m => m.DrixIntroStudio),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[56vh] w-full items-center justify-center rounded-xl border border-white/[0.08] bg-[#140e10] text-[12.5px] text-[#a3a8b5]">
+        Loading YouTube Intro Studio…
+      </div>
+    )
+  }
+);
 import { VectorArtboardPreview } from "@/components/vector-artboard-studio";
 import { VECTOR_ARTBOARD_CATALOG } from "@/lib/vector-artboard-catalog";
 import {
@@ -142,10 +153,16 @@ export function TemplatesClient() {
   const [globalQuery, setGlobalQuery] = useState("");
   const [libraryGroup, setLibraryGroup] = useState<"all" | UnifiedFormatGroup>("all");
   const libraryStats = useMemo(() => getUnifiedLibraryStats(), []);
-  const libraryCollections = useMemo(() => getMarketplaceCollections(), []);
+  const libraryCollections = useMemo(
+    () => (destination === "library" ? getMarketplaceCollections() : []),
+    [destination]
+  );
   const unifiedItems = useMemo(
-    () => searchMarketplace(globalQuery, { group: libraryGroup }),
-    [globalQuery, libraryGroup]
+    () =>
+      destination === "library" || globalQuery.trim().length > 0
+        ? searchMarketplace(globalQuery, { group: libraryGroup })
+        : [],
+    [destination, globalQuery, libraryGroup]
   );
 
   // Graphics filters

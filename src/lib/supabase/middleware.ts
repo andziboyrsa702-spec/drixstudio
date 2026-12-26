@@ -25,7 +25,31 @@ export async function updateSession(request: NextRequest, forwardedHeaders?: Hea
     }
   });
 
-  const { data: { user } } = await supabase.auth.getUser();
+  let user = null;
+  try {
+    const result = await supabase.auth.getUser();
+    if (result.error) {
+      const code = (result.error as { code?: string }).code ?? "";
+      if (code === "refresh_token_not_found" || /invalid refresh token|refresh token not found/i.test(result.error.message)) {
+        // Clear stale auth cookies once so subsequent requests stop retrying a dead token.
+        request.cookies
+          .getAll()
+          .filter(c => c.name.startsWith("sb-"))
+          .forEach(c => {
+            response.cookies.delete(c.name);
+          });
+      }
+    } else {
+      user = result.data.user;
+    }
+  } catch {
+    request.cookies
+      .getAll()
+      .filter(c => c.name.startsWith("sb-"))
+      .forEach(c => {
+        response.cookies.delete(c.name);
+      });
+  }
   const pathname = request.nextUrl.pathname;
   if (user && !pathname.startsWith("/auth/mfa") && !pathname.startsWith("/auth/callback")) {
     const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();

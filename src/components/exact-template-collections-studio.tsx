@@ -336,18 +336,24 @@ export function PresentationIdeaPreview({
   item,
   slide = "cover",
   slideHtmlOverride,
+  fixedWidth,
   className = ""
 }: {
   item: PresentationIdeaItem | PresentationDeck10;
   slide?: "cover" | "content";
   slideHtmlOverride?: string;
+  fixedWidth?: number;
   className?: string;
 }) {
   useEffect(ensureFontsAndStyles, []);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const [scale, setScale] = useState(0.25);
+  const [scale, setScale] = useState(fixedWidth ? fixedWidth / 1280 : 0.25);
 
   useEffect(() => {
+    if (fixedWidth) {
+      setScale(fixedWidth / 1280);
+      return;
+    }
     const el = wrapRef.current;
     if (!el) return;
     const update = () => {
@@ -359,7 +365,7 @@ export function PresentationIdeaPreview({
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [fixedWidth]);
 
   const html =
     slideHtmlOverride ??
@@ -502,6 +508,7 @@ export function ExactTemplateCollectionsStudio({
   const [sendingLive, setSendingLive] = useState(false);
   const [presentMode, setPresentMode] = useState(false);
   const [presDockView, setPresDockView] = useState<"themes" | "slides">("themes");
+  const [presDockLimit, setPresDockLimit] = useState(18);
   const [presSearchOpen, setPresSearchOpen] = useState(false);
   const [presExportOpen, setPresExportOpen] = useState(false);
   const [presAdvancedOpen, setPresAdvancedOpen] = useState(false);
@@ -1583,7 +1590,7 @@ export function ExactTemplateCollectionsStudio({
   );
 
   const presGlass =
-    "border border-white/[0.11] bg-[linear-gradient(180deg,rgba(26,26,33,0.74)_0%,rgba(12,12,16,0.74)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_16px_44px_rgba(0,0,0,0.48)] backdrop-blur-[30px] backdrop-saturate-[175%]";
+    "border border-white/[0.11] bg-[linear-gradient(180deg,rgba(26,26,33,0.74)_0%,rgba(12,12,16,0.74)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_16px_44px_rgba(0,0,0,0.48)] backdrop-blur-[14px]";
 
   const sharedModals = (
     <>
@@ -1754,11 +1761,14 @@ export function ExactTemplateCollectionsStudio({
           if (presExportOpen) setPresExportOpen(false);
         }}
       >
-        {/* Subtle DRIX × Suno ambient dark background glow */}
-        <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-          <div className="absolute -left-[12%] -top-[18%] h-[62vw] w-[62vw] max-h-[900px] max-w-[900px] rounded-full bg-[radial-gradient(circle,rgba(209,26,42,0.20)_0%,rgba(120,24,28,0.08)_42%,rgba(6,6,8,0)_72%)] blur-[110px]" />
-          <div className="absolute -bottom-[22%] -right-[10%] h-[58vw] w-[58vw] max-h-[820px] max-w-[820px] rounded-full bg-[radial-gradient(circle,rgba(45,48,78,0.22)_0%,rgba(20,20,30,0.08)_45%,rgba(6,6,8,0)_74%)] blur-[110px]" />
-        </div>
+        {/* Subtle DRIX × Suno ambient dark background glow (exact colors, zero GPU blur) */}
+        <div
+          className="pointer-events-none fixed inset-0 -z-10"
+          style={{
+            background:
+              "radial-gradient(62vw 62vw at 12% 10%, rgba(209,26,42,0.20) 0%, rgba(120,24,28,0.08) 42%, rgba(6,6,8,0) 72%), radial-gradient(58vw 58vw at 90% 92%, rgba(45,48,78,0.22) 0%, rgba(20,20,30,0.08) 45%, rgba(6,6,8,0) 74%), #060608"
+          }}
+        />
 
         {/* 1. TOP FLOATING GLASS PILL HEADER */}
         <header className="relative z-20 flex shrink-0 items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-[18px]">
@@ -2653,39 +2663,64 @@ export function ExactTemplateCollectionsStudio({
 
           <div className="flex gap-[18px] overflow-x-auto pb-1">
             {presDockView === "themes"
-              ? filteredDecks.map(deck => {
-                  const isActive = deck.id === activeDeck.id;
-                  const firstSlide = (savedBundle.decks[deck.id] ?? deck.slides)[0];
+              ? (() => {
+                  const list = q ? filteredDecks : filteredDecks.slice(0, presDockLimit);
+                  const visible =
+                    !q && !list.some(d => d.id === activeDeck.id)
+                      ? [activeDeck, ...list.slice(0, Math.max(0, presDockLimit - 1))]
+                      : list;
                   return (
-                    <button
-                      key={deck.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedDeckId(deck.id);
-                        setActiveSlideIdx(0);
-                        selectElement(null);
-                      }}
-                      className="flex w-[176px] shrink-0 flex-col gap-1.5 text-left transition cursor-pointer group"
-                    >
-                      <div
-                        className={`w-[176px] overflow-hidden rounded-[10px] transition ${
-                          isActive
-                            ? "ring-2 ring-[#ff3746] ring-offset-2 ring-offset-[#121216]"
-                            : "ring-1 ring-white/[0.10] group-hover:ring-white/[0.32]"
-                        }`}
-                      >
-                        <PresentationIdeaPreview
-                          item={deck}
-                          slideHtmlOverride={firstSlide?.html}
-                          className="w-[176px]"
-                        />
-                      </div>
-                      <span className={`truncate text-[12px] font-medium ${isActive ? "text-white" : "text-[#c7c7cc] group-hover:text-white"}`}>
-                        {deck.name}
-                      </span>
-                    </button>
+                    <>
+                      {visible.map(deck => {
+                        const isActive = deck.id === activeDeck.id;
+                        const firstSlide = (savedBundle.decks[deck.id] ?? deck.slides)[0];
+                        return (
+                          <button
+                            key={deck.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedDeckId(deck.id);
+                              setActiveSlideIdx(0);
+                              selectElement(null);
+                            }}
+                            className="flex w-[176px] shrink-0 flex-col gap-1.5 text-left transition cursor-pointer group"
+                          >
+                            <div
+                              className={`w-[176px] overflow-hidden rounded-[10px] transition ${
+                                isActive
+                                  ? "ring-2 ring-[#ff3746] ring-offset-2 ring-offset-[#121216]"
+                                  : "ring-1 ring-white/[0.10] group-hover:ring-white/[0.32]"
+                              }`}
+                            >
+                              <PresentationIdeaPreview
+                                item={deck}
+                                slideHtmlOverride={firstSlide?.html}
+                                fixedWidth={176}
+                                className="w-[176px]"
+                              />
+                            </div>
+                            <span className={`truncate text-[12px] font-medium ${isActive ? "text-white" : "text-[#c7c7cc] group-hover:text-white"}`}>
+                              {deck.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      {!q && filteredDecks.length > visible.length && (
+                        <button
+                          type="button"
+                          onClick={() => setPresDockLimit(l => l + 24)}
+                          className="flex w-[140px] shrink-0 flex-col gap-1.5 text-left transition cursor-pointer group"
+                        >
+                          <span className="flex h-[99px] w-[140px] flex-col items-center justify-center rounded-[10px] border border-white/[0.12] bg-white/[0.06] text-[12.5px] font-semibold text-[#e5e5ea] transition group-hover:bg-white/[0.12]">
+                            <span>Show more</span>
+                            <span className="mt-0.5 font-mono text-[10px] text-[#a1a1aa]">+{filteredDecks.length - visible.length} decks</span>
+                          </span>
+                          <span className="text-[12px] font-medium text-[#a1a1aa] group-hover:text-white">Load more</span>
+                        </button>
+                      )}
+                    </>
                   );
-                })
+                })()
               : activeDeckSlides.map((sl, idx) => {
                   const isActive = idx === safeSlideIdx;
                   return (
@@ -2708,6 +2743,7 @@ export function ExactTemplateCollectionsStudio({
                         <PresentationIdeaPreview
                           item={activeDeck}
                           slideHtmlOverride={sl.html}
+                          fixedWidth={176}
                           className="w-[176px]"
                         />
                       </div>
