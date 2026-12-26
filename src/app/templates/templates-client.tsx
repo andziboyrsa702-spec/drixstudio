@@ -355,115 +355,211 @@ export function TemplatesClient() {
     });
   }, [destination, q]);
   const destLabel = FORMAT_TILES.find(t => t.id === destination)?.label ?? "All Formats";
+  const heroPoster = EVENT_POSTERS_20[4] ?? EVENT_POSTERS_20[0];
+  const corporateCount = VECTOR_ARTBOARD_CATALOG.filter(v => v.category === "Corporate").length;
+  const eventsVectorCount = VECTOR_ARTBOARD_CATALOG.filter(v => v.category === "Events").length;
+  const categoryPills: Array<{ id: Exclude<DesignDestination, "home">; label: string }> = [
+    { id: "presentations", label: `Presentation · ${PRESENTATION_DECKS_22.length}` },
+    { id: "broadcast", label: `Broadcast · ${BROADCAST_OVERLAYS_25.length}` },
+    { id: "church", label: `Church · ${CHURCH_DESIGNS_10.length}` },
+    { id: "sports", label: `Sports · ${SPORTS_EVENTS_DESIGNS_15.length}` },
+    { id: "corporate", label: `Corporate · ${corporateCount}` },
+    { id: "events", label: `Events · ${EVENT_POSTERS_20.length} + ${eventsVectorCount}` },
+    { id: "intros", label: "YouTube Intros · 30" },
+    { id: "social", label: "Social & School" }
+  ];
 
   return (
-    <div className="mx-auto max-w-[1520px] space-y-6">
-      {/* ── CANVA-STYLE DESIGN HERO & SEARCH ─────────────────────────── */}
-      <section className="glass-panel rounded-2xl px-6 py-7 sm:px-8">
-        <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
-          {destination !== "home" && (
-            <button
-              type="button"
-              onClick={() => openDestination("home")}
-              className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 py-1 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.13] hover:text-white cursor-pointer"
-            >
-              <ArrowLeft className="h-3 w-3" /> Back to Design Home
-            </button>
-          )}
-          <h1
-            className="text-[28px] font-semibold tracking-[-0.025em] text-[#f5f5f7] sm:text-[34px]"
-          >
-            {destination === "home" ? "What will you design today?" : `${destLabel} Templates`}
-          </h1>
-          <p className="mt-1.5 text-[13px] text-[#a1a1aa]">
-            {destination === "home"
-              ? "Choose a format to browse templates and launch its dedicated workspace — presentations, animated YouTube intros, posters and broadcast graphics."
-              : destination === "library"
-                ? `One unified library (${libraryStats.total} templates) spanning posters, social graphics, presentations, intros, and motion templates.`
-                : destination === "presentations"
-                ? "102 editable 10-slide presentation decks (1,020 slides total) — drag, resize, edit inline & export to PowerPoint (.pptx) with embedded fonts."
-                : destination === "intros"
-                  ? "30 animated 16:9 YouTube intros — 10 Classic + 10 4-Act Broadcast (10s) + 10 Styled FX (10s) with optional synthesized soundtracks."
-                  : "Click any template to open and customize inside the DRIX Design Canvas."}
-          </p>
+    <div className="mx-auto max-w-[1440px] space-y-6 pb-8">
+      {/* ── HERO: DRIX HOME C (CRIMSON OBSIDIAN GLASS) ───────────────── */}
+      {destination === "home" ? (
+        <section className="space-y-5">
+          <div className="grid grid-cols-1 items-center gap-8 rounded-[24px] border border-[#47333a] bg-[linear-gradient(110deg,#6d0f1f_0%,#22181b_65%)] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.42)] sm:p-10 lg:grid-cols-[1fr_520px] lg:gap-10">
+            <div>
+              <h1 className="text-[40px] font-bold leading-[1.05] tracking-[-0.03em] text-[#f3f4f7] sm:text-[52px]">
+                What will you
+                <br />
+                design today?
+              </h1>
+              <p className="mb-6 mt-3.5 text-[15px] text-[#e8cfd3]">
+                {libraryStats.total} templates for stage, screen and print.
+              </p>
 
-          <div className="relative mt-5 w-full max-w-xl">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717a]" />
-            <input
-              type="text"
-              value={globalQuery}
-              onChange={e => setGlobalQuery(e.target.value)}
-              placeholder={
-                destination === "home"
-                  ? "Search presentations, YouTube intros, posters, flyers…"
-                  : `Search ${destLabel.toLowerCase()}…`
-              }
-              className="glass-panel h-11 w-full rounded-xl pl-10 pr-4 text-[13.5px] text-[#f5f5f7] placeholder:text-[#71717a] focus:border-[#ff3746]/50 focus:outline-none"
-            />
-          </div>
-        </div>
+              <label className="flex h-12 w-full items-center gap-2.5 rounded-[12px] border border-[#47333a] bg-[#22181b]/95 px-4 transition focus-within:border-[#ff4d63]/70">
+                <Search className="h-[18px] w-[18px] shrink-0 text-[#a3a8b5]" />
+                <input
+                  type="text"
+                  value={globalQuery}
+                  onChange={e => setGlobalQuery(e.target.value)}
+                  aria-label="Search templates"
+                  placeholder="Search presentations, YouTube intros, posters, flyers…"
+                  className="flex-1 bg-transparent text-[14px] text-[#f3f4f7] placeholder:text-[#8f95a3] focus:outline-none"
+                />
+                {globalQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setGlobalQuery("")}
+                    className="rounded px-1.5 py-0.5 text-[11px] text-[#a3a8b5] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </label>
 
-        {/* Format Launcher Row — Canva-style quick format picker */}
-        <div className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
-          {FORMAT_TILES.map(tile => {
-            const Icon = tile.icon;
-            const active = destination === tile.id;
-            return (
-              <button
-                key={tile.id}
-                type="button"
-                onClick={() => openDestination(tile.id)}
-                className={`group flex flex-col items-center rounded-xl border px-2.5 py-3.5 text-center transition-all cursor-pointer backdrop-blur-xl ${
-                  active
-                    ? "border-[#ff3746]/50 bg-[rgba(209,26,42,0.14)] text-[#f5f5f7] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
-                    : "border-white/[0.09] bg-white/[0.035] text-[#f5f5f7] hover:border-white/[0.18] hover:bg-white/[0.07]"
-                }`}
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLibraryGroup("all");
+                    openDestination("library");
+                  }}
+                  className="inline-flex h-[38px] items-center gap-1.5 rounded-[10px] bg-[#d3112e] px-4 text-[12px] font-bold text-white shadow-[0_8px_22px_rgba(211,17,46,0.35)] transition hover:bg-[#e81c3a] cursor-pointer"
+                >
+                  Browse Unified Library <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+                <span className="text-[12.5px] text-[#a3a8b5]">
+                  {libraryStats.posters} posters · {libraryStats.social} social · {libraryStats.presentations} decks · {libraryStats.intros} intros · {libraryStats.motion} motion
+                </span>
+              </div>
+            </div>
+
+            {heroPoster && (
+              <Link
+                href={`/templates/graphics?mode=eventPosters&item=${encodeURIComponent(heroPoster.id)}`}
+                title={`Open ${heroPoster.fullLabel}`}
+                className="group relative flex h-[280px] items-center justify-center overflow-hidden rounded-[16px] bg-[#c41e2a] shadow-[0_18px_48px_rgba(0,0,0,0.45)] ring-1 ring-white/[0.10] transition hover:ring-white/[0.3] sm:h-[300px]"
               >
-                <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${
+                <EventPosterPreview
+                  item={heroPoster}
+                  className="h-full max-h-full w-auto max-w-full transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+                <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-3 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100">
+                  Edit {heroPoster.name} →
+                </span>
+              </Link>
+            )}
+          </div>
+
+          {/* 8-Pill Category Strip */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+            {categoryPills.map(pill => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => openDestination(pill.id)}
+                className="inline-flex h-[38px] items-center justify-center truncate rounded-[10px] border border-[#47333a] bg-[#22181b] px-3 text-[12px] font-medium text-[#f3f4f7] transition hover:border-[#6d5059] hover:bg-[#2c1f23] cursor-pointer"
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <section className="rounded-[20px] border border-[#47333a] bg-[linear-gradient(110deg,#4c0e1a_0%,#1b1315_70%)] px-6 py-6 sm:px-8">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-2xl">
+              <button
+                type="button"
+                onClick={() => openDestination("home")}
+                className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#47333a] bg-[#22181b] px-3 py-1 text-[11px] font-medium text-[#f3f4f7] hover:border-[#6d5059] cursor-pointer"
+              >
+                <ArrowLeft className="h-3 w-3" /> Back to Design Home
+              </button>
+              <h1 className="text-[28px] font-bold tracking-[-0.025em] text-[#f3f4f7] sm:text-[34px]">
+                {destLabel} Templates
+              </h1>
+              <p className="mt-1 text-[13px] text-[#e8cfd3]">
+                {destination === "library"
+                  ? `One unified library (${libraryStats.total} templates) spanning posters, social graphics, presentations, intros, and motion templates.`
+                  : destination === "presentations"
+                  ? "102 editable 10-slide presentation decks (1,020 slides total) — drag, resize, edit inline & export to PowerPoint (.pptx) with embedded fonts."
+                  : destination === "intros"
+                    ? "30 animated 16:9 YouTube intros — 10 Classic + 10 4-Act Broadcast (10s) + 10 Styled FX (10s) with optional synthesized soundtracks."
+                    : "Click any template to open and customize inside the DRIX Design Canvas."}
+              </p>
+            </div>
+            <label className="flex h-11 w-full items-center gap-2.5 rounded-[12px] border border-[#47333a] bg-[#22181b] px-3.5 md:w-80">
+              <Search className="h-4 w-4 shrink-0 text-[#a3a8b5]" />
+              <input
+                type="text"
+                value={globalQuery}
+                onChange={e => setGlobalQuery(e.target.value)}
+                placeholder={`Search ${destLabel.toLowerCase()}…`}
+                className="flex-1 bg-transparent text-[13px] text-[#f3f4f7] placeholder:text-[#8f95a3] focus:outline-none"
+              />
+            </label>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {categoryPills.map(pill => {
+              const active = destination === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => openDestination(pill.id)}
+                  className={`inline-flex h-[34px] items-center justify-center rounded-[10px] border px-3 text-[11.5px] font-medium transition cursor-pointer ${
                     active
-                      ? "border-[#ff3746]/55 bg-[#d11a2a] text-white"
-                      : "border-white/[0.12] bg-white/[0.06] text-[#f5f5f7] group-hover:border-white/[0.2]"
+                      ? "border-[#ff4d63]/60 bg-[#d3112e] text-white"
+                      : "border-[#47333a] bg-[#22181b] text-[#d6d9e0] hover:border-[#6d5059] hover:text-white"
                   }`}
                 >
-                  <Icon className="h-4.5 w-4.5" />
-                </div>
-                <span className="mt-2.5 text-[12px] font-semibold leading-tight">{tile.label}</span>
-                <span className="mt-0.5 font-mono text-[9.5px] text-[#a1a1aa]">{tile.meta}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Unified Library Strip — Single Entry for ALL 6 Format Groups */}
-        <div className="glass-panel mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[#a1a1aa]">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-[#f5f5f7]">
-              Unified Library ({libraryStats.total})
-            </span>
-            <span>·</span>
-            <span>{libraryStats.posters} Posters</span>
-            <span>·</span>
-            <span>{libraryStats.social} Social</span>
-            <span>·</span>
-            <span>{libraryStats.presentations} Decks</span>
-            <span>·</span>
-            <span>{libraryStats.intros} Intros</span>
-            <span>·</span>
-            <span>{libraryStats.motion} Motion</span>
+                  {pill.label}
+                </button>
+              );
+            })}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setLibraryGroup("all");
-              openDestination("library");
-            }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#ff3746] cursor-pointer"
-          >
-            Browse Unified Library <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </section>
+        </section>
+      )}
+
+      {/* Instant Search Results on Home when user types in hero search bar */}
+      {destination === "home" && globalQuery.trim().length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[20px] font-bold tracking-[-0.01em] text-[#f3f4f7]">
+                Search results for “{globalQuery.trim()}”
+              </h2>
+              <p className="text-[12.5px] text-[#a3a8b5]">{unifiedItems.length} matching templates across all formats</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setGlobalQuery("")}
+              className="inline-flex h-[36px] items-center rounded-[10px] border border-[#47333a] bg-[#22181b] px-3.5 text-[12px] font-medium text-[#f3f4f7] hover:border-[#6d5059] cursor-pointer"
+            >
+              Clear search
+            </button>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {unifiedItems.slice(0, 24).map(item => (
+              <Link
+                key={item.id}
+                href={item.href}
+                className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
+              >
+                <div className="relative aspect-video w-full overflow-hidden rounded-[10px] bg-[#120b0d]">
+                  {item.previewImageSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.previewImageSrc}
+                      alt={item.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center font-mono text-[10px] uppercase tracking-wider text-[#71717a]">
+                      {item.formatGroup}
+                    </div>
+                  )}
+                </div>
+                <b className="mx-1 mt-3 block truncate text-[14px] text-[#f3f4f7]">{item.name}</b>
+                <span className="mx-1 block truncate text-[12px] text-[#a3a8b5]">
+                  {item.category} · {item.aspectRatio}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ── UNIFIED LIBRARY (ALL 6 FORMAT GROUPS IN ONE SEARCHABLE INDEX) ─ */}
       {destination === "library" && (
@@ -807,255 +903,235 @@ export function TemplatesClient() {
         </div>
       )}
 
-      {/* ── HOME SHOWCASE: REAL VISUAL ROWS FOR EVERY FORMAT ─────────── */}
-      {destination === "home" && (
-        <div className="space-y-8">
-          {/* Row 0: New Reference Vector Artboards (Corporate & Events) */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-2">
+      {/* ── HOME SHOWCASE: DRIX HOME C ORDER & REAL DESIGNS ─────────── */}
+      {destination === "home" && !globalQuery.trim() && (
+        <div className="space-y-11 pt-2">
+          {/* Row 1: Event posters · 01 to 40 (4 tall portrait cards matching mockup) */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
-                  Corporate &amp; Events · Vector Artboards
+                <h2 className="text-[22px] font-bold tracking-[-0.01em] text-[#f3f4f7]">
+                  Event posters · 01 to 40
                 </h2>
-                <p className="text-[12px] text-[#a1a1aa]">Bold Swiss Geometric &amp; Editorial Data designs — exact editable SVG, typography, HTML &amp; PNG export</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openDestination("corporate")}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
-                >
-                  Corporate ({VECTOR_ARTBOARD_CATALOG.filter(v => v.category === "Corporate").length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openDestination("events")}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
-                >
-                  Events ({VECTOR_ARTBOARD_CATALOG.filter(v => v.category === "Events").length}) <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {VECTOR_ARTBOARD_CATALOG.slice(0, 6).map(item => (
-                <Link
-                  key={item.id}
-                  href={`/templates/graphics?mode=vector&artboard=${encodeURIComponent(item.id)}`}
-                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
-                >
-                  <div className="relative flex h-[220px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-2">
-                    <VectorArtboardPreview design={item} className="max-h-full max-w-full rounded-[3px] shadow-xl" />
-                    <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
-                      {item.style}
-                    </span>
-                  </div>
-                  <div className="px-3.5 py-2.5">
-                    <div className="truncate text-[13px] font-semibold text-[#f5f5f7]">{item.name}</div>
-                    <div className="text-[10.5px] text-[#a1a1aa]">{item.category} · {item.formatLabel}</div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-          {/* Row 0A: Event Posters 01–40 (Editable Picture Slots & Typography) */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
-                  Event Posters · 01 to 40
-                </h2>
-                <p className="text-[12px] text-[#a1a1aa]">Gala, Business, Match Day, Heritage, Jazz, Amapiano, Weddings, Comedy, Gospel, Tickets &amp; Stories — tap any photo slot to drop your own picture</p>
+                <p className="text-[13px] text-[#a3a8b5]">Tap any photo slot to drop in your own picture</p>
               </div>
               <button
                 type="button"
                 onClick={() => openDestination("events")}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+                className="inline-flex h-[38px] items-center gap-1.5 rounded-[10px] border border-[#47333a] bg-[#22181b] px-3.5 text-[12px] font-medium text-[#f3f4f7] transition hover:border-[#6d5059] cursor-pointer"
               >
                 See all 40 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {EVENT_POSTERS_20.slice(0, 8).map(item => (
+            <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-4">
+              {EVENT_POSTERS_20.slice(0, 4).map(item => (
                 <Link
                   key={item.id}
                   href={`/templates/graphics?mode=eventPosters&item=${encodeURIComponent(item.id)}`}
-                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                  className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
-                  <div className="relative flex h-[250px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-2">
-                    <EventPosterPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-xl" />
-                    <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
-                      {item.formatLabel}
-                    </span>
+                  <div className="relative flex h-[330px] items-center justify-center overflow-hidden rounded-[10px] bg-[#120b0d]">
+                    <EventPosterPreview
+                      item={item}
+                      className="max-h-full max-w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
                   </div>
-                  <div className="px-3.5 py-2.5">
-                    <div className="truncate text-[13px] font-semibold text-[#f5f5f7]">{item.fullLabel}</div>
-                    <div className="text-[10.5px] text-[#a1a1aa]">{item.category} · {item.width}×{item.height}</div>
-                  </div>
+                  <b className="mx-1 mt-3 block truncate text-[14px] text-[#f3f4f7]">{item.name}</b>
+                  <span className="mx-1 block text-[12px] text-[#a3a8b5]">{item.formatLabel}</span>
                 </Link>
               ))}
             </div>
           </section>
 
-          {/* Row 0B: Broadcast Overlays (25), Church (10), Football & Sports (15) */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-2">
+          {/* Row 2: Corporate & Events · Vector artboards (3-column wide grid matching mockup) */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+                <h2 className="text-[22px] font-bold tracking-[-0.01em] text-[#f3f4f7]">
+                  Corporate &amp; Events · Vector artboards
+                </h2>
+                <p className="text-[13px] text-[#a3a8b5]">Editable SVG, HTML and PNG export</p>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => openDestination("corporate")}
+                  className="inline-flex h-[38px] items-center gap-1 rounded-[10px] border border-[#47333a] bg-[#22181b] px-3.5 text-[12px] font-medium text-[#f3f4f7] transition hover:border-[#6d5059] cursor-pointer"
+                >
+                  Corporate ({corporateCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openDestination("events")}
+                  className="inline-flex h-[38px] items-center gap-1 rounded-[10px] border border-[#47333a] bg-[#22181b] px-3.5 text-[12px] font-medium text-[#f3f4f7] transition hover:border-[#6d5059] cursor-pointer"
+                >
+                  Events ({eventsVectorCount})
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
+              {VECTOR_ARTBOARD_CATALOG.slice(0, 6).map(item => (
+                <Link
+                  key={item.id}
+                  href={`/templates/graphics?mode=vector&artboard=${encodeURIComponent(item.id)}`}
+                  className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
+                >
+                  <div className="relative flex h-[236px] items-center justify-center overflow-hidden rounded-[10px] bg-[#120b0d]">
+                    <VectorArtboardPreview
+                      design={item}
+                      className="max-h-full max-w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
+                  </div>
+                  <b className="mx-1 mt-3 block truncate text-[14px] text-[#f3f4f7]">{item.name}</b>
+                  <span className="mx-1 block text-[12px] text-[#a3a8b5]">{item.category} · {item.formatLabel}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {/* Row 3: Broadcast Overlays (25) */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-[22px] font-bold tracking-[-0.01em] text-[#f3f4f7]">
                   Broadcast Overlays · 25 Transparent Graphics
                 </h2>
-                <p className="text-[12px] text-[#a1a1aa]">News, Football, Corporate, Weather, Podcast &amp; Church — exact 1920×1080 overlays with ?solo browser-source export</p>
+                <p className="text-[13px] text-[#a3a8b5]">News, Football, Corporate, Weather, Podcast &amp; Church — exact 1920×1080 overlays with ?solo browser-source export</p>
               </div>
               <button
                 type="button"
                 onClick={() => openDestination("broadcast")}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+                className="inline-flex h-[38px] items-center gap-1.5 rounded-[10px] border border-[#47333a] bg-[#22181b] px-3.5 text-[12px] font-medium text-[#f3f4f7] transition hover:border-[#6d5059] cursor-pointer"
               >
                 See all 25 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
               {BROADCAST_OVERLAYS_25.slice(0, 6).map(item => (
                 <Link
                   key={item.id}
                   href={`/templates/graphics?mode=broadcast&item=${encodeURIComponent(item.id)}`}
-                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                  className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
-                  <div className="relative overflow-hidden border-b border-white/[0.08]">
+                  <div className="relative overflow-hidden rounded-[10px]">
                     <BroadcastOverlayPreview item={item} backdrop="field" className="w-full" />
-                    <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
-                      {item.category}
-                    </span>
                   </div>
-                  <div className="px-3.5 py-2.5">
-                    <div className="truncate text-[13px] font-semibold text-[#f5f5f7]">{item.fullLabel}</div>
-                    <div className="text-[10.5px] text-[#a1a1aa]">1920×1080 · Transparent overlay</div>
-                  </div>
+                  <b className="mx-1 mt-3 block truncate text-[14px] text-[#f3f4f7]">{item.fullLabel}</b>
+                  <span className="mx-1 block text-[12px] text-[#a3a8b5]">{item.category} · 1920×1080</span>
                 </Link>
               ))}
             </div>
           </section>
 
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-2">
+          {/* Row 4: Church (10) · Football & Sports (15) */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+                <h2 className="text-[22px] font-bold tracking-[-0.01em] text-[#f3f4f7]">
                   Church (10) · Football &amp; Sports (15)
                 </h2>
-                <p className="text-[12px] text-[#a1a1aa]">Exact SVG &amp; CSS-variable artboards replacing the legacy Church, Football, Sports &amp; Events templates</p>
+                <p className="text-[13px] text-[#a3a8b5]">Exact SVG &amp; CSS-variable artboards for ministry, matchday and live events</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => openDestination("church")}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+                  className="inline-flex h-[38px] items-center gap-1 rounded-[10px] border border-[#47333a] bg-[#22181b] px-3.5 text-[12px] font-medium text-[#f3f4f7] transition hover:border-[#6d5059] cursor-pointer"
                 >
                   Church (10)
                 </button>
                 <button
                   type="button"
                   onClick={() => openDestination("sports")}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+                  className="inline-flex h-[38px] items-center gap-1.5 rounded-[10px] border border-[#47333a] bg-[#22181b] px-3.5 text-[12px] font-medium text-[#f3f4f7] transition hover:border-[#6d5059] cursor-pointer"
                 >
                   Sports &amp; Events (15) <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
               {CHURCH_DESIGNS_10.slice(0, 3).map(item => (
                 <Link
                   key={item.id}
                   href={`/templates/graphics?mode=church&item=${encodeURIComponent(item.id)}`}
-                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                  className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
-                  <div className="relative flex h-[220px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-2">
+                  <div className="relative flex h-[220px] items-center justify-center overflow-hidden rounded-[10px] bg-[#120b0d] p-2">
                     <ChurchDesignPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-xl" />
-                    <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
-                      Church
-                    </span>
                   </div>
-                  <div className="px-3.5 py-2.5">
-                    <div className="truncate text-[13px] font-semibold text-[#f5f5f7]">{item.code} · {item.name}</div>
-                    <div className="text-[10.5px] text-[#a1a1aa]">{item.formatLabel} · {item.width}×{item.height}</div>
-                  </div>
+                  <b className="mx-1 mt-3 block truncate text-[14px] text-[#f3f4f7]">{item.code} · {item.name}</b>
+                  <span className="mx-1 block text-[12px] text-[#a3a8b5]">Church · {item.formatLabel}</span>
                 </Link>
               ))}
               {SPORTS_EVENTS_DESIGNS_15.slice(0, 3).map(item => (
                 <Link
                   key={item.id}
                   href={`/templates/graphics?mode=sports&item=${encodeURIComponent(item.id)}`}
-                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                  className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
-                  <div className="relative flex h-[220px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-2">
+                  <div className="relative flex h-[220px] items-center justify-center overflow-hidden rounded-[10px] bg-[#120b0d] p-2">
                     <SportsEventPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-xl" />
-                    <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
-                      {item.subCategory}
-                    </span>
                   </div>
-                  <div className="px-3.5 py-2.5">
-                    <div className="truncate text-[13px] font-semibold text-[#f5f5f7]">{item.code} · {item.name}</div>
-                    <div className="text-[10.5px] text-[#a1a1aa]">{item.formatLabel} · {item.width}×{item.height}</div>
-                  </div>
+                  <b className="mx-1 mt-3 block truncate text-[14px] text-[#f3f4f7]">{item.code} · {item.name}</b>
+                  <span className="mx-1 block text-[12px] text-[#a3a8b5]">{item.subCategory} · {item.formatLabel}</span>
                 </Link>
               ))}
             </div>
           </section>
 
-          {/* Row 1: 102 Full 10-Slide Presentations (.PPTX & Editable HTML) */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-2">
+          {/* Row 5: Presentations (102 Decks × 10 Slides) */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+                <h2 className="text-[22px] font-bold tracking-[-0.01em] text-[#f3f4f7]">
                   Presentations · 102 Decks × 10 Slides
                 </h2>
-                <p className="text-[12px] text-[#a1a1aa]">Every design expanded into 10 fully editable slides — click, drag, resize &amp; export to PowerPoint (.pptx) or HTML</p>
+                <p className="text-[13px] text-[#a3a8b5]">Full-screen live slide editor with drag, resize, inline typing &amp; embedded-font .PPTX export</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <Link
                   href="/templates/graphics?mode=presentations"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-white/[0.13]"
+                  className="inline-flex h-[38px] items-center gap-1.5 rounded-[10px] border border-[#47333a] bg-[#22181b] px-3.5 text-[12px] font-medium text-[#f3f4f7] transition hover:border-[#6d5059]"
                 >
                   <Pencil className="h-3.5 w-3.5" /> Open Slide Editor
                 </Link>
                 <button
                   type="button"
                   onClick={() => openDestination("presentations")}
-                  className="inline-flex h-8 items-center gap-1 rounded-md bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.07)] cursor-pointer"
+                  className="inline-flex h-[38px] items-center gap-1.5 rounded-[10px] border border-[#47333a] bg-[#22181b] px-3.5 text-[12px] font-medium text-[#f3f4f7] transition hover:border-[#6d5059] cursor-pointer"
                 >
                   See all 102 <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
               {filteredPresDecks.slice(0, 6).map(deck => (
                 <Link
                   key={deck.id}
                   href={`/templates/graphics?mode=presentations&item=${encodeURIComponent(deck.id)}`}
-                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
+                  className="group block rounded-[16px] border border-[#3a272b] bg-[#1b1315] p-2 pb-3 text-left transition hover:border-[#5a5e6c]"
                 >
-                  <div className="overflow-hidden border-b border-white/[0.09]">
+                  <div className="overflow-hidden rounded-[10px]">
                     <PresentationIdeaPreview item={deck} slide="cover" className="w-full" />
                   </div>
-                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                    <div className="min-w-0">
-                      <div className="truncate text-[13px] font-semibold text-white group-hover:text-[#f5f5f7]">{deck.fullLabel}</div>
-                      <div className="text-[10.5px] text-[#a1a1aa]">Editable HTML &amp; .PPTX export</div>
-                    </div>
-                    <span className="shrink-0 rounded bg-[rgba(18,18,24,0.58)] px-2 py-0.5 font-mono text-[9.5px] text-[#a1a1aa]">
-                      10 slides
-                    </span>
-                  </div>
+                  <b className="mx-1 mt-3 block truncate text-[14px] text-[#f3f4f7]">{deck.fullLabel}</b>
+                  <span className="mx-1 block text-[12px] text-[#a3a8b5]">10 slides · .PPTX &amp; HTML export</span>
                 </Link>
               ))}
             </div>
           </section>
 
           {/* DrixStudio animated intro collection */}
-          <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-xl px-4 py-4">
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-[#47333a] bg-[linear-gradient(110deg,#3d0f18_0%,#1b1315_70%)] px-6 py-5">
             <div>
-              <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">DrixStudio Intro Collection</h2>
-              <p className="mt-1 text-[12px] text-[#a1a1aa]">30 animated openers (10 classic + 10 4-act 10s + 10 styled FX 10s) · 1920 × 1080 · live editing &amp; optional soundtrack</p>
+              <h2 className="text-[20px] font-bold tracking-[-0.01em] text-[#f3f4f7]">DrixStudio Intro Collection</h2>
+              <p className="mt-1 text-[13px] text-[#a3a8b5]">30 animated openers (10 classic + 10 4-act 10s + 10 styled FX 10s) · 1920 × 1080 · live editing &amp; optional soundtrack</p>
             </div>
-            <button type="button" onClick={() => openDestination("intros")} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer">
+            <button
+              type="button"
+              onClick={() => openDestination("intros")}
+              className="inline-flex h-[38px] items-center gap-2 rounded-[10px] bg-[#d3112e] px-4 text-[12px] font-bold text-white transition hover:bg-[#e81c3a] cursor-pointer"
+            >
               Explore intro templates <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </section>
