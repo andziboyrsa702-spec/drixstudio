@@ -29,6 +29,25 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["lucide-react"],
     middlewareClientMaxBodySize: "30mb"
   },
+  webpack(config, { isServer, webpack }) {
+    if (!isServer) {
+      // pptxgenjs v4 imports `node:fs` / `node:https` inside Node-only branches.
+      // Strip the `node:` scheme for browser bundles so webpack applies `resolve.fallback`.
+      config.plugins.push(
+        new webpack.NormalModuleReplacementPlugin(/^node:/, (resource: { request: string }) => {
+          resource.request = resource.request.replace(/^node:/, "");
+        })
+      );
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        https: false,
+        os: false,
+        path: false,
+      };
+    }
+    return config;
+  },
   async headers() {
     return [
       { source: "/((?!drix-intros/).*)", headers: SECURITY_HEADERS },
