@@ -192,6 +192,125 @@ function mutatePosterHtml(html: string, idx: number, mutator: (el: HTMLElement) 
   return doc.body.innerHTML;
 }
 
+type PosterStylePresetId = "original" | "modern" | "red" | "gold";
+
+function applyPosterStylePreset(
+  currentHtml: string,
+  originalHtml: string,
+  originalBg: string,
+  preset: PosterStylePresetId
+): SavedPosterState {
+  if (typeof DOMParser === "undefined") {
+    return { bg: originalBg, html: currentHtml };
+  }
+  const doc = new DOMParser().parseFromString(`<!DOCTYPE html><body>${currentHtml}</body>`, "text/html");
+  const origDoc = new DOMParser().parseFromString(`<!DOCTYPE html><body>${originalHtml}</body>`, "text/html");
+  const children = Array.from(doc.body.children) as HTMLElement[];
+  const origChildren = Array.from(origDoc.body.children) as HTMLElement[];
+
+  if (preset === "original") {
+    children.forEach((el, i) => {
+      const orig = origChildren[i];
+      if (!orig) return;
+      const isPhoto = el.hasAttribute("data-picture-slot");
+      const hasImg = Boolean(el.querySelector("img"));
+      el.style.color = orig.style.color;
+      el.style.fontFamily = orig.style.fontFamily;
+      el.style.border = orig.style.border;
+      el.style.borderColor = orig.style.borderColor;
+      if (!isPhoto || !hasImg) {
+        el.style.background = orig.style.background;
+        if (orig.style.backgroundColor) el.style.backgroundColor = orig.style.backgroundColor;
+      }
+    });
+    return { bg: originalBg, html: doc.body.innerHTML };
+  }
+
+  const theme =
+    preset === "modern"
+      ? {
+          bg: "#f3ede2",
+          headline: "#c41e2a",
+          body: "#1d1a18",
+          accentBg: "#c41e2a",
+          accentText: "#ffffff",
+          photoBg: "#d8cdbb",
+          photoColor: "#4a4036",
+          fontOverride: ""
+        }
+      : preset === "red"
+      ? {
+          bg: "#c41e2a",
+          headline: "#fff3dc",
+          body: "#ffffff",
+          accentBg: "#7f121b",
+          accentText: "#fff3dc",
+          photoBg: "#7f121b",
+          photoColor: "#ffffff",
+          fontOverride: ""
+        }
+      : {
+          bg: "#110d0c",
+          headline: "#f4e6c3",
+          body: "#e8d9b5",
+          accentBg: "#2a201c",
+          accentText: "#c9a45c",
+          photoBg: "#2a201c",
+          photoColor: "#d8c49a",
+          fontOverride: "'Playfair Display', Georgia, serif"
+        };
+
+  let maxFont = 0;
+  children.forEach(el => {
+    const fs = Number.parseFloat(el.style.fontSize) || 0;
+    if (!el.hasAttribute("data-picture-slot") && fs > maxFont) maxFont = fs;
+  });
+
+  children.forEach((el, i) => {
+    const orig = origChildren[i];
+    const isPhoto = el.hasAttribute("data-picture-slot");
+    const plain = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+    const hasImg = Boolean(el.querySelector("img"));
+    const fs = Number.parseFloat(el.style.fontSize) || 0;
+
+    // Reset preset-only border/font before applying the new style
+    if (orig) {
+      el.style.border = orig.style.border;
+      el.style.fontFamily = orig.style.fontFamily;
+    }
+
+    if (isPhoto) {
+      if (!hasImg) {
+        el.style.background = theme.photoBg;
+        el.style.color = theme.photoColor;
+      }
+      if (preset === "gold") {
+        el.style.border = "2px solid #c9a45c";
+      }
+      return;
+    }
+
+    if (!plain) {
+      const bg = (orig ? orig.style.backgroundColor || orig.style.background : el.style.backgroundColor || el.style.background);
+      if (bg && bg !== "transparent" && bg !== "none") {
+        el.style.background = theme.accentBg;
+      }
+      if (orig?.style.border && orig.style.border !== "none") {
+        el.style.borderColor = preset === "gold" ? "#c9a45c" : theme.accentBg;
+      }
+      return;
+    }
+
+    const isHeadline = fs > 0 && fs >= maxFont * 0.72;
+    el.style.color = isHeadline ? theme.headline : theme.body;
+    if (theme.fontOverride && isHeadline) {
+      el.style.fontFamily = theme.fontOverride;
+    }
+  });
+
+  return { bg: theme.bg, html: doc.body.innerHTML };
+}
+
 export function EventPostersStudio({ initialItemId }: { initialItemId?: string }) {
   const router = useRouter();
   useEffect(ensureEventPosterFonts, []);
@@ -205,12 +324,14 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
   );
   const [savedMap, setSavedMap] = useState<Record<string, SavedPosterState>>({});
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
-  const [past, setPast] = useState<Array<{ id: string; html: string }>>([]);
-  const [future, setFuture] = useState<Array<{ id: string; html: string }>>([]);
+  const [past, setPast] = useState<Array<{ id: string; bg: string; html: string }>>([]);
+  const [future, setFuture] = useState<Array<{ id: string; bg: string; html: string }>>([]);
   const [saveState, setSaveState] = useState<"idle" | "saved" | "error">("idle");
   const [copied, setCopied] = useState(false);
   const [sendingLive, setSendingLive] = useState(false);
-  const [status, setStatus] = useState("Click any text or photo frame to edit. Drop or upload photos right into picture slots.");
+  const [leftTab, setLeftTab] = useState<"form" | "posters">("form");
+  const [activeStyle, setActiveStyle] = useState<PosterStylePresetId>("original");
+  const [status, setStatus] = useState("Fill in your poster on the left, pick a style on the right, or click any element directly.");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingPhotoSlotRef = useRef<number | null>(null);
@@ -273,7 +394,7 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
 
   const commitHtml = useCallback(
     (nextHtml: string, nextBg?: string) => {
-      setPast(prev => [...prev.slice(-24), { id: activePoster.id, html: activeHtml }]);
+      setPast(prev => [...prev.slice(-24), { id: activePoster.id, bg: activeBg, html: activeHtml }]);
       setFuture([]);
       persistPoster(activePoster.id, { bg: nextBg ?? activeBg, html: nextHtml });
     },
@@ -292,9 +413,9 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
     if (lastIdx === -1) return;
     const realIdx = past.length - 1 - lastIdx;
     const entry = past[realIdx];
-    setFuture(prev => [...prev, { id: activePoster.id, html: activeHtml }]);
+    setFuture(prev => [...prev, { id: activePoster.id, bg: activeBg, html: activeHtml }]);
     setPast(prev => prev.filter((_, i) => i !== realIdx));
-    persistPoster(activePoster.id, { bg: activeBg, html: entry.html });
+    persistPoster(activePoster.id, { bg: entry.bg, html: entry.html });
   };
 
   const handleRedo = () => {
@@ -302,9 +423,9 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
     if (lastIdx === -1) return;
     const realIdx = future.length - 1 - lastIdx;
     const entry = future[realIdx];
-    setPast(prev => [...prev, { id: activePoster.id, html: activeHtml }]);
+    setPast(prev => [...prev, { id: activePoster.id, bg: activeBg, html: activeHtml }]);
     setFuture(prev => prev.filter((_, i) => i !== realIdx));
-    persistPoster(activePoster.id, { bg: activeBg, html: entry.html });
+    persistPoster(activePoster.id, { bg: entry.bg, html: entry.html });
   };
 
   const handleReset = () => {
@@ -319,6 +440,7 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
       // ignore
     }
     setSelectedIdx(null);
+    setActiveStyle("original");
     setStatus(`Reset “${activePoster.fullLabel}” to original design.`);
   };
 
@@ -456,6 +578,22 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
   };
 
   const photoSlots = slots.filter(s => s.kind === "photo");
+  const textSlots = slots.filter(s => s.kind === "text");
+
+  const stylePresets = useMemo<Array<{ id: PosterStylePresetId; label: string; state: SavedPosterState }>>(() => [
+    { id: "original", label: "Original", state: applyPosterStylePreset(activeHtml, activePoster.innerHtml, activePoster.background, "original") },
+    { id: "modern", label: "Modern", state: applyPosterStylePreset(activeHtml, activePoster.innerHtml, activePoster.background, "modern") },
+    { id: "red", label: "Red bold", state: applyPosterStylePreset(activeHtml, activePoster.innerHtml, activePoster.background, "red") },
+    { id: "gold", label: "Gold", state: applyPosterStylePreset(activeHtml, activePoster.innerHtml, activePoster.background, "gold") }
+  ], [activeHtml, activePoster.background, activePoster.innerHtml]);
+
+  const handleApplyStyle = (presetId: PosterStylePresetId) => {
+    const chosen = stylePresets.find(p => p.id === presetId);
+    if (!chosen) return;
+    setActiveStyle(presetId);
+    commitHtml(chosen.state.html, chosen.state.bg);
+    setStatus(`Applied “${chosen.label}” style — all text and photos kept.`);
+  };
 
   return (
     <div className="flex h-[calc(100vh-118px)] min-h-[620px] flex-col gap-2 overflow-hidden text-[#f5f5f7]">
@@ -473,116 +611,217 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
       />
 
       {/* Top Action Bar */}
-      <div className="glass-panel flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5">
-        <div className="flex items-center gap-2">
-          <span className="text-[12px] font-semibold text-white">{activePoster.fullLabel}</span>
-          <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-[#a1a1aa]">
-            {activePoster.width}×{activePoster.height} · {activePoster.formatLabel}
+      <div className="glass-panel flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[13px] font-semibold text-white">{activePoster.fullLabel}</span>
+          <span className="text-[11.5px] text-[#a1a1aa]">
+            {activePoster.width} × {activePoster.height} · {activePoster.formatLabel}
           </span>
           {activePoster.photoSlotsCount > 0 && (
-            <span className="rounded bg-[#1f9d45]/20 px-1.5 py-0.5 font-mono text-[10px] text-[#30d158]">
+            <span className="rounded-md bg-[#30d158]/15 px-2 py-0.5 text-[11px] font-medium text-[#7ee2a8]">
               {activePoster.photoSlotsCount} photo slot{activePoster.photoSlotsCount > 1 ? "s" : ""}
             </span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={handleUndo} disabled={!past.some(h => h.id === activePoster.id)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-[#a1a1aa] hover:text-white disabled:opacity-30 cursor-pointer" title="Undo">
+          <button type="button" onClick={handleUndo} disabled={!past.some(h => h.id === activePoster.id)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-[#a1a1aa] hover:text-white disabled:opacity-30 cursor-pointer" title="Undo" aria-label="Undo">
             <Undo2 className="h-3.5 w-3.5" />
           </button>
-          <button type="button" onClick={handleRedo} disabled={!future.some(h => h.id === activePoster.id)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-[#a1a1aa] hover:text-white disabled:opacity-30 cursor-pointer" title="Redo">
+          <button type="button" onClick={handleRedo} disabled={!future.some(h => h.id === activePoster.id)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-[#a1a1aa] hover:text-white disabled:opacity-30 cursor-pointer" title="Redo" aria-label="Redo">
             <Redo2 className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium cursor-pointer ${
-              saveState === "saved" ? "border-[#30d158]/50 bg-[#30d158]/20 text-[#30d158]" : "border-white/[0.08] bg-white/[0.03] text-[#f5f5f7] hover:border-white/[0.16]"
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium cursor-pointer ${
+              saveState === "saved" ? "border-[#30d158]/50 bg-[#30d158]/20 text-[#30d158]" : "border-white/[0.1] bg-white/[0.04] text-[#f5f5f7] hover:border-white/[0.18]"
             }`}
           >
             {saveState === "saved" ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
             {saveState === "saved" ? "Saved" : "Save"}
           </button>
-          <button type="button" onClick={handleReset} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] text-[#a1a1aa] hover:text-white cursor-pointer">
+          <button type="button" onClick={handleReset} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-[11.5px] text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer">
             <RotateCcw className="h-3.5 w-3.5" /> Reset
           </button>
-          <button type="button" onClick={() => void handleCopyHtml()} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] text-[#f5f5f7] hover:border-white/[0.16] cursor-pointer">
+          <button type="button" onClick={() => void handleCopyHtml()} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-[11.5px] text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer">
             {copied ? <Check className="h-3.5 w-3.5 text-[#30d158]" /> : <Copy className="h-3.5 w-3.5" />} Copy
           </button>
-          <button type="button" onClick={handleExportHtml} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] px-2.5 text-[11px] font-medium text-white hover:bg-white/[0.12] cursor-pointer">
+          <button type="button" onClick={handleExportHtml} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] px-2.5 text-[11.5px] font-medium text-white hover:bg-white/[0.12] cursor-pointer">
             <Download className="h-3.5 w-3.5" /> HTML
           </button>
           <button
             type="button"
             disabled={sendingLive}
             onClick={() => void handleSendToLive()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3 text-[11px] font-semibold text-white hover:bg-[#ff3746] disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ff3746] disabled:opacity-50 cursor-pointer"
           >
             <Radio className="h-3.5 w-3.5" /> {sendingLive ? "Sending…" : "Send to Live"}
           </button>
         </div>
       </div>
 
-      {/* 3-Column Canva Workspace */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 xl:grid-cols-[276px_minmax(0,1fr)_292px]">
-        {/* Left Gallery */}
-        <aside className="glass-panel flex h-full min-h-0 flex-col overflow-hidden rounded-xl p-2.5">
-          <div className="relative mb-2">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]" />
-            <input
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder="Search posters 01–40…"
-              className="h-8 w-full rounded-lg border border-white/[0.08] bg-black/35 pl-8 pr-2.5 text-[11.5px] text-white placeholder:text-[#71717a] outline-none focus:border-[#ff3746]/50"
-            />
+      {/* 3-Column DRIX Poster Editor Workspace */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 xl:grid-cols-[330px_minmax(0,1fr)_300px]">
+        {/* Left Panel: Fill in your poster + Switch Posters */}
+        <aside className="glass-panel flex h-full min-h-0 flex-col overflow-hidden rounded-xl p-3.5">
+          <div className="mb-3 flex items-center gap-1 rounded-lg bg-white/[0.05] p-0.5 ring-1 ring-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => setLeftTab("form")}
+              className={`h-7 flex-1 rounded-md text-[11.5px] font-medium transition cursor-pointer ${
+                leftTab === "form" ? "bg-white/[0.14] text-white" : "text-[#a1a1aa] hover:text-white"
+              }`}
+            >
+              Fill in your poster
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeftTab("posters")}
+              className={`h-7 flex-1 rounded-md text-[11.5px] font-medium transition cursor-pointer ${
+                leftTab === "posters" ? "bg-white/[0.14] text-white" : "text-[#a1a1aa] hover:text-white"
+              }`}
+            >
+              Posters ({EVENT_POSTERS_20.length})
+            </button>
           </div>
-          <div className="mb-2 flex flex-wrap gap-1">
-            {EVENT_POSTER_CATEGORIES.map(cat => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`rounded-md px-2 py-1 text-[10px] font-medium cursor-pointer ${
-                  category === cat ? "bg-white/[0.14] text-white" : "text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-          <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-            {filtered.map(item => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setSelectedId(item.id);
-                  setSelectedIdx(null);
-                  setStatus(`Opened ${item.fullLabel}`);
-                }}
-                className={`block w-full overflow-hidden rounded-xl border p-1.5 text-left transition cursor-pointer ${
-                  item.id === activePoster.id ? "border-[#ff3746]/55 bg-[#d11a2a]/12" : "border-white/[0.08] bg-white/[0.025] hover:border-white/[0.16]"
-                }`}
-              >
-                <EventPosterPreview
-                  item={item}
-                  backgroundOverride={savedMap[item.id]?.bg}
-                  innerHtmlOverride={savedMap[item.id]?.html}
-                  className="max-h-36 w-full rounded-lg bg-black/30"
+
+          {leftTab === "form" ? (
+            <div className="flex flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
+              <div>
+                <h2 className="text-[13px] font-semibold text-white">Fill in your poster</h2>
+                <p className="text-[11.5px] text-[#a1a1aa]">The poster updates as you type.</p>
+              </div>
+
+              {textSlots.map((slot, i) => {
+                const friendlyLabel =
+                  i === 0
+                    ? "Headline"
+                    : i === 1
+                    ? "Details / Date"
+                    : i === 2
+                    ? "Subline / Venue"
+                    : `Text line ${i + 1}`;
+                const isMultiline = slot.text.includes("\n") || slot.text.length > 44;
+                return (
+                  <label key={slot.idx} className="flex flex-col gap-1 text-[11.5px] text-[#a1a1aa]">
+                    <span>{friendlyLabel}</span>
+                    {isMultiline ? (
+                      <textarea
+                        rows={2}
+                        value={slot.text}
+                        onFocus={() => setSelectedIdx(slot.idx)}
+                        onChange={e => {
+                          const val = e.target.value;
+                          const nextHtml = mutatePosterHtml(activeHtml, slot.idx, el => {
+                            el.innerHTML = val
+                              .replace(/&/g, "&amp;")
+                              .replace(/</g, "&lt;")
+                              .replace(/>/g, "&gt;")
+                              .replace(/\n/g, "<br>");
+                          });
+                          persistPoster(activePoster.id, { bg: activeBg, html: nextHtml });
+                        }}
+                        className="w-full rounded-[9px] border border-white/[0.11] bg-black/35 px-2.5 py-2 text-[12px] text-[#f5f5f7] outline-none focus:border-[#ff3746]/55"
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={slot.text}
+                        onFocus={() => setSelectedIdx(slot.idx)}
+                        onChange={e => {
+                          const val = e.target.value;
+                          const nextHtml = mutatePosterHtml(activeHtml, slot.idx, el => {
+                            el.innerHTML = val
+                              .replace(/&/g, "&amp;")
+                              .replace(/</g, "&lt;")
+                              .replace(/>/g, "&gt;");
+                          });
+                          persistPoster(activePoster.id, { bg: activeBg, html: nextHtml });
+                        }}
+                        className="h-[34px] w-full rounded-[9px] border border-white/[0.11] bg-black/35 px-2.5 text-[12px] text-[#f5f5f7] outline-none focus:border-[#ff3746]/55"
+                      />
+                    )}
+                  </label>
+                );
+              })}
+
+              {photoSlots.map(ps => (
+                <button
+                  key={ps.idx}
+                  type="button"
+                  onClick={() => openPhotoPickerForSlot(ps.idx)}
+                  className="mt-1 flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-[10px] border border-dashed border-[#3fbf74] bg-[#12241a]/80 px-3 text-[12px] font-medium text-[#7ee2a8] transition hover:bg-[#193324] cursor-pointer"
+                >
+                  <ImagePlus className="h-4 w-4 shrink-0" />
+                  <span className="truncate">
+                    {ps.hasPhoto ? `Change ${ps.label.replace(/^Photo Slot\s*/i, "") || "photo"}` : `Upload ${ps.label.replace(/^Photo Slot\s*/i, "").replace(/[()]/g, "") || "photo"}`}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="relative mb-2">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]" />
+                <input
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                  placeholder="Search posters 01–40…"
+                  className="h-8 w-full rounded-lg border border-white/[0.08] bg-black/35 pl-8 pr-2.5 text-[11.5px] text-white placeholder:text-[#71717a] outline-none focus:border-[#ff3746]/50"
                 />
-                <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5">
-                  <span className="truncate text-[11px] font-medium text-[#f5f5f7]">{item.fullLabel}</span>
-                  <span className="shrink-0 font-mono text-[9.5px] text-[#71717a]">{item.formatLabel}</span>
-                </div>
-              </button>
-            ))}
-          </div>
+              </div>
+              <div className="mb-2 flex flex-wrap gap-1">
+                {EVENT_POSTER_CATEGORIES.map(cat => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    className={`rounded-md px-2 py-1 text-[10px] font-medium cursor-pointer ${
+                      category === cat ? "bg-white/[0.14] text-white" : "text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+                {filtered.map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(item.id);
+                      setSelectedIdx(null);
+                      setActiveStyle("original");
+                      setLeftTab("form");
+                      setStatus(`Opened ${item.fullLabel}`);
+                    }}
+                    className={`block w-full overflow-hidden rounded-xl border p-1.5 text-left transition cursor-pointer ${
+                      item.id === activePoster.id ? "border-[#ff3746]/55 bg-[#d11a2a]/12" : "border-white/[0.08] bg-white/[0.025] hover:border-white/[0.16]"
+                    }`}
+                  >
+                    <EventPosterPreview
+                      item={item}
+                      backgroundOverride={savedMap[item.id]?.bg}
+                      innerHtmlOverride={savedMap[item.id]?.html}
+                      className="max-h-36 w-full rounded-lg bg-black/30"
+                    />
+                    <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5">
+                      <span className="truncate text-[11px] font-medium text-[#f5f5f7]">{item.fullLabel}</span>
+                      <span className="shrink-0 font-mono text-[9.5px] text-[#71717a]">{item.formatLabel}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </aside>
 
         {/* Center Stage */}
-        <main className="glass-panel flex h-full min-h-0 flex-col overflow-hidden rounded-xl">
-          <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2 text-[11px] text-[#a1a1aa]">
+        <main className="glass-panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl">
+          <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-1.5 text-[11px] text-[#a1a1aa]">
             <span className="truncate">{status}</span>
-            <span className="font-mono text-[10px]">{Math.round(scale * 100)}%</span>
+            <span className="shrink-0 font-mono text-[10px]">Fit page · {Math.round(scale * 100)}%</span>
           </div>
           <div
             ref={fitRef}
@@ -595,13 +834,13 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
                 (selectedIdx !== null && slots[selectedIdx]?.kind === "photo" ? selectedIdx : photoSlots[0]?.idx) ?? null;
               if (targetIdx !== null) injectPhotoIntoSlot(targetIdx, file);
             }}
-            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/45 p-5"
+            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/50 p-5"
           >
             <div
               ref={artRef}
               onClick={handleCanvasClick}
               onPointerDown={startDrag}
-              className="relative shrink-0 overflow-hidden shadow-2xl ring-1 ring-white/10"
+              className="relative shrink-0 overflow-hidden shadow-[0_18px_58px_rgba(0,0,0,0.68)] ring-1 ring-white/10"
               style={{
                 width: activePoster.width,
                 height: activePoster.height,
@@ -615,61 +854,65 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
           </div>
         </main>
 
-        {/* Right Inspector */}
-        <aside className="glass-panel flex h-full min-h-0 flex-col gap-3 overflow-y-auto rounded-xl p-3">
-          <div>
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Canvas Background</div>
-            <div className="mt-1.5 flex items-center gap-2">
+        {/* Right Panel: Choose a style + Background + Selected Element Controls */}
+        <aside className="glass-panel flex h-full min-h-0 flex-col gap-3.5 overflow-y-auto rounded-xl p-3.5">
+          <div className="space-y-2.5">
+            <h2 className="text-[13px] font-semibold text-white">Choose a style</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {stylePresets.map(preset => {
+                const isSelected = activeStyle === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleApplyStyle(preset.id)}
+                    className={`flex flex-col items-center gap-1.5 rounded-[12px] border p-2 transition cursor-pointer ${
+                      isSelected
+                        ? "border-[#ff4d63] bg-[#d11a2a]/16"
+                        : "border-white/[0.09] bg-white/[0.03] hover:border-white/[0.22]"
+                    }`}
+                  >
+                    <EventPosterPreview
+                      item={activePoster}
+                      backgroundOverride={preset.state.bg}
+                      innerHtmlOverride={preset.state.html}
+                      className="h-[146px] w-full rounded-[6px] shadow-md"
+                    />
+                    <span className={`text-[11.5px] font-medium ${isSelected ? "text-white" : "text-[#d4d4d8]"}`}>
+                      {preset.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] pt-3">
+            <span className="text-[12px] text-[#a1a1aa]">Background</span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[11px] uppercase text-[#e5e5ea]">{toHexColor(activeBg, "#111111")}</span>
               <input
+                aria-label="Canvas background"
                 type="color"
                 value={toHexColor(activeBg, "#111111")}
                 onChange={e => persistPoster(activePoster.id, { bg: e.target.value, html: activeHtml })}
-                className="h-8 w-10 cursor-pointer rounded border border-white/[0.12] bg-transparent"
-              />
-              <input
-                type="text"
-                value={activeBg}
-                onChange={e => persistPoster(activePoster.id, { bg: e.target.value, html: activeHtml })}
-                className="h-8 flex-1 rounded-lg border border-white/[0.1] bg-black/40 px-2 font-mono text-[11px] text-white"
+                className="h-7 w-8 cursor-pointer rounded border border-white/[0.12] bg-transparent"
               />
             </div>
           </div>
 
-          {photoSlots.length > 0 && (
-            <div className="space-y-1.5 border-t border-white/[0.08] pt-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#30d158]">Picture Slots</div>
-              {photoSlots.map(ps => (
-                <button
-                  key={ps.idx}
-                  type="button"
-                  onClick={() => openPhotoPickerForSlot(ps.idx)}
-                  className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-[#30d158]/35 bg-[#30d158]/10 px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:bg-[#30d158]/20 cursor-pointer"
-                >
-                  <span className="flex items-center gap-1.5 truncate">
-                    <ImagePlus className="h-3.5 w-3.5 shrink-0 text-[#30d158]" />
-                    {ps.label}
-                  </span>
-                  <span className="shrink-0 font-mono text-[9.5px] text-[#30d158]">{ps.hasPhoto ? "Change" : "Upload"}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
           {selectedSlot && selectedSlot.kind === "text" && (
             <div className="space-y-2.5 border-t border-white/[0.08] pt-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#ff453a]">Edit Selected Text</div>
-              <textarea
-                rows={3}
-                value={selectedSlot.text}
-                onChange={e => {
-                  const val = e.target.value;
-                  const nextHtml = mutatePosterHtml(activeHtml, selectedSlot.idx, el => {
-                    el.innerHTML = val.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
-                  });
-                  persistPoster(activePoster.id, { bg: activeBg, html: nextHtml });
-                }}
-                className="w-full rounded-lg border border-white/[0.12] bg-black/50 p-2 text-[11.5px] text-white outline-none focus:border-[#ff3746]/50"
-              />
+              <div className="flex items-center justify-between">
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#ff453a]">Text Style</div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIdx(null)}
+                  className="text-[10px] text-[#a1a1aa] hover:text-white cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
               <select
                 value={selectedSlot.fontFamily}
                 onChange={e => {
@@ -738,7 +981,7 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
 
           {selectedSlot && selectedSlot.kind === "shape" && (
             <div className="space-y-2 border-t border-white/[0.08] pt-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Shape Fill</div>
+              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Shape Fill</div>
               <input
                 type="color"
                 value={toHexColor(selectedSlot.bg, "#d6af52")}
@@ -752,28 +995,6 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
               />
             </div>
           )}
-
-          <div className="space-y-1 border-t border-white/[0.08] pt-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">All Layers</div>
-            <div className="space-y-1">
-              {slots.filter(s => s.kind !== "shape").map(s => (
-                <button
-                  key={s.idx}
-                  type="button"
-                  onClick={() => {
-                    setSelectedIdx(s.idx);
-                    if (s.kind === "photo") openPhotoPickerForSlot(s.idx);
-                  }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-left text-[10.5px] cursor-pointer ${
-                    selectedIdx === s.idx ? "border-[#ff3746]/50 bg-[#d11a2a]/15 text-white" : "border-white/[0.07] bg-white/[0.02] text-[#a1a1aa] hover:text-white"
-                  }`}
-                >
-                  <span className="truncate">{s.label}</span>
-                  <span className="shrink-0 font-mono text-[8.5px] uppercase">{s.kind}</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </aside>
       </div>
     </div>
