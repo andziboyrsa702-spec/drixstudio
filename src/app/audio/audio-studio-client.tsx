@@ -12,9 +12,7 @@ import {
   Download,
   FolderPlus,
   Layers,
-  Maximize2,
   Mic,
-  Minimize2,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -32,10 +30,12 @@ import {
   Snowflake,
   Square,
   Trash2,
-  Upload
+  Upload,
+  X
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
+import { FlChannelRack } from "@/components/audio/fl-channel-rack";
 import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
 import { RecordingSuite } from "@/components/audio/recording-suite";
@@ -408,7 +408,13 @@ export function AudioStudioClient({
   const [showBrowser, setShowBrowser] = useState(true);
   const [browserTab, setBrowserTab] = useState<"media" | "tools" | "presets">("media");
   const [showInspector, setShowInspector] = useState(true);
-  const [dockHeight, setDockHeight] = useState<"compact" | "tall" | "full">("compact");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  function openTool(workspace: AudioWorkspace, nextRack?: RackTab) {
+    setActiveWorkspace(workspace);
+    if (nextRack) setRackTab(nextRack);
+    setDrawerOpen(true);
+  }
   const [djDeckAId, setDjDeckAId] = useState("");
   const [djDeckBId, setDjDeckBId] = useState("");
   const [djCrossfade, setDjCrossfade] = useState(0);
@@ -2455,7 +2461,7 @@ export function AudioStudioClient({
   ];
 
   return (
-    <div className={`audio-workstation flex flex-col gap-1.5 ${dockHeight === "full" ? "min-h-[calc(100vh-116px)]" : "h-[calc(100vh-116px)] min-h-[620px] overflow-hidden"}`}>
+    <div className="audio-workstation flex h-[calc(100vh-116px)] min-h-[620px] flex-col gap-1.5 overflow-hidden">
       {/* 1. UNIFIED CAPSULE TRANSPORT BAR + CENTER LCD + TRACK ACTIONS */}
       <div className="studio-toolbar shrink-0 overflow-hidden rounded-[12px] border border-white/[0.11]">
         {/* Row A: Transport Capsule | Center LCD Well | Project & FX Capsule */}
@@ -2664,7 +2670,7 @@ export function AudioStudioClient({
             </button>
             <button
               type="button"
-              onClick={() => { setActiveWorkspace("processing"); setRackTab("pitch"); }}
+              onClick={() => openTool("processing", "pitch")}
               className={`inline-flex h-[26px] items-center gap-1 rounded-[6px] px-2 text-[11px] font-medium cursor-pointer ${
                 rackTab === "pitch" && activeWorkspace === "processing"
                   ? "bg-[#d11a2a] text-white"
@@ -2754,14 +2760,14 @@ export function AudioStudioClient({
         </div>
       </div>
 
-      {/* 2. FL STUDIO / REAPER MAIN SPLIT: LEFT BROWSER | ARRANGE TIMELINE | RIGHT MASTER STRIP */}
+      {/* 2. FL STUDIO / REAPER MAIN SPLIT: LEFT BROWSER | PLAYLIST + (CHANNEL RACK | MIXER) | FX SLOT RACK */}
       <div className={`min-h-0 flex-1 grid grid-cols-1 gap-1.5 ${
         showBrowser && showInspector
-          ? "lg:grid-cols-[204px_minmax(0,1fr)] xl:grid-cols-[204px_minmax(0,1fr)_224px]"
+          ? "lg:grid-cols-[204px_minmax(0,1fr)] xl:grid-cols-[204px_minmax(0,1fr)_236px]"
           : showBrowser
             ? "lg:grid-cols-[204px_minmax(0,1fr)]"
             : showInspector
-              ? "xl:grid-cols-[minmax(0,1fr)_224px]"
+              ? "xl:grid-cols-[minmax(0,1fr)_236px]"
               : ""
       }`}>
         {/* Left FL Studio-style Browser Panel (Media | Tools | Presets) */}
@@ -2834,16 +2840,16 @@ export function AudioStudioClient({
                     Dock Modules
                   </div>
                   {([
-                    ["Mixer Console", () => setActiveWorkspace("mixing")],
-                    ["Parametric EQ & RTA", () => { setActiveWorkspace("processing"); setRackTab("eq"); }],
-                    ["Dynamics / Comp", () => { setActiveWorkspace("processing"); setRackTab("dynamics"); }],
-                    ["Vocal Auto-Tune", () => { setActiveWorkspace("processing"); setRackTab("pitch"); }],
-                    ["FX Rack & 3D", () => { setActiveWorkspace("processing"); setRackTab("fx"); }],
-                    ["50-Plugin Chain", () => setActiveWorkspace("plugins")],
-                    ["Master Bus & WAV", () => { setActiveWorkspace("mastering"); setRackTab("master"); }],
-                    ["Comp & Stem Edit", () => setActiveWorkspace("editing")],
-                    ["24-bit Capture", () => setActiveWorkspace("recording")],
-                    ["Mix Analysis", () => setActiveWorkspace("analysis")]
+                    ["Mixer (Full / DJ)", () => openTool("mixing")],
+                    ["Parametric EQ & RTA", () => openTool("processing", "eq")],
+                    ["Dynamics / Comp", () => openTool("processing", "dynamics")],
+                    ["Vocal Auto-Tune", () => openTool("processing", "pitch")],
+                    ["FX Rack & 3D", () => openTool("processing", "fx")],
+                    ["50-Plugin Chain", () => openTool("plugins")],
+                    ["Master Bus & WAV", () => openTool("mastering", "master")],
+                    ["Comp & Stem Edit", () => openTool("editing")],
+                    ["24-bit Capture", () => openTool("recording")],
+                    ["Mix Analysis", () => openTool("analysis")]
                   ] as const).map(([label, action]) => (
                     <button
                       key={label}
@@ -2870,8 +2876,7 @@ export function AudioStudioClient({
                       onClick={() => {
                         setActiveEqPreset(key);
                         setEqBands(preset.bands.map(b => ({ ...b })));
-                        setActiveWorkspace("processing");
-                        setRackTab("eq");
+                        openTool("processing", "eq");
                         setStatus(`Loaded EQ preset "${preset.label}"`);
                       }}
                       className={`flex w-full items-center justify-between rounded-[7px] px-2 py-1.5 text-left cursor-pointer ${
@@ -2910,8 +2915,9 @@ export function AudioStudioClient({
           </aside>
         )}
 
-        {/* Center: Real REAPER Arrange Timeline (ghost bar/track grid when empty, real waveforms when loaded) */}
-        <div className="studio-panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[12px] border border-white/[0.11] p-1.5">
+        {/* Center Column: Top Playlist Timeline + Bottom Side-by-Side Channel Rack & Mixer Inserts */}
+        <div className="flex min-h-0 min-w-0 flex-col gap-1.5">
+        <div className="studio-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-white/[0.11] p-1.5">
           {tracks.length === 0 ? (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[8px] border border-white/[0.08] bg-[rgba(6,6,10,0.68)]">
               {/* Time Ruler */}
@@ -2962,7 +2968,7 @@ export function AudioStudioClient({
               <div className="flex shrink-0 items-center justify-between border-t border-white/[0.08] bg-[rgba(12,12,16,0.78)] px-3 py-1 text-[10.5px] text-[#a1a1aa]">
                 <span>Empty session · click any track lane to import WAV/MP3/FLAC, or press <strong className="text-white">Record</strong></span>
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => setActiveWorkspace("recording")} className="text-[#ff6b7d] hover:text-white cursor-pointer">Open Capture</button>
+                  <button type="button" onClick={() => openTool("recording")} className="text-[#ff6b7d] hover:text-white cursor-pointer">Open Capture</button>
                 </div>
               </div>
             </div>
@@ -3267,31 +3273,191 @@ export function AudioStudioClient({
           )}
         </div>
 
-        {/* Right Always-Live Master, Spectrum, Correlation, Clip & Markers Inspector */}
-        {showInspector && (
-          <aside className="studio-panel flex min-w-0 flex-col gap-3 rounded-[12px] border border-white/[0.11] p-3">
-            {/* Master Trim */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <h4 className="text-[10px] font-semibold uppercase tracking-[0.10em] text-[#a1a1aa]">Master · Main 1/2</h4>
-                <span className="font-mono text-[10.5px] font-semibold text-white tabular-nums">
-                  {mastering.masterGainDb > 0 ? `+${mastering.masterGainDb.toFixed(1)}` : mastering.masterGainDb.toFixed(1)} dB
+        {/* Bottom Center Split: FL Studio Channel Rack (16-step sequencer) + Vertical Mixer Inserts */}
+        <div className="grid h-[238px] shrink-0 grid-cols-1 gap-1.5 xl:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
+          <FlChannelRack
+            bpm={bpm}
+            playing={playing}
+            onEnsureContext={getAudioContext}
+            trackNames={tracks.map(t => t.name)}
+          />
+
+          {/* Compact FL Studio Vertical Mixer Console Inserts (Master + Inserts 1–8) */}
+          <section
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] border border-white/[0.11] bg-[rgba(12,12,16,0.72)]"
+            aria-label="Channel Mixer Inserts"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[rgba(18,18,24,0.85)] px-2.5 py-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-white">Mixer</span>
+                <span className="font-mono text-[9.5px] text-[#a1a1aa]">
+                  {tracks.length} routed · Main 1/2
                 </span>
               </div>
-              <input
-                type="range"
-                aria-label="Master bus output gain"
-                min={-12}
-                max={12}
-                step={0.1}
-                value={mastering.masterGainDb}
-                onChange={e => setMastering(m => ({ ...m, masterGainDb: Number(e.target.value) }))}
-                className="studio-slider w-full"
-              />
-              <div className="flex justify-between text-[9.5px] text-[#71717a] tabular-nums">
-                <span>Target {mastering.targetLufs} LUFS</span>
-                <span>{exportSampleRate / 1000} kHz</span>
+              <button
+                type="button"
+                onClick={() => openTool("mixing")}
+                className="h-[20px] rounded-[5px] border border-white/[0.12] bg-white/[0.06] px-2 text-[9.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+              >
+                Full / DJ Decks
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-x-auto p-1.5">
+              <div className="flex h-full min-w-max items-stretch gap-1">
+                {/* Pinned Master Insert Strip */}
+                <div className="flex w-[64px] shrink-0 flex-col items-center gap-1 rounded-[7px] border border-[#ff4d63]/35 bg-[rgba(28,18,22,0.85)] px-1 py-1.5">
+                  <span className="text-[9px] font-bold uppercase tracking-[0.08em] text-[#ff6b7d]">Master</span>
+                  <div className="flex min-h-0 flex-1 items-center justify-center gap-1.5">
+                    <input
+                      type="range"
+                      aria-label="Master mixer fader"
+                      min={-12}
+                      max={12}
+                      step={0.1}
+                      value={mastering.masterGainDb}
+                      onChange={e => setMastering(m => ({ ...m, masterGainDb: Number(e.target.value) }))}
+                      className="studio-slider h-full w-3.5 cursor-pointer [writing-mode:vertical-lr] [direction:rtl]"
+                    />
+                    <div className="relative h-full w-[7px] overflow-hidden rounded-[2px] bg-black/80">
+                      <div
+                        className={`absolute bottom-0 left-0 right-0 transition-all duration-75 ${
+                          liveMetrics.clipping ? "bg-[#ff3b50]" : "bg-gradient-to-t from-[#3fbf74] via-[#ffd84d] to-[#ff3b50]"
+                        }`}
+                        style={{ height: `${playing ? Math.max(4, Math.min(100, ((liveMetrics.peakDb + 60) / 60) * 100)) : 0}%` }}
+                      />
+                    </div>
+                  </div>
+                  <span className="font-mono text-[8.5px] font-semibold text-white tabular-nums">
+                    {mastering.masterGainDb > 0 ? `+${mastering.masterGainDb.toFixed(1)}` : mastering.masterGainDb.toFixed(1)}
+                  </span>
+                </div>
+
+                {/* Inserts 1–8 mapped to real loaded tracks (empty assignable slots when fewer tracks) */}
+                {Array.from({ length: Math.max(8, tracks.length) }, (_, idx) => {
+                  const track = tracks[idx];
+                  const accent = TRACK_ACCENT_COLORS[idx % TRACK_ACCENT_COLORS.length];
+                  const isSel = Boolean(track && track.id === activeTrack?.id);
+                  const levels = track ? (trackLevels[track.id] ?? { left: 0, right: 0 }) : { left: 0, right: 0 };
+                  const peak = Math.max(levels.left, levels.right);
+                  return (
+                    <div
+                      key={track ? track.id : `slot-${idx}`}
+                      onClick={() => track && setActiveTrackId(track.id)}
+                      style={{ borderTopColor: track ? accent : "rgba(255,255,255,0.08)" }}
+                      className={`flex w-[56px] shrink-0 flex-col items-center gap-1 rounded-[7px] border border-t-[3px] px-1 py-1.5 transition ${
+                        track ? "cursor-pointer" : "opacity-60"
+                      } ${
+                        isSel
+                          ? "border-white/[0.25] bg-[rgba(38,30,36,0.9)]"
+                          : "border-white/[0.08] bg-[rgba(20,20,26,0.8)] hover:bg-[rgba(28,28,36,0.85)]"
+                      }`}
+                    >
+                      <span className="w-full truncate text-center font-mono text-[8.5px] font-semibold text-[#e4e4e7]" title={track?.name ?? `Insert ${idx + 1}`}>
+                        {track ? track.name : `Ins ${idx + 1}`}
+                      </span>
+                      <div className="flex min-h-0 flex-1 items-center justify-center gap-1">
+                        <input
+                          type="range"
+                          aria-label={track ? `${track.name} mixer fader` : `Insert ${idx + 1} fader`}
+                          min={0}
+                          max={200}
+                          value={track ? Math.round(track.volume * 100) : 100}
+                          disabled={!track}
+                          onClick={e => e.stopPropagation()}
+                          onChange={e => track && updateTrack(track.id, { volume: Number(e.target.value) / 100 })}
+                          className="studio-slider h-full w-3 cursor-pointer [writing-mode:vertical-lr] [direction:rtl] disabled:opacity-40"
+                        />
+                        <div className="relative h-full w-[5px] overflow-hidden rounded-[2px] bg-black/80">
+                          <div
+                            className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#3fbf74] via-[#ffd84d] to-[#ff3b50]"
+                            style={{ height: `${track && !track.muted ? Math.min(100, peak * 100) : 0}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex w-full justify-center gap-1" onClick={e => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          disabled={!track}
+                          onClick={() => track && updateTrack(track.id, { muted: !track.muted })}
+                          aria-label={track ? `Mute ${track.name}` : `Mute Insert ${idx + 1}`}
+                          className={`h-[16px] w-[18px] rounded-[4px] font-mono text-[8px] font-bold cursor-pointer disabled:opacity-30 ${
+                            track?.muted ? "bg-[#d11a2a] text-white" : "bg-white/[0.08] text-[#a1a1aa]"
+                          }`}
+                        >
+                          M
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!track}
+                          onClick={() => track && updateTrack(track.id, { solo: !track.solo })}
+                          aria-label={track ? `Solo ${track.name}` : `Solo Insert ${idx + 1}`}
+                          className={`h-[16px] w-[18px] rounded-[4px] font-mono text-[8px] font-bold cursor-pointer disabled:opacity-30 ${
+                            track?.solo ? "bg-[#e9a21b] text-[#09090b]" : "bg-white/[0.08] text-[#a1a1aa]"
+                          }`}
+                        >
+                          S
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+            </div>
+          </section>
+        </div>
+        </div>
+
+        {/* Right FL Studio Plugin / FX Slot Rack + Live Spectrum & Correlation */}
+        {showInspector && (
+          <aside className="studio-panel hidden min-h-0 flex-col gap-2 overflow-y-auto rounded-[12px] border border-white/[0.11] p-2.5 xl:flex" aria-label="FX Slot Rack and Master meters">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5">
+              <div className="min-w-0">
+                <h4 className="truncate text-[10px] font-semibold uppercase tracking-[0.10em] text-white">
+                  {activeTrack ? `FX · ${activeTrack.name}` : "FX · Master"}
+                </h4>
+                <span className="font-mono text-[9px] text-[#71717a]">Click a slot to edit</span>
+              </div>
+              <span className={`font-mono text-[9px] font-semibold ${bypassAll ? "text-[#ff4d63]" : "text-[#6ee7a0]"}`}>
+                {bypassAll ? "DRY" : "ON"}
+              </span>
+            </div>
+
+            {/* FL Studio 10-Slot FX Stack */}
+            <div className="space-y-1">
+              {([
+                ["Slot 1", "Parametric EQ", !eqBypass && !bypassAll, () => setEqBypass(v => !v), () => openTool("processing", "eq")],
+                ["Slot 2", "Dynamics / Comp", (dynamics.compEnabled || dynamics.gateEnabled || dynamics.deEsserEnabled) && !bypassAll, () => setDynamics(d => ({ ...d, compEnabled: !d.compEnabled })), () => openTool("processing", "dynamics")],
+                ["Slot 3", "Vocal Auto-Tune", !bypassAll, null, () => openTool("processing", "pitch")],
+                ["Slot 4", "FX & 3D Spatial", fxRack.some(s => s.enabled) && !bypassAll, null, () => openTool("processing", "fx")],
+                ["Slot 5", "50-Plugin Rack", true, null, () => openTool("plugins")],
+                ["Slot 6", "Master Limiter", mastering.masterLimiter && !bypassAll, () => setMastering(m => ({ ...m, masterLimiter: !m.masterLimiter })), () => openTool("mastering", "master")],
+                ["Slot 7", "Comp & Stems", true, null, () => openTool("editing")],
+                ["Slot 8", "Capture / Mics", true, null, () => openTool("recording")],
+                ["Slot 9", "Mix Analysis", true, null, () => openTool("analysis")],
+                ["Slot 10", "DJ Dual-Deck", true, null, () => openTool("mixing")]
+              ] as const).map(([slot, label, active, onToggle, onOpen]) => (
+                <div
+                  key={slot}
+                  className="flex items-center gap-1.5 rounded-[7px] border border-white/[0.09] bg-[rgba(18,18,24,0.82)] px-2 py-1 hover:border-white/[0.18]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => (onToggle ? onToggle() : onOpen())}
+                    title={onToggle ? `Toggle ${label}` : `Open ${label}`}
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full cursor-pointer ${
+                      active ? "bg-[#6ee7a0] shadow-[0_0_6px_rgba(110,231,160,0.6)]" : "bg-[#3f3f46]"
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={onOpen}
+                    className="flex min-w-0 flex-1 items-center justify-between gap-1 text-left cursor-pointer"
+                  >
+                    <span className="truncate text-[11px] font-medium text-[#f5f5f7]">{label}</span>
+                    <span className="shrink-0 font-mono text-[8.5px] text-[#71717a]">{slot}</span>
+                  </button>
+                </div>
+              ))}
             </div>
 
             {/* Live Spectrum Analyser */}
@@ -3434,14 +3600,15 @@ export function AudioStudioClient({
         )}
       </div>
 
-      {/* 3. REAPER / FL STUDIO BOTTOM MULTI-PANE DOCKER (opens straight to Mixer!) */}
-      <section className={`studio-panel flex shrink-0 flex-col overflow-hidden rounded-[12px] border border-white/[0.12] ${
-        dockHeight === "compact" ? "h-[282px]" : dockHeight === "tall" ? "h-[460px]" : "min-h-[540px]"
-      }`} aria-label="Audio Studio bottom docker">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[rgba(12,12,16,0.68)] px-2 py-1">
-          <div className="inline-flex flex-wrap items-center gap-[2px] rounded-[9px] border border-white/[0.09] bg-[rgba(255,255,255,0.035)] p-[2px]" role="tablist" aria-label="Docker tab">
+      {/* 3. FLOATING / DOCKED FL STUDIO TOOL WINDOW (opens on any FX Slot / Browser click) */}
+      <section className={drawerOpen
+        ? "fixed inset-4 z-50 flex flex-col overflow-hidden rounded-[14px] border border-white/[0.18] bg-[rgba(12,12,16,0.96)] shadow-[0_24px_90px_rgba(0,0,0,0.8)] backdrop-blur-md"
+        : "hidden"
+      } aria-label="Audio Studio tool window">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.10] bg-[rgba(18,18,24,0.9)] px-3 py-2">
+          <div className="inline-flex flex-wrap items-center gap-[2px] rounded-[9px] border border-white/[0.09] bg-[rgba(255,255,255,0.04)] p-[2px]" role="tablist" aria-label="Tool window tab">
             {([
-              ["mixer", "Mixer", AudioLines, activeWorkspace === "mixing", () => setActiveWorkspace("mixing")],
+              ["mixer", "Mixer & DJ", AudioLines, activeWorkspace === "mixing", () => setActiveWorkspace("mixing")],
               ["eq", "EQ & RTA", Sliders, activeWorkspace === "processing" && rackTab === "eq", () => { setActiveWorkspace("processing"); setRackTab("eq"); }],
               ["dynamics", "Dynamics", Activity, activeWorkspace === "processing" && rackTab === "dynamics", () => { setActiveWorkspace("processing"); setRackTab("dynamics"); }],
               ["pitch", "Auto-Tune", AudioLines, activeWorkspace === "processing" && rackTab === "pitch", () => { setActiveWorkspace("processing"); setRackTab("pitch"); }],
@@ -3458,7 +3625,7 @@ export function AudioStudioClient({
                 role="tab"
                 aria-selected={isActive}
                 onClick={onSelect}
-                className={`inline-flex h-[24px] items-center gap-1 rounded-[6px] px-2 text-[10.5px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`inline-flex h-[26px] items-center gap-1 rounded-[6px] px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   isActive
                     ? "bg-gradient-to-b from-[#ff3b5c] to-[#c70f2d] text-white shadow-[0_2px_10px_rgba(209,26,42,0.4)]"
                     : "text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white"
@@ -3472,16 +3639,14 @@ export function AudioStudioClient({
 
           <button
             type="button"
-            onClick={() => setDockHeight(h => (h === "compact" ? "tall" : h === "tall" ? "full" : "compact"))}
-            className="studio-keycap inline-flex h-[24px] items-center gap-1 rounded-[6px] px-2 text-[10px] text-[#f5f5f7] cursor-pointer"
-            title="Cycle docker height"
+            onClick={() => setDrawerOpen(false)}
+            className="studio-keycap inline-flex h-[28px] items-center gap-1 rounded-[7px] px-2.5 text-[11px] font-semibold text-white cursor-pointer"
           >
-            {dockHeight === "full" ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
-            <span>{dockHeight === "compact" ? "Expand" : dockHeight === "tall" ? "Full" : "Compact"}</span>
+            <X className="h-3.5 w-3.5" /> Close
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-2.5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
       <div data-audio-workspaces="editing" className={activeWorkspace === "editing" ? "space-y-4" : "hidden"}>
       <section className="studio-panel overflow-hidden rounded-md border border-white/[0.13]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.13] px-4 py-3">
