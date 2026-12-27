@@ -159,7 +159,7 @@ export function StudioShell({
   };
 
   const renderSidebar = (isCompact: boolean) => (
-    <div className="flex h-full flex-col border-r border-white/[0.09] bg-[rgba(14,14,18,0.58)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-2xl backdrop-saturate-[180%]">
+    <div className="flex h-full flex-col border-r border-white/[0.09] bg-[rgba(14,14,18,0.58)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-md backdrop-saturate-[135%]">
       <div
         className={`flex h-13 items-center border-b border-white/[0.08] ${
           isCompact ? "justify-center px-2" : "justify-between px-4"
@@ -322,7 +322,7 @@ export function StudioShell({
           collapsed ? "lg:pl-[58px]" : "lg:pl-[228px]"
         }`}
       >
-        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-4 border-b border-white/[0.09] bg-[rgba(14,14,18,0.56)] px-5 shadow-[inset_0_-1px_0_rgba(255,255,255,0.03)] backdrop-blur-2xl backdrop-saturate-[180%] sm:px-7">
+        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-4 border-b border-white/[0.09] bg-[rgba(14,14,18,0.56)] px-5 shadow-[inset_0_-1px_0_rgba(255,255,255,0.03)] backdrop-blur-md backdrop-saturate-[135%] sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
