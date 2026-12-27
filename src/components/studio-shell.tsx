@@ -381,7 +381,7 @@ export function StudioShell({
         </main>
 
         {/* Pro-App Frosted Glass Bottom Status Bar */}
-        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[rgba(12,12,16,0.52)] px-5 text-[11px] text-[#a1a1aa] backdrop-blur-xl sm:px-7">
+        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[rgba(12,12,16,0.52)] px-5 text-[11px] text-[#a1a1aa] backdrop-blur-sm sm:px-7">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#a1a1aa]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#30d158]" />

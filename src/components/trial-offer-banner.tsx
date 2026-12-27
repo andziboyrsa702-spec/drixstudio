@@ -51,6 +51,8 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const prevActiveIdRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string>("");
+  const lastFetchAtRef = useRef<number>(0);
 
   useEffect(() => {
     try {
@@ -61,14 +63,22 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
     }
   }, []);
 
-  const fetchStatus = useCallback(async () => {
+  const fetchStatus = useCallback(async (force = false) => {
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+    const now = Date.now();
+    if (!force && now - lastFetchAtRef.current < 60_000) return;
+    lastFetchAtRef.current = now;
     try {
       const r = await fetch("/api/trials/active", { cache: "no-store" });
       if (!r.ok) return;
       const data = await r.json();
-      if (Array.isArray(data.offers)) setOffers(data.offers);
       const nextActive = (data.activeTrial ?? null) as ActiveTrial | null;
       const nextEnded = (data.recentlyEndedTrial ?? null) as EndedTrial | null;
+      const signature = JSON.stringify({
+        offers: Array.isArray(data.offers) ? data.offers : [],
+        activeTrial: nextActive,
+        recentlyEndedTrial: nextEnded,
+      });
 
       // If an admin ended the user's active trial while open, refresh server components immediately!
       if (prevActiveIdRef.current && !nextActive) {
@@ -76,6 +86,10 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
       }
       prevActiveIdRef.current = nextActive?.id ?? null;
 
+      if (signature === lastPayloadRef.current) return;
+      lastPayloadRef.current = signature;
+
+      if (Array.isArray(data.offers)) setOffers(data.offers);
       setActiveTrial(nextActive);
       setRecentlyEndedTrial(nextEnded);
     } catch {
@@ -84,9 +98,9 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
   }, [router]);
 
   useEffect(() => {
-    void fetchStatus();
-    const timer = setInterval(() => void fetchStatus(), 60_000);
-    const onFocus = () => void fetchStatus();
+    void fetchStatus(true);
+    const timer = setInterval(() => void fetchStatus(true), 5 * 60_000);
+    const onFocus = () => void fetchStatus(false);
     window.addEventListener("focus", onFocus);
     return () => {
       clearInterval(timer);

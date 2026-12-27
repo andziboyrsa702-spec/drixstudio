@@ -395,6 +395,8 @@ export function AudioStudioClient({
   const [activeTrackId, setActiveTrackId] = useState<string>("");
   const [rackTab, setRackTab] = useState<RackTab>("eq");
   const [activeWorkspace, setActiveWorkspace] = useState<AudioWorkspace>("session");
+  const activeWorkspaceRef = useRef<AudioWorkspace>("session");
+  useEffect(() => { activeWorkspaceRef.current = activeWorkspace; }, [activeWorkspace]);
   const [djDeckAId, setDjDeckAId] = useState("");
   const [djDeckBId, setDjDeckBId] = useState("");
   const [djCrossfade, setDjCrossfade] = useState(0);
@@ -769,10 +771,11 @@ export function AudioStudioClient({
     }
   }, [assets]);
 
-  // Continuously persist Audio Studio workspace so navigating to Podcast / Video Editor never erases work
+  // Continuously persist Audio Studio workspace (debounced so slider drags stay silky smooth)
   useEffect(() => {
-    try {
-      const payload = {
+    const saveTimer = window.setTimeout(() => {
+      try {
+        const payload = {
         rackTab,
         channelProcessing,
         channelFxRacks,
@@ -815,10 +818,12 @@ export function AudioStudioClient({
             crossfadeSec: t.crossfadeSec, clipGainDb: t.clipGainDb, fadeInSec: t.fadeInSec, fadeOutSec: t.fadeOutSec
           }))
       };
-      localStorage.setItem(WORKSPACE_STATE_KEY, JSON.stringify(payload));
-    } catch {
-      // ignore storage quota errors
-    }
+        localStorage.setItem(WORKSPACE_STATE_KEY, JSON.stringify(payload));
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 400);
+    return () => window.clearTimeout(saveTimer);
   }, [
     rackTab,
     channelProcessing,
@@ -1419,6 +1424,9 @@ export function AudioStudioClient({
       const timeR = new Float32Array(2048);
       const sidechainLeft = new Float32Array(256);
       const sidechainRight = new Float32Array(256);
+      let meterScratchL = new Float32Array(2048);
+      let meterScratchR = new Float32Array(2048);
+      const rtaInMag = new Float32Array(96);
       let lastUiUpdate = 0;
 
       const tick = (nowMs: number) => {
@@ -1471,14 +1479,16 @@ export function AudioStudioClient({
           if (nowMs - lastUiUpdate >= 120) {
             lastUiUpdate = nowMs;
             setPlayhead(elapsed);
-            const peakCandidates: Array<{ frequency: number; level: number }> = [];
-            for (let bin = 2; bin < freqBins.length - 2; bin++) {
-              const level = freqBins[bin];
-              if (level > 158 && level >= freqBins[bin - 1] && level > freqBins[bin + 1]) {
-                peakCandidates.push({ frequency: Math.round(bin * ctx.sampleRate / anL.fftSize), level });
+            if (activeWorkspaceRef.current === "processing" || activeWorkspaceRef.current === "mastering") {
+              const peakCandidates: Array<{ frequency: number; level: number }> = [];
+              for (let bin = 2; bin < freqBins.length - 2; bin++) {
+                const level = freqBins[bin];
+                if (level > 158 && level >= freqBins[bin - 1] && level > freqBins[bin + 1]) {
+                  peakCandidates.push({ frequency: Math.round(bin * ctx.sampleRate / anL.fftSize), level });
+                }
               }
+              setSpectrumPeaks(peakCandidates.sort((a, b) => b.level - a.level).slice(0, 3).map(item => item.frequency));
             }
-            setSpectrumPeaks(peakCandidates.sort((a, b) => b.level - a.level).slice(0, 3).map(item => item.frequency));
             const m = measureAudioMetrics(timeL, timeR, ctx.sampleRate);
             let stereoEnergy = 0;
             let monoEnergy = 0;
@@ -1492,18 +1502,21 @@ export function AudioStudioClient({
             const stereoRms = Math.sqrt(stereoEnergy / Math.max(1, timeL.length));
             const monoRms = Math.sqrt(monoEnergy / Math.max(1, timeL.length));
             const monoCompatibilityDb = stereoRms > 1e-8 ? 20 * Math.log10(Math.max(1e-8, monoRms) / stereoRms) : 0;
-            const fieldSamples: Array<{ left: number; right: number }> = [];
-            for (let sample = 0; sample < timeL.length; sample += 16) fieldSamples.push({ left: timeL[sample], right: timeR[sample] });
-            setStereoFieldSamples(fieldSamples);
+            if (activeWorkspaceRef.current === "analysis") {
+              const fieldSamples: Array<{ left: number; right: number }> = [];
+              for (let sample = 0; sample < timeL.length; sample += 16) fieldSamples.push({ left: timeL[sample], right: timeR[sample] });
+              setStereoFieldSamples(fieldSamples);
+            }
             const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
             const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
             const channelLevels: Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }> = {};
             for (const [trackId, nodes] of trackNodesRef.current) {
-              const leftSamples = new Float32Array(nodes.analyserL.fftSize);
-              const rightSamples = new Float32Array(nodes.analyserR.fftSize);
-              nodes.analyserL.getFloatTimeDomainData(leftSamples);
-              nodes.analyserR.getFloatTimeDomainData(rightSamples);
-              const reading = measureStereoMeter(leftSamples, rightSamples);
+              const fftSize = nodes.analyserL.fftSize;
+              if (meterScratchL.length !== fftSize) meterScratchL = new Float32Array(fftSize);
+              if (meterScratchR.length !== fftSize) meterScratchR = new Float32Array(fftSize);
+              nodes.analyserL.getFloatTimeDomainData(meterScratchL);
+              nodes.analyserR.getFloatTimeDomainData(meterScratchR);
+              const reading = measureStereoMeter(meterScratchL, meterScratchR);
               const previousHold = meterHoldRef.current[trackId] ?? { left: 0, right: 0 };
               const leftHold = Math.max(reading.leftPeak, previousHold.left * 0.94);
               const rightHold = Math.max(reading.rightPeak, previousHold.right * 0.94);
@@ -1532,9 +1545,27 @@ export function AudioStudioClient({
             });
           }
 
-          // Draw RTA + EQ Curve
+          // Compute 96 log-frequency bands once per frame so both RTA and Session Spectrum stay live.
           const rta = rtaCanvasRef.current;
-          if (rta) {
+          const sessionSpec = sessionSpectrumCanvasRef.current;
+          if (rta || sessionSpec) {
+            const maxHz = Math.min(20000, ctx.sampleRate * 0.5);
+            for (let i = 0; i < 96; i++) {
+              const loHz = 20 * Math.pow(maxHz / 20, i / 96);
+              const hiHz = 20 * Math.pow(maxHz / 20, (i + 1) / 96);
+              const loBin = Math.max(1, Math.floor(loHz * anL.fftSize / ctx.sampleRate));
+              const hiBin = Math.max(loBin, Math.min(freqBins.length - 1, Math.ceil(hiHz * anL.fftSize / ctx.sampleRate)));
+              let outMag = 0;
+              let inMag = 0;
+              for (let bin = loBin; bin <= hiBin; bin++) { outMag = Math.max(outMag, freqBins[bin] / 255); inMag = Math.max(inMag, inputFreqBins[bin] / 255); }
+              rtaSmooth[i] += (outMag - rtaSmooth[i]) * (outMag > rtaSmooth[i] ? 0.72 : 0.16);
+              rtaPeak[i] = Math.max(rtaSmooth[i], rtaPeak[i] * 0.996);
+              rtaInMag[i] = inMag;
+            }
+          }
+
+          // Draw RTA + EQ Curve
+          if (rta && (activeWorkspaceRef.current === "processing" || activeWorkspaceRef.current === "mastering")) {
             const g = rta.getContext("2d");
             if (g) {
               const w = rta.width;
@@ -1550,19 +1581,9 @@ export function AudioStudioClient({
 
               // 96 logarithmic analysis bands with fast attack, smoothed release and a decaying peak trace.
               const barW = w / 96;
-              const maxHz = Math.min(20000, ctx.sampleRate * 0.5);
               for (let i = 0; i < 96; i++) {
-                const loHz = 20 * Math.pow(maxHz / 20, i / 96);
-                const hiHz = 20 * Math.pow(maxHz / 20, (i + 1) / 96);
-                const loBin = Math.max(1, Math.floor(loHz * anL.fftSize / ctx.sampleRate));
-                const hiBin = Math.max(loBin, Math.min(freqBins.length - 1, Math.ceil(hiHz * anL.fftSize / ctx.sampleRate)));
-                let outMag = 0;
-                let inMag = 0;
-                for (let bin = loBin; bin <= hiBin; bin++) { outMag = Math.max(outMag, freqBins[bin] / 255); inMag = Math.max(inMag, inputFreqBins[bin] / 255); }
-                rtaSmooth[i] += (outMag - rtaSmooth[i]) * (outMag > rtaSmooth[i] ? 0.72 : 0.16);
-                rtaPeak[i] = Math.max(rtaSmooth[i], rtaPeak[i] * 0.996);
                 const outHeight = rtaSmooth[i] * (h - 10);
-                const inHeight = inMag * (h - 10);
+                const inHeight = rtaInMag[i] * (h - 10);
                 const x = i * barW;
                 const gradient = g.createLinearGradient(0, h - outHeight, 0, h);
                 gradient.addColorStop(0, rtaSmooth[i] > 0.86 ? "rgba(238,88,82,0.86)" : "rgba(205,177,120,0.74)");
@@ -1576,8 +1597,7 @@ export function AudioStudioClient({
                 g.fillRect(x, h - rtaPeak[i] * (h - 10), Math.max(1, barW - 1), 1.5);
               }
 
-              // Refresh the response filters from the current controls on every animation frame.
-              // The original snapshot made the white response curve lag behind dragged EQ nodes.
+              // Refresh the disconnected response filters directly (no AudioParam automation queue buildup).
               let responseFilterIndex = 0;
               for (const band of eqBands) {
                 if (!band.enabled || eqBypass || (soloEqBandId && band.id !== soloEqBandId)) continue;
@@ -1588,13 +1608,9 @@ export function AudioStudioClient({
                   const filter = responseFilters[responseFilterIndex++];
                   if (!filter) continue;
                   filter.type = band.type;
-                  filter.frequency.setTargetAtTime(band.freq, ctx.currentTime, 0.008);
-                  filter.gain.setTargetAtTime(band.gain, ctx.currentTime, 0.008);
-                  filter.Q.setTargetAtTime(
-                    (band.type === "highpass" || band.type === "lowpass") && stages > 1 ? 0.707 : band.q,
-                    ctx.currentTime,
-                    0.008
-                  );
+                  filter.frequency.value = band.freq;
+                  filter.gain.value = band.gain;
+                  filter.Q.value = (band.type === "highpass" || band.type === "lowpass") && stages > 1 ? 0.707 : band.q;
                 }
               }
 
@@ -1619,8 +1635,7 @@ export function AudioStudioClient({
           }
 
           // Mirror live FFT energy into the compact Session Spectrum analyser canvas
-          const sessionSpec = sessionSpectrumCanvasRef.current;
-          if (sessionSpec) {
+          if (sessionSpec && (activeWorkspaceRef.current === "session" || activeWorkspaceRef.current === "editing")) {
             const sg = sessionSpec.getContext("2d");
             if (sg) {
               const sw = sessionSpec.width;
