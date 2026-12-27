@@ -1001,16 +1001,16 @@ export function ShortsFactoryClient({
   }
 
   const aspectFrame: Record<AspectRatio, string> = {
-    "9:16": "aspect-[9/16] w-[264px]",
-    "4:5": "aspect-[4/5] w-[300px]",
-    "1:1": "aspect-square w-[320px]",
-    "16:9": "aspect-video w-full max-w-[520px]"
+    "9:16": "aspect-[9/16] w-[252px]",
+    "4:5": "aspect-[4/5] w-[290px]",
+    "1:1": "aspect-square w-[310px]",
+    "16:9": "aspect-video w-full max-w-[500px]"
   };
 
   const relPlayhead = activeCandidate ? Math.max(0, currentTime - activeCandidate.start) : 0;
 
   return (
-    <div className="mx-auto max-w-[1460px] space-y-3 font-sans">
+    <div className="mx-auto max-w-[1460px] space-y-2.5 font-sans">
       <input
         ref={uploadInputRef}
         type="file"
@@ -1019,8 +1019,8 @@ export function ShortsFactoryClient({
         onChange={e => void handleQuickUpload(e.target.files?.[0] ?? null)}
       />
 
-      {/* TOP TOOLBAR */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.13] px-3 py-2">
+      {/* TOP ACTION TOOLBAR */}
+      <div className="glass-panel flex min-h-[52px] flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={projectId}
@@ -1032,7 +1032,7 @@ export function ShortsFactoryClient({
               setCandidatesHydrated(false);
             }}
             aria-label="Project"
-            className="h-8 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[12px] text-[#f5f5f7]"
+            className="h-[34px] rounded-[9px] border border-white/[0.12] bg-black/35 px-2.5 text-[12px] font-medium text-[#f5f5f7] outline-none focus:border-[#ff4d63]/55"
           >
             {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
@@ -1045,7 +1045,7 @@ export function ShortsFactoryClient({
               setCandidatesHydrated(false);
             }}
             aria-label="Source video"
-            className="h-8 max-w-[210px] rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[12px] text-[#f5f5f7]"
+            className="h-[34px] max-w-[180px] rounded-[9px] border border-white/[0.12] bg-black/35 px-2.5 text-[12px] text-[#f5f5f7] outline-none focus:border-[#ff4d63]/55"
           >
             {projectVideos.length === 0 && <option value="">No videos in project</option>}
             {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
@@ -1055,22 +1055,22 @@ export function ShortsFactoryClient({
             type="button"
             disabled={uploading || !projectId}
             onClick={() => uploadInputRef.current?.click()}
-            className="inline-flex h-8 items-center gap-1 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-[rgba(255,255,255,0.07)] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.05] px-3 text-[12px] font-medium text-[#f5f5f7] hover:bg-white/[0.1] disabled:opacity-45 cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
             {uploading ? "Uploading…" : "Add Video"}
           </button>
 
-          <label className="flex h-8 items-center gap-1 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[10px] text-[#a1a1aa]">
-            LEN
+          <label className="flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-black/35 px-2.5 text-[11.5px] text-[#a1a1aa]">
+            Length
             <input type="number" min={10} max={180} step={5} value={targetLengthSec}
               onChange={e => setTargetLengthSec(Math.max(10, Math.min(180, Number(e.target.value) || 30)))}
-              className="w-10 bg-transparent text-right tabular-nums text-[11.5px] text-white outline-none" />s
+              className="w-8 bg-transparent text-right font-mono text-[12px] text-white outline-none" />s
           </label>
-          <label className="flex h-8 items-center gap-1 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[10px] text-[#a1a1aa]">
-            MAX
+          <label className="flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-black/35 px-2.5 text-[11.5px] text-[#a1a1aa]">
+            Max
             <select value={candidateLimit} onChange={e => setCandidateLimit(Number(e.target.value))}
-              className="bg-transparent tabular-nums text-[11.5px] text-white outline-none">
+              className="bg-transparent font-mono text-[12px] text-white outline-none">
               <option value={5}>5</option><option value={10}>10</option><option value={20}>20</option>
             </select>
           </label>
@@ -1079,7 +1079,7 @@ export function ShortsFactoryClient({
             type="button"
             disabled={!activeVideo || scanning}
             onClick={() => void scanHighlights()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[rgba(255,255,255,0.07)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.11)] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.06] px-3 text-[12px] font-medium text-white hover:bg-white/[0.12] disabled:opacity-45 cursor-pointer"
           >
             <Activity className="h-3.5 w-3.5" />
             {scanning ? "Scanning…" : "Auto-Detect Highlights"}
@@ -1089,20 +1089,20 @@ export function ShortsFactoryClient({
             type="button"
             disabled={!activeVideo}
             onClick={addManualClip}
-            className="studio-keycap inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11.5px] text-[#f5f5f7] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-[34px] items-center gap-1 rounded-[9px] border border-white/[0.12] bg-white/[0.05] px-2.5 text-[12px] font-medium text-[#f5f5f7] hover:bg-white/[0.1] disabled:opacity-45 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" /> Mark
           </button>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-0.5 tabular-nums text-[11px]">
+          <div className="flex items-center gap-0.5 rounded-[11px] bg-black/35 p-0.5 ring-1 ring-white/[0.08] font-mono text-[11px]">
             {(["9:16", "4:5", "1:1", "16:9"] as AspectRatio[]).map(r => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setAspect(r)}
-                className={`rounded px-2 py-0.5 cursor-pointer ${aspect === r ? "bg-[rgba(255,255,255,0.07)] font-semibold text-white" : "text-[#a1a1aa] hover:text-white"}`}
+                className={`h-[30px] rounded-[8px] px-2.5 transition cursor-pointer ${aspect === r ? "bg-white/[0.14] font-semibold text-white" : "text-[#a1a1aa] hover:text-white"}`}
               >
                 {r}
               </button>
@@ -1112,33 +1112,33 @@ export function ShortsFactoryClient({
             type="button"
             onClick={() => setShowSafeZones(v => !v)}
             title="Toggle TikTok/Reels/Shorts safe-zone guides"
-            className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-medium cursor-pointer ${showSafeZones ? "border-white/[0.16] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-white"}`}
+            className={`inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border px-3 text-[12px] font-medium transition cursor-pointer ${showSafeZones ? "border-[#ff4d63]/50 bg-[#d11a2a]/20 text-white" : "border-white/[0.12] bg-white/[0.05] text-[#a1a1aa] hover:text-white"}`}
           >
-            <Eye className="h-3 w-3" /> Safe Zone
+            <Eye className="h-3.5 w-3.5" /> Safe Zone
           </button>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11.5px] text-[#a1a1aa]">
         <span>{statusMsg}</span>
-        {batchStatus && <span className="font-semibold text-[#f5f5f7]">{batchStatus}</span>}
+        {batchStatus && <span className="font-semibold text-[#7ee2a8]">{batchStatus}</span>}
       </div>
 
-      {/* MAIN WORKSPACE */}
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[350px_1fr_350px]">
-        {/* LEFT: RANKED HIGHLIGHT CANDIDATES */}
-        <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-white/[0.13]">
-          <div className="studio-toolbar flex items-center justify-between gap-2 border-b border-white/[0.09] px-3 py-2">
-            <span className="flex items-center gap-1.5 text-[12px] font-semibold text-white">
-              <Scissors className="h-3.5 w-3.5 text-[#ff453a]" /> Clips ({candidates.length})
-            </span>
+      {/* 3-COLUMN DRIX SHORTS FACTORY WORKSPACE */}
+      <div className="grid min-h-[540px] grid-cols-1 gap-2.5 xl:grid-cols-[300px_minmax(0,1fr)_300px]">
+        {/* LEFT: RANKED HIGHLIGHT CLIPS */}
+        <section className="glass-panel flex min-h-0 flex-col overflow-hidden rounded-[14px] p-3">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-white">
+              <Scissors className="h-3.5 w-3.5 text-[#ff4d63]" /> Clips ({candidates.length})
+            </h2>
             <div className="flex items-center gap-1">
               {candidates.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setCandidates(prev => prev.map(c => ({ ...c, status: "approved" })))}
                   title="Approve all clips"
-                  className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-1.5 text-[10px] text-[#f5f5f7] hover:text-white cursor-pointer"
+                  className="inline-flex h-6 items-center gap-1 rounded-md border border-white/[0.11] bg-white/[0.05] px-2 text-[10.5px] text-[#f5f5f7] hover:text-white cursor-pointer"
                 >
                   <CheckCheck className="h-3 w-3" /> All
                 </button>
@@ -1147,7 +1147,7 @@ export function ShortsFactoryClient({
                 <button
                   type="button"
                   onClick={() => setCandidates(prev => prev.filter(c => c.status !== "rejected"))}
-                  className="h-6 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-1.5 text-[10px] text-[#ff453a] cursor-pointer"
+                  className="h-6 rounded-md border border-white/[0.11] bg-white/[0.05] px-2 text-[10.5px] text-[#ff4d63] cursor-pointer"
                 >
                   Prune
                 </button>
@@ -1155,27 +1155,13 @@ export function ShortsFactoryClient({
             </div>
           </div>
 
-          {approvedCandidates.length > 0 && (
-            <div className="border-b border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 py-2">
-              <button
-                type="button"
-                disabled={instantExporting}
-                onClick={() => void handleExportAllApproved()}
-                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded bg-[rgba(255,255,255,0.07)] text-[11px] font-semibold text-white hover:bg-[rgba(255,255,255,0.11)] disabled:opacity-40 cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" />
-                {instantExporting ? "Exporting…" : `Export All Approved (${approvedCandidates.length})`}
-              </button>
-            </div>
-          )}
-
-          <div className="max-h-[580px] flex-1 space-y-2 overflow-y-auto p-2.5">
+          <div className="max-h-[500px] flex-1 space-y-2 overflow-y-auto pr-0.5">
             {candidates.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-14 text-center px-3">
+              <div className="flex flex-col items-center justify-center gap-2 rounded-[11px] border border-dashed border-white/[0.12] bg-black/20 px-4 py-12 text-center">
                 <Film className="h-7 w-7 text-[#71717a]" />
                 <p className="text-[12.5px] font-medium text-[#f5f5f7]">No highlight clips yet</p>
-                <p className="text-[11px] text-[#a1a1aa]">
-                  Click <strong>Auto-Detect Highlights</strong> to rank moments with word-level karaoke captions (works on long 4K videos via FFmpeg extraction!).
+                <p className="text-[11px] leading-relaxed text-[#a1a1aa]">
+                  Click <strong>Auto-Detect Highlights</strong> to rank moments with word-level karaoke captions.
                 </p>
               </div>
             ) : (
@@ -1191,67 +1177,93 @@ export function ShortsFactoryClient({
                         setCurrentTime(c.start);
                       }
                     }}
-                    className={`studio-card cursor-pointer space-y-1.5 rounded-md p-2.5 transition-colors ${isSel ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)]" : "hover:border-white/[0.13]"}`}
+                    className={`cursor-pointer space-y-2 rounded-[11px] border p-2 transition ${
+                      isSel
+                        ? "border-[#ff4d63] bg-[#33171e]/85"
+                        : "border-white/[0.09] bg-black/25 hover:border-white/[0.2]"
+                    }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[12px] font-semibold text-white">{c.title}</span>
-                      <span className="shrink-0 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-1.5 py-0.5 tabular-nums text-[10px] font-semibold text-[#f5f5f7]">
-                        {c.energyScore}%
-                      </span>
+                    <div className="flex items-center gap-2.5">
+                      <span className="h-14 w-9 shrink-0 rounded-[6px] bg-gradient-to-b from-[#6d3a44] to-[#2a151a] ring-1 ring-white/[0.08]" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[12.5px] font-semibold text-white">{c.title}</div>
+                        <div className="mt-0.5 font-mono text-[11px] text-[#a1a1aa]">
+                          {formatDuration(c.start)} · {Math.round(c.end - c.start)} s
+                        </div>
+                        {c.signals.length > 0 && (
+                          <div className="mt-1 truncate text-[10px] text-[#b5a8ab]">
+                            {c.signals.slice(0, 2).join(" · ")}
+                          </div>
+                        )}
+                      </div>
+                      <b className="shrink-0 font-mono text-[18px] font-bold text-[#7ee2a8]">
+                        {c.energyScore}
+                      </b>
                     </div>
-                    <div className="flex items-center justify-between tabular-nums text-[10.5px] text-[#a1a1aa]">
-                      <span>{formatDuration(c.start)} → {formatDuration(c.end)}</span>
-                      <span>{(c.end - c.start).toFixed(1)}s</span>
-                    </div>
-                    {c.signals.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {c.signals.slice(0, 3).map(signal => (
-                          <span key={signal} className="rounded bg-[rgba(255,255,255,0.07)] px-1.5 py-0.5 text-[9.5px] text-[#f5f5f7]">{signal}</span>
-                        ))}
+                    {isSel && (
+                      <div className="flex items-center gap-1 border-t border-white/[0.08] pt-1.5">
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); updateCandidate(c.id, { status: "approved" }); }}
+                          className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-[10.5px] font-medium cursor-pointer ${c.status === "approved" ? "bg-[#30d158]/20 text-[#7ee2a8]" : "border border-white/[0.11] bg-white/[0.05] text-[#f5f5f7]"}`}
+                        >
+                          <Check className="h-3 w-3" /> Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); updateCandidate(c.id, { status: "rejected" }); }}
+                          className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-[10.5px] cursor-pointer ${c.status === "rejected" ? "bg-[#d11a2a] text-white" : "border border-white/[0.11] bg-white/[0.05] text-[#f5f5f7]"}`}
+                        >
+                          <X className="h-3 w-3" /> Reject
+                        </button>
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); setCandidates(prev => prev.filter(x => x.id !== c.id)); }}
+                          className="ml-auto rounded p-1 text-[#a1a1aa] hover:text-[#ff4d63] cursor-pointer"
+                          aria-label="Delete clip"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     )}
-                    <div className="flex items-center gap-1 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={e => { e.stopPropagation(); updateCandidate(c.id, { status: "approved" }); }}
-                        className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[10px] font-medium cursor-pointer ${c.status === "approved" ? "bg-[rgba(255,255,255,0.07)] text-white" : "border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7]"}`}
-                      >
-                        <Check className="h-3 w-3" /> Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={e => { e.stopPropagation(); updateCandidate(c.id, { status: "rejected" }); }}
-                        className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[10px] cursor-pointer ${c.status === "rejected" ? "bg-[#d11a2a] text-white" : "border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7]"}`}
-                      >
-                        <X className="h-3 w-3" /> Reject
-                      </button>
-                      <button
-                        type="button"
-                        onClick={e => { e.stopPropagation(); setCandidates(prev => prev.filter(x => x.id !== c.id)); }}
-                        className="ml-auto rounded p-1 text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
                   </div>
                 );
               })
             )}
           </div>
-        </div>
 
-        {/* CENTER: LIVE VERTICAL PREVIEW + SAFE ZONES + KARAOKE */}
-        <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-white/[0.13]">
-          <div className="studio-toolbar flex items-center justify-between border-b border-white/[0.09] px-3.5 py-2 text-[12px] font-medium text-[#f5f5f7]">
+          <button
+            type="button"
+            disabled={instantExporting || candidates.length === 0}
+            onClick={() => {
+              if (approvedCandidates.length === 0) {
+                setCandidates(prev => prev.map(c => ({ ...c, status: "approved" })));
+                setStatusMsg("Approved all clips — click Queue all for export again to render.");
+                return;
+              }
+              void handleExportAllApproved();
+            }}
+            className="mt-2.5 inline-flex h-[34px] w-full shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.06] text-[12px] font-medium text-white hover:bg-white/[0.12] disabled:opacity-40 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {instantExporting
+              ? "Exporting…"
+              : approvedCandidates.length > 0
+                ? `Queue all for export (${approvedCandidates.length})`
+                : "Queue all for export"}
+          </button>
+        </section>
+
+        {/* CENTER: PHONE-STYLE VERTICAL PREVIEW STAGE */}
+        <main className="glass-panel flex flex-col items-center justify-center gap-3 rounded-[14px] p-4">
+          <div className="flex w-full items-center justify-between text-[11px] text-[#a1a1aa]">
             <span>Preview · {aspect}</span>
-            <span className="tabular-nums text-[11.5px] text-[#a1a1aa]">
-              {formatDuration(currentTime)} / {formatDuration(duration)}
-            </span>
+            <span className="font-mono">{formatDuration(currentTime)} / {formatDuration(duration)}</span>
           </div>
 
-          <div className="studio-well flex flex-1 flex-col items-center justify-center gap-3 p-4">
+          <div className="flex flex-1 items-center justify-center py-2">
             {activeVideo?.url ? (
-              <div className={`relative overflow-hidden rounded border border-white/[0.13] bg-black shadow-[0_14px_40px_rgba(0,0,0,0.85)] ${aspectFrame[aspect]}`}>
+              <div className={`relative overflow-hidden rounded-[22px] border border-[#5a3f46] bg-gradient-to-b from-[#4a2a31] to-[#140a0d] shadow-[0_24px_60px_rgba(0,0,0,0.75)] ${aspectFrame[aspect]}`}>
                 <video
                   ref={videoRef}
                   src={activeVideo.url}
@@ -1273,8 +1285,8 @@ export function ShortsFactoryClient({
                   }}
                 />
                 {splitWave && (
-                  <div className="flex h-[44%] w-full flex-col items-center justify-center border-t border-[#ff3746]/50 bg-[rgba(8,8,12,0.68)] px-3 text-center gap-2">
-                    <div className="flex items-end gap-1 h-12">
+                  <div className="flex h-[44%] w-full flex-col items-center justify-center gap-2 border-t border-[#ff3746]/50 bg-[rgba(8,8,12,0.68)] px-3 text-center">
+                    <div className="flex h-12 items-end gap-1">
                       {[30, 58, 86, 44, 96, 62, 78, 38, 90, 50, 72, 42, 84, 56, 32].map((h, i) => (
                         <span
                           key={i}
@@ -1289,21 +1301,14 @@ export function ShortsFactoryClient({
                   </div>
                 )}
 
-                {/* TikTok / Reels / YT Shorts Safe-Zone Guide */}
+                {/* Safe-Zone Guide */}
                 {showSafeZones && (
-                  <div className="pointer-events-none absolute inset-0 border-2 border-dashed border-white/40">
-                    <div className="absolute right-0 top-[24%] bottom-[22%] w-[16%] border-l border-dashed border-white/45 bg-white/[0.11] flex items-center justify-center">
-                      <span className="rotate-90 text-[8px] font-bold tracking-wider text-[#f5f5f7]">UI</span>
-                    </div>
-                    <div className="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-white/45 bg-white/[0.11] flex items-center justify-center">
-                      <span className="text-[8px] font-bold tracking-wider text-[#f5f5f7]">CAPTION SAFE AREA</span>
-                    </div>
-                  </div>
+                  <div className="pointer-events-none absolute inset-[36px_20px_54px] rounded-[8px] border border-dashed border-white/40" />
                 )}
 
                 {/* Word-Level Karaoke Live Caption Overlay */}
                 {karaokeStyle !== "off" && (activeCaptionCue?.text || (!activeCandidate?.captions.length ? activeCandidate?.hook : "")) && (
-                  <div className={`pointer-events-none absolute inset-x-3 flex justify-center text-center ${captionPos === "top" ? "top-5" : captionPos === "center" ? "top-1/2 -translate-y-1/2" : "bottom-7"}`}>
+                  <div className={`pointer-events-none absolute inset-x-3 flex justify-center text-center ${captionPos === "top" ? "top-6" : captionPos === "center" ? "top-1/2 -translate-y-1/2" : "bottom-16"}`}>
                     <span
                       className={`rounded px-2.5 py-1 font-bold leading-tight text-white ${captionBg ? "bg-black/75" : "drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]"} ${captionUpper ? "uppercase tracking-wide" : ""}`}
                       style={{ fontSize: `${Math.max(12, Math.round(captionFontSize * 0.72))}px` }}
@@ -1311,8 +1316,8 @@ export function ShortsFactoryClient({
                       {activeCaptionCue?.words && activeCaptionCue.words.length > 0
                         ? activeCaptionCue.words.map((w, idx) => {
                             const active = relPlayhead >= w.start && relPlayhead <= w.end + 0.08;
-                            const cls = karaokeStyle === "yellow" ? "text-[#ffd60a] scale-105" : karaokeStyle === "red" ? "text-[#ff453a] scale-105" : karaokeStyle === "bold" ? "text-white scale-105" : "underline";
-                            return <span key={`${w.word}-${idx}`} className={`inline-block mx-[2px] ${active ? cls : "opacity-90"}`}>{w.word}</span>;
+                            const cls = karaokeStyle === "yellow" ? "text-[#ffd84d] scale-105" : karaokeStyle === "red" ? "text-[#ff4d63] scale-105" : karaokeStyle === "bold" ? "text-white scale-105" : "underline";
+                            return <span key={`${w.word}-${idx}`} className={`mx-[2px] inline-block ${active ? cls : "opacity-90"}`}>{w.word}</span>;
                           })
                         : activeCaptionCue?.text ?? activeCandidate?.hook}
                     </span>
@@ -1335,59 +1340,72 @@ export function ShortsFactoryClient({
                 )}
               </div>
             ) : (
-              <div className="py-20 text-center text-[12.5px] text-[#71717a]">
-                Upload a video right from the toolbar to preview and generate Shorts.
+              <div className={`relative flex flex-col items-center justify-center gap-2 rounded-[22px] border border-[#5a3f46] bg-gradient-to-b from-[#4a2a31] to-[#140a0d] p-5 text-center shadow-[0_24px_60px_rgba(0,0,0,0.75)] ${aspectFrame[aspect]}`}>
+                {showSafeZones && (
+                  <div className="pointer-events-none absolute inset-[36px_20px_54px] rounded-[8px] border border-dashed border-white/35" />
+                )}
+                <Film className="h-8 w-8 text-white/40" />
+                <p className="text-[12.5px] font-medium text-white/80">Upload a video to preview</p>
+                <button
+                  type="button"
+                  disabled={!projectId}
+                  onClick={() => uploadInputRef.current?.click()}
+                  className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-white/[0.15] bg-white/[0.08] px-3 text-[11.5px] font-medium text-white hover:bg-white/[0.14] cursor-pointer"
+                >
+                  <Upload className="h-3.5 w-3.5" /> Add Video
+                </button>
               </div>
             )}
+          </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              disabled={!activeVideo?.url}
+              onClick={() => {
+                const v = videoRef.current;
+                if (!v) return;
+                if (playing) { v.pause(); setPlaying(false); }
+                else {
+                  if (activeCandidate) v.currentTime = activeCandidate.start;
+                  v.playbackRate = activeCandidate?.speed || 1;
+                  void v.play().catch(() => {});
+                  setPlaying(true);
+                }
+              }}
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.06] px-3.5 text-[12px] font-medium text-white hover:bg-white/[0.12] disabled:opacity-40 cursor-pointer"
+            >
+              {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              {playing ? "Pause" : "Preview Short"}
+            </button>
+            <span className="font-mono text-[11.5px] text-[#a1a1aa]">
+              {activeCandidate ? `${formatDuration(relPlayhead)} / ${formatDuration(Math.max(0, activeCandidate.end - activeCandidate.start))}` : `${formatDuration(currentTime)} / ${formatDuration(duration)}`}
+            </span>
+            <button
+              type="button"
+              disabled={instantExporting || !activeVideo || !activeCandidate}
+              onClick={() => activeCandidate && void handleInstantExportShort(activeCandidate)}
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] bg-[#d11a2a] px-4 text-[12px] font-bold text-white hover:bg-[#ff3746] disabled:opacity-40 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {instantExporting ? "Rendering…" : "Export MP4"}
+            </button>
+            {activeCandidate && (
               <button
                 type="button"
-                disabled={!activeVideo?.url}
-                onClick={() => {
-                  const v = videoRef.current;
-                  if (!v) return;
-                  if (playing) { v.pause(); setPlaying(false); }
-                  else {
-                    if (activeCandidate) v.currentTime = activeCandidate.start;
-                    v.playbackRate = activeCandidate?.speed || 1;
-                    void v.play().catch(() => {});
-                    setPlaying(true);
-                  }
-                }}
-                className="inline-flex h-8 items-center gap-1.5 rounded bg-[rgba(255,255,255,0.07)] px-4 text-[12px] font-semibold text-white hover:bg-[rgba(255,255,255,0.11)] disabled:opacity-40 cursor-pointer"
+                onClick={() => void handleCopyPostCaption()}
+                className="inline-flex h-[34px] items-center gap-1 rounded-[9px] border border-white/[0.12] bg-white/[0.05] px-2.5 text-[11.5px] text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"
               >
-                {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                {playing ? "Pause" : "Preview Short"}
+                {copiedPost ? <Check className="h-3.5 w-3.5 text-[#7ee2a8]" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedPost ? "Copied" : "Hashtags"}
               </button>
-              {activeCandidate && (
-                <>
-                  <button
-                    type="button"
-                    disabled={reframing || !activeVideo?.url}
-                    onClick={() => void handleAutoReframeFace()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(24,24,30,0.58)] px-3 text-[11.5px] font-semibold text-[#f5f5f7] hover:text-white disabled:opacity-40 cursor-pointer"
-                  >
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                    {reframing ? "Detecting…" : "Face Reframe"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyPostCaption()}
-                    className="inline-flex h-8 items-center gap-1 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:text-white cursor-pointer"
-                  >
-                    {copiedPost ? <Check className="h-3 w-3 text-[#f5f5f7]" /> : <Copy className="h-3 w-3" />}
-                    {copiedPost ? "Copied!" : "Hashtags"}
-                  </button>
-                </>
-              )}
-            </div>
+            )}
           </div>
-        </div>
+        </main>
 
-        {/* RIGHT: 4-TAB PRO STUDIO LAB */}
-        <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-white/[0.13]">
-          <div className="grid grid-cols-4 gap-0.5 border-b border-[var(--hairline)] bg-[var(--rail)] p-1 text-[10.5px] font-semibold">
+        {/* RIGHT: 4-TAB INSPECTOR (REFRAME · HOOK LAB · GLOBAL · SERIES) */}
+        <section className="glass-panel flex min-h-0 flex-col overflow-hidden rounded-[14px] p-3">
+          <div className="mb-3 flex items-center gap-0.5 rounded-[11px] bg-black/35 p-0.5 ring-1 ring-white/[0.08] text-[11px] font-medium">
             {([
               { id: "reframe", label: "Reframe" },
               { id: "hooks", label: "Hook Lab" },
@@ -1398,14 +1416,14 @@ export function ShortsFactoryClient({
                 key={tab.id}
                 type="button"
                 onClick={() => setRightTab(tab.id)}
-                className={`h-7 rounded cursor-pointer transition-colors ${rightTab === tab.id ? "bg-[rgba(255,255,255,0.07)] text-white" : "text-[#a1a1aa] hover:text-white"}`}
+                className={`h-[30px] flex-1 rounded-[8px] px-2 transition cursor-pointer ${rightTab === tab.id ? "bg-white/[0.14] text-white" : "text-[#a1a1aa] hover:text-white"}`}
               >
                 {tab.label}
               </button>
             ))}
           </div>
 
-          <div className="max-h-[620px] space-y-3 overflow-y-auto p-3.5">
+          <div className="max-h-[560px] flex-1 space-y-3 overflow-y-auto pr-0.5">
             {rightTab !== "reframe" ? (
               <ShortsProLabPanel
                 mode={rightTab}
@@ -1472,188 +1490,243 @@ export function ShortsFactoryClient({
                 onDeleteSeriesPreset={id => setSeriesPresets(prev => prev.filter(p => p.id !== id))}
                 exporting={instantExporting}
               />
-            ) : activeCandidate ? (
-              <>
-                <label className="block space-y-1">
-                  <span className="text-[11px] text-[#a1a1aa]">Clip Title</span>
-                  <input type="text" value={activeCandidate.title} onChange={e => updateCandidate(activeCandidate.id, { title: e.target.value })}
-                    className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white" />
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-[11px] text-[#a1a1aa]">Opening Hook</span>
-                  <input type="text" value={activeCandidate.hook} onChange={e => updateCandidate(activeCandidate.id, { hook: e.target.value })}
-                    className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white" />
-                </label>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <span className="text-[10.5px] text-[#a1a1aa]">In (sec)</span>
-                    <div className="flex gap-1">
-                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { start: Math.max(0, Number((activeCandidate.start - 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] text-xs text-white cursor-pointer">-</button>
-                      <input type="number" min={0} step={0.5} value={activeCandidate.start}
-                        onChange={e => updateCandidate(activeCandidate.id, { start: Math.max(0, Number(e.target.value)) })}
-                        className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-center tabular-nums text-[11px] text-white" />
-                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { start: Math.min(activeCandidate.end - 1, Number((activeCandidate.start + 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] text-xs text-white cursor-pointer">+</button>
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-[10.5px] text-[#a1a1aa]">Out (sec)</span>
-                    <div className="flex gap-1">
-                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { end: Math.max(activeCandidate.start + 1, Number((activeCandidate.end - 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] text-xs text-white cursor-pointer">-</button>
-                      <input type="number" min={activeCandidate.start + 1} step={0.5} value={activeCandidate.end}
-                        onChange={e => updateCandidate(activeCandidate.id, { end: Math.max(activeCandidate.start + 1, Number(e.target.value)) })}
-                        className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-center tabular-nums text-[11px] text-white" />
-                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { end: Number((activeCandidate.end + 0.5).toFixed(1)) })} className="h-7 w-7 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] text-xs text-white cursor-pointer">+</button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="space-y-1">
-                    <div className="flex justify-between text-[10.5px] text-[#a1a1aa]"><span>Pan X</span><span className="tabular-nums text-white">{activeCandidate.panX}%</span></div>
-                    <input type="range" min={-40} max={40} value={activeCandidate.panX} onChange={e => updateCandidate(activeCandidate.id, { panX: Number(e.target.value) })} className="studio-slider w-full" />
-                  </label>
-                  <label className="space-y-1">
-                    <div className="flex justify-between text-[10.5px] text-[#a1a1aa]"><span>Zoom</span><span className="tabular-nums text-white">{activeCandidate.zoom}%</span></div>
-                    <input type="range" min={100} max={220} value={activeCandidate.zoom} onChange={e => updateCandidate(activeCandidate.id, { zoom: Number(e.target.value) })} className="studio-slider w-full" />
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5">
-                  <label className="space-y-1">
-                    <span className="text-[10px] text-[#a1a1aa]">Speed</span>
-                    <select value={activeCandidate.speed} onChange={e => {
-                      const spd = Number(e.target.value);
-                      updateCandidate(activeCandidate.id, { speed: spd });
-                      if (videoRef.current) videoRef.current.playbackRate = spd;
-                    }} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1 text-[11px] text-white">
-                      <option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.15}>1.15×</option><option value={1.25}>1.25×</option><option value={1.5}>1.5×</option>
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[10px] text-[#a1a1aa]">Color</span>
-                    <select value={activeCandidate.colorPreset} onChange={e => updateCandidate(activeCandidate.id, { colorPreset: e.target.value })}
-                      className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1 text-[11px] text-white">
-                      {Object.keys(COLOR_PRESETS).map(k => <option key={k} value={k}>{k}</option>)}
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[10px] text-[#a1a1aa]">Karaoke</span>
-                    <select value={karaokeStyle} onChange={e => setKaraokeStyle(e.target.value as PodcastCaptionStyle)}
-                      className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1 text-[11px] text-white">
-                      <option value="off">Off</option>
-                      <option value="clean">Clean</option>
-                      <option value="bold">Bold Green</option>
-                      <option value="yellow">Yellow</option>
-                      <option value="red">Red Pop</option>
-                    </select>
-                  </label>
-                </div>
-
-                {activeCandidate.captions.length > 0 && (
-                  <div className="space-y-1.5 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10.5px] font-semibold text-[#f5f5f7]">Captions ({activeCandidate.captions.length})</span>
-                      <div className="flex gap-2 text-[10px]">
-                        <a href={`data:text/plain;charset=utf-8,${encodeURIComponent(exportToSRT(activeCandidate.captions))}`} download={`${activeCandidate.title.replace(/[^a-z0-9-_]+/gi, "-")}.srt`} className="text-[#f5f5f7] hover:text-white">.SRT</a>
-                        <button type="button" onClick={handleDownloadVtt} className="text-[#f5f5f7] hover:text-white cursor-pointer">.VTT</button>
-                      </div>
-                    </div>
-                    <div className="max-h-32 space-y-1.5 overflow-y-auto">
-                      {activeCandidate.captions.map((cue, index) => (
-                        <textarea key={cue.id} rows={2} value={cue.text}
-                          onChange={e => updateCandidate(activeCandidate.id, {
-                            captions: activeCandidate.captions.map((item, idx) => idx === index ? { ...item, text: e.target.value } : item)
-                          })}
-                          className="w-full resize-none rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-2 py-1 text-[10.5px] text-white" />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="space-y-2 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2">
-                  <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[#f5f5f7]">
-                    <ImageIcon className="h-3 w-3" /> Brand &amp; Music
-                  </div>
-                  <select value={activeCandidate.logoAssetId} onChange={e => updateCandidate(activeCandidate.id, { logoAssetId: e.target.value })}
-                    className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-white">
-                    <option value="">No logo overlay</option>
-                    {projectLogoAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
-                  </select>
-                  <label className="block space-y-1">
-                    <span className="flex items-center gap-1 text-[10px] text-[#a1a1aa]"><Music2 className="h-3 w-3" /> Background music</span>
-                    <select value={activeCandidate.musicAssetId} onChange={e => updateCandidate(activeCandidate.id, { musicAssetId: e.target.value })}
-                      className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-white">
-                      <option value="">Original audio only</option>
-                      {projectMusicAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
-                    </select>
-                  </label>
-                  {activeCandidate.musicAssetId && (
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[10px] text-[#a1a1aa]"><span>Music level</span><span className="tabular-nums">{Math.round(activeCandidate.musicVolume * 100)}%</span></div>
-                      <input type="range" min={0} max={60} value={Math.round(activeCandidate.musicVolume * 100)}
-                        onChange={e => updateCandidate(activeCandidate.id, { musicVolume: Number(e.target.value) / 100 })} className="studio-slider w-full" />
-                      <label className="flex items-center gap-1.5 text-[10px] text-[#f5f5f7] cursor-pointer">
-                        <input type="checkbox" checked={duckMusicEnabled} onChange={e => setDuckMusicEnabled(e.target.checked)} className="accent-[#a1a1aa]" />
-                        Auto-duck music under speech
-                      </label>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#f5f5f7]">
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionUpper} onChange={e => setCaptionUpper(e.target.checked)} className="accent-[#a1a1aa]" />CAPS</label>
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionBg} onChange={e => setCaptionBg(e.target.checked)} className="accent-[#a1a1aa]" />Box</label>
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={denoiseEnabled} onChange={e => setDenoiseEnabled(e.target.checked)} className="accent-[#a1a1aa]" />Denoise</label>
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={saveExportToLibrary} onChange={e => setSaveExportToLibrary(e.target.checked)} className="accent-[#a1a1aa]" />Save</label>
-                </div>
-
-                {/* PRIMARY: INSTANT SERVER-SIDE FFMPEG MP4 EXPORT */}
-                <div className="space-y-2 border-t border-white/[0.09] pt-2.5">
-                  <button
-                    type="button"
-                    disabled={instantExporting || !activeVideo}
-                    onClick={() => void handleInstantExportShort(activeCandidate)}
-                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[rgba(255,255,255,0.07)] text-[12px] font-semibold text-white hover:bg-[rgba(255,255,255,0.11)] disabled:opacity-40 cursor-pointer"
-                  >
-                    <Film className="h-3.5 w-3.5" />
-                    {instantExporting ? "Rendering MP4…" : `Instant Export ${aspect} MP4`}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={rendering || activeCandidate.status !== "approved"}
-                    onClick={() => void handleQueueWorkerRender()}
-                    className="flex h-7 w-full items-center justify-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[11px] font-medium text-[#f5f5f7] hover:text-white disabled:opacity-40 cursor-pointer"
-                  >
-                    <Film className="h-3 w-3" />
-                    {rendering ? `Worker ${renderProgress}%…` : "Queue Worker Render (Approved)"}
-                  </button>
-                  {renderJob && (
-                    <div className="space-y-1.5 rounded border border-white/[0.13] bg-[rgba(24,24,30,0.58)] p-2">
-                      <div className="flex justify-between text-[10px] text-[#f5f5f7]">
-                        <span>{renderLabel || renderJob.status}</span>
-                        <span className="tabular-nums">{renderJob.progress}%</span>
-                      </div>
-                      {renderJob.status === "succeeded" && renderJob.downloadUrl && (
-                        <a href={renderJob.downloadUrl} download className="inline-flex h-7 w-full items-center justify-center gap-1 rounded bg-[rgba(255,255,255,0.07)] text-[11px] font-medium text-white">
-                          <Download className="h-3 w-3" /> Download Worker MP4
-                        </a>
-                      )}
-                      {renderJob.status === "failed" && <p className="text-[10px] text-[#ff453a]">{renderJob.errorMessage}</p>}
-                    </div>
-                  )}
-                </div>
-              </>
             ) : (
-              <p className="py-10 text-center text-[12px] text-[#71717a]">
-                Select or create a highlight clip to reframe, add karaoke captions, and export.
-              </p>
+              <>
+                <div className="space-y-2.5">
+                  <h2 className="text-[13px] font-semibold text-white">Speaker framing</h2>
+                  <button
+                    type="button"
+                    disabled={reframing || !activeVideo?.url || !activeCandidate}
+                    onClick={() => void handleAutoReframeFace()}
+                    className="inline-flex h-[34px] w-full items-center justify-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.06] text-[12px] font-medium text-white hover:bg-white/[0.12] disabled:opacity-45 cursor-pointer"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    {reframing ? "Detecting face…" : "Auto-reframe to face"}
+                  </button>
+                  <label className="block space-y-1 text-[11.5px] text-[#a1a1aa]">
+                    <div className="flex justify-between">
+                      <span>Zoom</span>
+                      <span className="font-mono text-white">{activeCandidate?.zoom ?? 120}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={100}
+                      max={220}
+                      disabled={!activeCandidate}
+                      value={activeCandidate?.zoom ?? 120}
+                      onChange={e => activeCandidate && updateCandidate(activeCandidate.id, { zoom: Number(e.target.value) })}
+                      className="h-1.5 w-full accent-[#d11a2a] cursor-pointer"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-[11.5px] text-[#a1a1aa]">
+                    <div className="flex justify-between">
+                      <span>Horizontal position</span>
+                      <span className="font-mono text-white">{activeCandidate?.panX ?? 0}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-40}
+                      max={40}
+                      disabled={!activeCandidate}
+                      value={activeCandidate?.panX ?? 0}
+                      onChange={e => activeCandidate && updateCandidate(activeCandidate.id, { panX: Number(e.target.value) })}
+                      className="h-1.5 w-full accent-[#d11a2a] cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                  <h2 className="text-[13px] font-semibold text-white">Captions</h2>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {([
+                      { id: "yellow", label: "Karaoke", bg: false, activeCls: "text-white" },
+                      { id: "bold", label: "Bold pop", bg: false, activeCls: "text-[#ffd84d]" },
+                      { id: "clean", label: "Clean", bg: false, activeCls: "text-white" },
+                      { id: "red", label: "Boxed", bg: true, activeCls: "text-white" }
+                    ] as const).map(opt => {
+                      const active = karaokeStyle === opt.id && (opt.id !== "red" || captionBg);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setKaraokeStyle(opt.id);
+                            setCaptionBg(opt.bg);
+                          }}
+                          className={`inline-flex h-[34px] items-center justify-center rounded-[9px] border text-[12px] font-medium transition cursor-pointer ${
+                            active
+                              ? `border-[#ff4d63]/60 bg-[#d11a2a]/20 ${opt.activeCls}`
+                              : "border-white/[0.11] bg-white/[0.04] text-[#d4d4d8] hover:border-white/[0.22]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                  <h2 className="text-[13px] font-semibold text-white">
+                    Editorial score · {activeCandidate ? activeCandidate.energyScore : "—"}
+                  </h2>
+                  <p className="text-[11.5px] leading-relaxed text-[#a1a1aa]">
+                    Open Caption Studio, Keyframes or Batch Queue from the Production Workbench.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById("shorts-pro-workbench")?.scrollIntoView({ behavior: "smooth" })}
+                    className="inline-flex h-[34px] w-full items-center justify-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.05] text-[12px] font-medium text-white hover:bg-white/[0.1] cursor-pointer"
+                  >
+                    <Film className="h-3.5 w-3.5" /> Production Workbench
+                  </button>
+                </div>
+
+                {activeCandidate && (
+                  <details className="rounded-[10px] border border-white/[0.08] bg-black/20 p-2.5">
+                    <summary className="cursor-pointer text-[11.5px] font-medium text-[#d4d4d8] select-none">
+                      More clip settings (Trim, Brand, Music &amp; Worker)
+                    </summary>
+                    <div className="mt-2.5 space-y-2.5">
+                      <label className="block space-y-1">
+                        <span className="text-[11px] text-[#a1a1aa]">Clip Title</span>
+                        <input type="text" value={activeCandidate.title} onChange={e => updateCandidate(activeCandidate.id, { title: e.target.value })}
+                          className="h-8 w-full rounded-[8px] border border-white/[0.12] bg-black/40 px-2.5 text-[12px] text-white" />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[11px] text-[#a1a1aa]">Opening Hook</span>
+                        <input type="text" value={activeCandidate.hook} onChange={e => updateCandidate(activeCandidate.id, { hook: e.target.value })}
+                          className="h-8 w-full rounded-[8px] border border-white/[0.12] bg-black/40 px-2.5 text-[12px] text-white" />
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <span className="text-[10.5px] text-[#a1a1aa]">In (sec)</span>
+                          <div className="flex gap-1">
+                            <button type="button" onClick={() => updateCandidate(activeCandidate.id, { start: Math.max(0, Number((activeCandidate.start - 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-white/[0.12] bg-black/40 text-xs text-white cursor-pointer">−</button>
+                            <input type="number" min={0} step={0.5} value={activeCandidate.start}
+                              onChange={e => updateCandidate(activeCandidate.id, { start: Math.max(0, Number(e.target.value)) })}
+                              className="h-7 w-full rounded border border-white/[0.12] bg-black/40 px-1 text-center font-mono text-[11px] text-white" />
+                            <button type="button" onClick={() => updateCandidate(activeCandidate.id, { start: Math.min(activeCandidate.end - 1, Number((activeCandidate.start + 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-white/[0.12] bg-black/40 text-xs text-white cursor-pointer">+</button>
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <span className="text-[10.5px] text-[#a1a1aa]">Out (sec)</span>
+                          <div className="flex gap-1">
+                            <button type="button" onClick={() => updateCandidate(activeCandidate.id, { end: Math.max(activeCandidate.start + 1, Number((activeCandidate.end - 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-white/[0.12] bg-black/40 text-xs text-white cursor-pointer">−</button>
+                            <input type="number" min={activeCandidate.start + 1} step={0.5} value={activeCandidate.end}
+                              onChange={e => updateCandidate(activeCandidate.id, { end: Math.max(activeCandidate.start + 1, Number(e.target.value)) })}
+                              className="h-7 w-full rounded border border-white/[0.12] bg-black/40 px-1 text-center font-mono text-[11px] text-white" />
+                            <button type="button" onClick={() => updateCandidate(activeCandidate.id, { end: Number((activeCandidate.end + 0.5).toFixed(1)) })} className="h-7 w-7 rounded border border-white/[0.12] bg-black/40 text-xs text-white cursor-pointer">+</button>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <label className="space-y-1">
+                          <span className="text-[10px] text-[#a1a1aa]">Speed</span>
+                          <select value={activeCandidate.speed} onChange={e => {
+                            const spd = Number(e.target.value);
+                            updateCandidate(activeCandidate.id, { speed: spd });
+                            if (videoRef.current) videoRef.current.playbackRate = spd;
+                          }} className="h-7 w-full rounded border border-white/[0.12] bg-black/40 px-1 text-[11px] text-white">
+                            <option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.15}>1.15×</option><option value={1.25}>1.25×</option><option value={1.5}>1.5×</option>
+                          </select>
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[10px] text-[#a1a1aa]">Color</span>
+                          <select value={activeCandidate.colorPreset} onChange={e => updateCandidate(activeCandidate.id, { colorPreset: e.target.value })}
+                            className="h-7 w-full rounded border border-white/[0.12] bg-black/40 px-1 text-[11px] text-white">
+                            {Object.keys(COLOR_PRESETS).map(k => <option key={k} value={k}>{k}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      {activeCandidate.captions.length > 0 && (
+                        <div className="space-y-1.5 rounded border border-white/[0.09] bg-black/30 p-2">
+                          <div className="flex items-center justify-between text-[10.5px]">
+                            <span className="font-semibold text-[#f5f5f7]">Captions ({activeCandidate.captions.length})</span>
+                            <div className="flex gap-2">
+                              <a href={`data:text/plain;charset=utf-8,${encodeURIComponent(exportToSRT(activeCandidate.captions))}`} download={`${activeCandidate.title.replace(/[^a-z0-9-_]+/gi, "-")}.srt`} className="text-[#f5f5f7] hover:text-white">.SRT</a>
+                              <button type="button" onClick={handleDownloadVtt} className="text-[#f5f5f7] hover:text-white cursor-pointer">.VTT</button>
+                            </div>
+                          </div>
+                          <div className="max-h-28 space-y-1 overflow-y-auto">
+                            {activeCandidate.captions.map((cue, index) => (
+                              <textarea key={cue.id} rows={2} value={cue.text}
+                                onChange={e => updateCandidate(activeCandidate.id, {
+                                  captions: activeCandidate.captions.map((item, idx) => idx === index ? { ...item, text: e.target.value } : item)
+                                })}
+                                className="w-full resize-none rounded border border-white/[0.1] bg-black/40 px-2 py-1 text-[10.5px] text-white" />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <div className="space-y-2 rounded border border-white/[0.09] bg-black/30 p-2">
+                        <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[#f5f5f7]">
+                          <ImageIcon className="h-3 w-3" /> Brand &amp; Music
+                        </div>
+                        <select value={activeCandidate.logoAssetId} onChange={e => updateCandidate(activeCandidate.id, { logoAssetId: e.target.value })}
+                          className="h-7 w-full rounded border border-white/[0.12] bg-black/40 px-2 text-[11px] text-white">
+                          <option value="">No logo overlay</option>
+                          {projectLogoAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                        </select>
+                        <label className="block space-y-1">
+                          <span className="flex items-center gap-1 text-[10px] text-[#a1a1aa]"><Music2 className="h-3 w-3" /> Background music</span>
+                          <select value={activeCandidate.musicAssetId} onChange={e => updateCandidate(activeCandidate.id, { musicAssetId: e.target.value })}
+                            className="h-7 w-full rounded border border-white/[0.12] bg-black/40 px-2 text-[11px] text-white">
+                            <option value="">Original audio only</option>
+                            {projectMusicAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                          </select>
+                        </label>
+                        {activeCandidate.musicAssetId && (
+                          <div className="space-y-1">
+                            <div className="flex justify-between text-[10px] text-[#a1a1aa]"><span>Music level</span><span className="font-mono">{Math.round(activeCandidate.musicVolume * 100)}%</span></div>
+                            <input type="range" min={0} max={60} value={Math.round(activeCandidate.musicVolume * 100)}
+                              onChange={e => updateCandidate(activeCandidate.id, { musicVolume: Number(e.target.value) / 100 })} className="h-1.5 w-full accent-[#d11a2a]" />
+                            <label className="flex items-center gap-1.5 text-[10px] text-[#f5f5f7] cursor-pointer">
+                              <input type="checkbox" checked={duckMusicEnabled} onChange={e => setDuckMusicEnabled(e.target.checked)} className="accent-[#d11a2a]" />
+                              Auto-duck music under speech
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#f5f5f7]">
+                        <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionUpper} onChange={e => setCaptionUpper(e.target.checked)} className="accent-[#d11a2a]" />CAPS</label>
+                        <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionBg} onChange={e => setCaptionBg(e.target.checked)} className="accent-[#d11a2a]" />Box</label>
+                        <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={denoiseEnabled} onChange={e => setDenoiseEnabled(e.target.checked)} className="accent-[#d11a2a]" />Denoise</label>
+                        <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={saveExportToLibrary} onChange={e => setSaveExportToLibrary(e.target.checked)} className="accent-[#d11a2a]" />Save</label>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={rendering || activeCandidate.status !== "approved"}
+                        onClick={() => void handleQueueWorkerRender()}
+                        className="flex h-7 w-full items-center justify-center gap-1.5 rounded border border-white/[0.12] bg-white/[0.05] text-[11px] font-medium text-[#f5f5f7] hover:text-white disabled:opacity-40 cursor-pointer"
+                      >
+                        <Film className="h-3 w-3" />
+                        {rendering ? `Worker ${renderProgress}%…` : "Queue Worker Render (Approved)"}
+                      </button>
+                      {renderJob && (
+                        <div className="space-y-1.5 rounded border border-white/[0.1] bg-black/30 p-2">
+                          <div className="flex justify-between text-[10px] text-[#f5f5f7]">
+                            <span>{renderLabel || renderJob.status}</span>
+                            <span className="font-mono">{renderJob.progress}%</span>
+                          </div>
+                          {renderJob.status === "succeeded" && renderJob.downloadUrl && (
+                            <a href={renderJob.downloadUrl} download className="inline-flex h-7 w-full items-center justify-center gap-1 rounded bg-white/[0.08] text-[11px] font-medium text-white">
+                              <Download className="h-3 w-3" /> Download Worker MP4
+                            </a>
+                          )}
+                          {renderJob.status === "failed" && <p className="text-[10px] text-[#ff4d63]">{renderJob.errorMessage}</p>}
+                        </div>
+                      )}
+                    </div>
+                  </details>
+                )}
+              </>
             )}
           </div>
-        </div>
+        </section>
       </div>
 
+      <div id="shorts-pro-workbench">
       <ShortsProWorkbench
         projectId={projectId}
         candidates={candidates.map(c => ({
@@ -1691,6 +1764,7 @@ export function ShortsFactoryClient({
           if (activeCandidate) updateCandidate(activeCandidate.id, patch);
         }}
       />
+      </div>
     </div>
   );
 }
