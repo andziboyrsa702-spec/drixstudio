@@ -538,254 +538,324 @@ export function RecordingSuite({ onRecorded }: Props) {
   }
 
   return (
-    <div className="overflow-hidden rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7]">
-      {/* 1. Transport Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-3 py-2">
-        <div className="flex items-center gap-1.5">
-          <button type="button" title="Return to start" onClick={() => setSeconds(0)} className="flex h-8 w-8 items-center justify-center rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:text-white cursor-pointer"><SkipBack className="h-3.5 w-3.5" /></button>
-          <button type="button" title="Play" onClick={() => (playing && !recording ? stopPlayback() : startPlayback())} className={`flex h-8 w-8 items-center justify-center rounded border cursor-pointer ${playing && !recording ? "border-[#ff3746]/45 bg-[#d11a2a] text-white" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)]"}`}><Play className="h-3.5 w-3.5 fill-current" /></button>
-          <button type="button" title="Stop" onClick={() => (recording ? stopRecording() : stopPlayback())} className="flex h-8 w-8 items-center justify-center rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"><Square className="h-3 w-3 fill-current" /></button>
-          <button type="button" title="Record" onClick={() => (recording ? stopRecording() : void startRecording())} className={`flex h-8 w-8 items-center justify-center rounded border cursor-pointer ${recording ? "border-[#ff3746]/45 bg-[#d11a2a] text-white" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#ff453a] hover:bg-[rgba(18,18,24,0.58)]"}`}><span className="h-2.5 w-2.5 rounded-full bg-current" /></button>
-          <button type="button" title="Loop playback" onClick={() => setLooping(l => !l)} className={`flex h-8 w-8 items-center justify-center rounded border cursor-pointer ${looping ? "border-white/[0.16] bg-white/[0.06] text-white" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"}`}><Repeat className="h-3.5 w-3.5" /></button>
+    <div className="space-y-3 text-[#f5f5f7]">
+      {/* Section 01 Header */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="font-mono text-[12px] font-bold text-[#ff6b7d]">01</span>
+        <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-white">Capture</h2>
+        <span className="text-[12px] text-[#a1a1aa] tabular-nums">
+          24-bit WAV · {armedCount} armed · {tracks.length} track{tracks.length === 1 ? "" : "s"}{anySolo ? " · SOLO ACTIVE" : ""}
+        </span>
+        <div className="ml-auto flex flex-wrap items-center gap-2 text-[12px]">
+          <button
+            type="button"
+            onClick={addTrack}
+            className="inline-flex h-[36px] items-center gap-1.5 rounded-[9px] bg-[#d11a2a] px-3.5 font-bold text-white shadow-[0_6px_18px_rgba(209,26,42,0.28)] hover:bg-[#e02435] cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add Track
+          </button>
+          <button
+            type="button"
+            onClick={() => setTracks(prev => prev.map(t => ({ ...t, peakDb: -90 })))}
+            className="studio-keycap h-[36px] rounded-[9px] px-3 font-medium text-[#f5f5f7] cursor-pointer"
+          >
+            Reset Peaks
+          </button>
+          <button
+            type="button"
+            onClick={() => setTracks(prev => prev.map(t => ({ ...t, solo: false })))}
+            className="studio-keycap h-[36px] rounded-[9px] px-3 font-medium text-[#f5f5f7] cursor-pointer"
+          >
+            Clear Solos
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCorMeter(v => !v)}
+            className={`h-[36px] rounded-[9px] border px-3 font-medium cursor-pointer ${
+              showCorMeter
+                ? "border-white/[0.20] bg-[rgba(255,255,255,0.09)] text-white"
+                : "studio-keycap text-[#a1a1aa]"
+            }`}
+          >
+            Correlation
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowRta(v => !v)}
+            className={`h-[36px] rounded-[9px] border px-3 font-medium cursor-pointer ${
+              showRta
+                ? "border-white/[0.20] bg-[rgba(255,255,255,0.09)] text-white"
+                : "studio-keycap text-[#a1a1aa]"
+            }`}
+          >
+            Spectrum
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowLanMixer(v => !v)}
+            className={`inline-flex h-[36px] items-center gap-1.5 rounded-[9px] border px-3 font-medium cursor-pointer ${
+              showLanMixer
+                ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.18)] text-white"
+                : "studio-keycap text-[#f5f5f7]"
+            }`}
+          >
+            <Radio className="h-3.5 w-3.5" /> LAN Mixer
+          </button>
         </div>
+      </div>
 
-        {/* Project-Aware Timecode */}
-        <div className="flex items-center gap-2">
-          <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3.5 py-1 text-[18px] font-semibold tabular-nums tracking-[0.06em] text-white">
+      {/* Main Capture Card */}
+      <section className="studio-card overflow-hidden rounded-[16px] border border-white/[0.10] p-0">
+        {/* Transport Row */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-[rgba(14,14,18,0.52)] px-3.5 py-2.5">
+          <button type="button" title="Return to start" aria-label="Return to start" onClick={() => setSeconds(0)} className="studio-keycap flex h-[36px] w-[36px] items-center justify-center rounded-[9px] text-[#f5f5f7] cursor-pointer"><SkipBack className="h-3.5 w-3.5" /></button>
+          <button type="button" title="Play" aria-label="Play" onClick={() => (playing && !recording ? stopPlayback() : startPlayback())} className={`flex h-[36px] w-[36px] items-center justify-center rounded-[9px] border cursor-pointer ${playing && !recording ? "border-[#ff3746]/45 bg-[#d11a2a] text-white" : "studio-keycap text-[#f5f5f7]"}`}><Play className="h-3.5 w-3.5 fill-current" /></button>
+          <button type="button" title="Stop" aria-label="Stop" onClick={() => (recording ? stopRecording() : stopPlayback())} className="studio-keycap flex h-[36px] w-[36px] items-center justify-center rounded-[9px] text-[#f5f5f7] cursor-pointer"><Square className="h-3 w-3 fill-current" /></button>
+          <button type="button" title="Record" aria-label="Record" onClick={() => (recording ? stopRecording() : void startRecording())} className={`flex h-[36px] w-[36px] items-center justify-center rounded-full border cursor-pointer ${recording ? "border-[#ff4d63] bg-[#d11a2a] text-white shadow-[0_0_16px_rgba(209,26,42,0.55)]" : "border-[#ff3746]/40 bg-[#d11a2a]/85 text-white hover:bg-[#e02435]"}`}><span className="h-2.5 w-2.5 rounded-full bg-current" /></button>
+          <button type="button" title="Loop playback" aria-label="Loop" onClick={() => setLooping(l => !l)} className={`flex h-[36px] w-[36px] items-center justify-center rounded-[9px] border cursor-pointer ${looping ? "border-white/[0.20] bg-[rgba(255,255,255,0.10)] text-white" : "studio-keycap text-[#a1a1aa]"}`}><Repeat className="h-3.5 w-3.5" /></button>
+
+          <span className="mx-2 font-mono text-[24px] font-bold tracking-[0.04em] text-white tabular-nums">
             {formatSmpteTimecode(seconds, fps)}
-          </div>
-          <select aria-label="Timecode frame rate" value={fps} onChange={e => setFps(Number(e.target.value) as TimecodeFps)} className="h-8 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-[#f5f5f7]">
+          </span>
+          <select aria-label="Timecode frame rate" value={fps} onChange={e => setFps(Number(e.target.value) as TimecodeFps)} className="h-[34px] rounded-[8px] border border-white/[0.12] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-[#f5f5f7]">
             {TIMECODE_FPS_OPTIONS.map(rate => <option key={rate} value={rate}>{rate} fps</option>)}
           </select>
+
+          <span className="ml-auto max-w-[460px] truncate text-[11.5px] text-[#a1a1aa]">{message}</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <button type="button" onClick={addTrack} className="inline-flex h-8 items-center gap-1 rounded bg-[#d11a2a] px-3 font-medium text-white hover:bg-[#d11a2a] cursor-pointer"><Plus className="h-3.5 w-3.5" /> Add Track</button>
-          <button type="button" onClick={() => setTracks(prev => prev.map(t => ({ ...t, peakDb: -90 })))} className="h-8 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-[#f5f5f7] hover:text-white cursor-pointer">Reset Peaks</button>
-          <button type="button" onClick={() => setTracks(prev => prev.map(t => ({ ...t, solo: false })))} className="h-8 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-[#f5f5f7] hover:text-white cursor-pointer">Clear Solos</button>
-          <button type="button" onClick={() => setShowCorMeter(v => !v)} className={`h-8 rounded border px-2.5 cursor-pointer ${showCorMeter ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"}`}>Correlation</button>
-          <button type="button" onClick={() => setShowRta(v => !v)} className={`h-8 rounded border px-2.5 cursor-pointer ${showRta ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"}`}>Spectrum</button>
-          <button type="button" onClick={() => setShowLanMixer(v => !v)} className={`inline-flex h-8 items-center gap-1 rounded border px-2.5 cursor-pointer ${showLanMixer ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7]"}`}><Radio className="h-3.5 w-3.5" /> LAN Mixer</button>
-        </div>
-      </div>
-
-      {showLanMixer && (
-        <div className="border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
-          <NetworkMixerPanel />
-        </div>
-      )}
-
-      {/* Status bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-1.5 text-[11px] text-[#a1a1aa]">
-        <span>{message}</span>
-        <span className="tabular-nums text-[#f5f5f7]">24-bit WAV · {armedCount} armed · {tracks.length} track(s){anySolo ? " · SOLO ACTIVE" : ""}</span>
-      </div>
-
-      {/* 2. Tracks & Real Waveforms + Markers */}
-      <div className="grid grid-cols-1 border-b border-white/[0.08] lg:grid-cols-[240px_1fr_190px]">
-        <div className="border-r border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
-          <div className="flex h-8 items-center justify-between border-b border-white/[0.08] px-3 text-[11px] text-[#a1a1aa]">
-            <span>Tracks</span>
-            <button type="button" onClick={addMarker} className="inline-flex items-center gap-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"><Plus className="h-3 w-3" /> Marker</button>
+        {showLanMixer && (
+          <div className="border-b border-white/[0.08] bg-[rgba(8,8,12,0.62)] p-3">
+            <NetworkMixerPanel />
           </div>
-          {tracks.length === 0 ? (
-            <div className="p-4 text-[11px] text-[#71717a]">No tracks yet. Click <strong>Add Track</strong> to assign a hardware input.</div>
-          ) : (
-            tracks.map((track, idx) => (
-              <div key={track.id} className="space-y-1 border-b border-white/[0.08] px-2.5 py-2 text-[11px]">
-                <div className="flex items-center justify-between gap-1">
-                  <input value={track.name} onChange={e => updateTrack(track.id, { name: e.target.value })} aria-label={`Track ${idx + 1} name`} className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 font-medium text-white focus:border-white/[0.11] focus:bg-[rgba(8,8,12,0.68)] focus:outline-none" />
-                  <button type="button" title="Remove track" onClick={() => removeTrack(track.id)} className="text-[#71717a] hover:text-[#ff453a] cursor-pointer"><Trash2 className="h-3 w-3" /></button>
-                </div>
-                <select value={track.deviceId} onChange={e => updateTrack(track.id, { deviceId: e.target.value })} aria-label={`${track.name} input device`} className="h-6 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10.5px] text-[#f5f5f7]">
-                  <option value="default">System Default Input</option>
-                  {devices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || `Input ${d.deviceId.slice(0, 6)}`}</option>)}
-                </select>
-                <div className="flex items-center gap-1">
-                  <button type="button" onClick={() => updateTrack(track.id, { armed: !track.armed })} className={`h-5 rounded px-2 text-[10px] font-medium cursor-pointer ${track.armed ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}>ARM</button>
-                  <button type="button" title="Monitor live input (use headphones)" onClick={() => updateTrack(track.id, { monitor: !track.monitor })} className={`inline-flex h-5 items-center gap-1 rounded px-1.5 text-[10px] cursor-pointer ${track.monitor ? "bg-white/[0.06] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}><Headphones className="h-3 w-3" /> MON</button>
-                  <button type="button" onClick={() => updateTrack(track.id, { muted: !track.muted })} className={`h-5 w-6 rounded text-[10px] font-medium cursor-pointer ${track.muted ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}>M</button>
-                  <button type="button" onClick={() => updateTrack(track.id, { solo: !track.solo })} className={`h-5 w-6 rounded text-[10px] font-medium cursor-pointer ${track.solo ? "bg-white/[0.11] text-black" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}>S</button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        )}
 
-        {/* Real Waveform Display (only real captured PCM peaks!) */}
-        <div className="min-h-[220px] bg-[rgba(8,8,12,0.68)] p-3 space-y-2">
-          {tracks.length === 0 ? (
-            <div className="flex h-full min-h-[190px] flex-col items-center justify-center rounded border border-dashed border-white/[0.08] text-center p-6">
-              <p className="text-[13px] font-medium text-[#f5f5f7]">Session ready for real capture</p>
-              <p className="mt-1 max-w-md text-[11.5px] text-[#71717a]">No placeholder tracks or simulated waveforms are loaded. Click <strong>Add Track</strong>, pick your interface input, arm the track, and record uncompressed 24-bit WAV.</p>
+        {/* 3-Column Tracks / Waveform Stage / Markers */}
+        <div className="grid min-h-[260px] grid-cols-1 lg:grid-cols-[220px_1fr_220px]">
+          <div className="flex flex-col border-b border-white/[0.08] bg-[rgba(10,10,14,0.48)] lg:border-r lg:border-b-0">
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-3.5 py-2.5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#a1a1aa]">Tracks</span>
+              <button type="button" onClick={addMarker} className="studio-keycap inline-flex h-[28px] items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium text-[#f5f5f7] cursor-pointer">
+                <Plus className="h-3 w-3" /> Marker
+              </button>
             </div>
-          ) : (
-            tracks.map(track => {
-              const latest = track.takes[0];
-              return (
-                <div key={track.id} className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
-                  <div className="mb-1 flex items-center justify-between text-[11px]">
-                    <span className="font-medium text-[#f5f5f7]">{track.name}</span>
-                    {latest ? (
-                      <div className="flex items-center gap-2 text-[#a1a1aa] tabular-nums">
-                        <span>{latest.seconds.toFixed(1)}s · {latest.sampleRate} Hz</span>
-                        <a href={latest.url} download={latest.name} className="inline-flex items-center gap-1 text-white hover:text-[#ff453a]"><Download className="h-3 w-3" /> WAV</a>
-                      </div>
-                    ) : (
-                      <span className="text-[#71717a]">No take recorded yet</span>
-                    )}
-                  </div>
-                  <div className="flex h-12 items-center gap-[1px] rounded bg-[rgba(8,8,12,0.68)] px-1">
-                    {latest && latest.peaks.length > 0 ? (
-                      latest.peaks.map((amp, i) => (
-                        <div key={i} className="flex-1 bg-[#d11a2a]/85" style={{ height: `${Math.max(4, Math.round(amp * 100))}%` }} />
-                      ))
-                    ) : (
-                      <div className="w-full border-t border-dashed border-white/[0.08]" />
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        {/* Markers sidebar */}
-        <div className="hidden border-l border-white/[0.08] bg-[rgba(8,8,12,0.68)] lg:block">
-          <div className="border-b border-white/[0.08] px-3 py-2 text-[11px] font-medium text-[#a1a1aa]">Session Markers</div>
-          {markers.length === 0 ? (
-            <p className="p-3 text-[11px] text-[#71717a]">No markers added.</p>
-          ) : (
-            <div className="divide-y divide-white/[0.08]">
-              {markers.map(m => (
-                <button key={m.id} type="button" onClick={() => setSeconds(m.startSec)} className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer">
-                  <span className="truncate">{m.name}</span>
-                  <span className="tabular-nums text-[#a1a1aa]">{formatSmpteTimecode(m.startSec, fps).slice(0, 8)}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 3. Authentic Measurement Panels (Logarithmic 2048-FFT RTA + True Pearson Stereo Correlation) */}
-      {(showRta || showCorMeter) && (
-        <div className="grid gap-3 border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3 lg:grid-cols-[1fr_280px]">
-          {showRta && (
-            <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5">
-              <div className="mb-1.5 flex items-center justify-between text-[11px]">
-                <span className="font-medium text-[#f5f5f7]">Spectrum Analyzer (2048-pt Logarithmic FFT)</span>
-                <button type="button" onClick={() => setRtaFrozen(f => !f)} className={`text-[10.5px] cursor-pointer ${rtaFrozen ? "text-[#ff453a]" : "text-[#a1a1aa] hover:text-white"}`}>{rtaFrozen ? "Frozen" : "Freeze"}</button>
+            {tracks.length === 0 ? (
+              <div className="p-3.5 text-[11.5px] leading-relaxed text-[#a1a1aa]">
+                No tracks yet. Click <strong className="text-[#f5f5f7]">Add Track</strong> to assign a hardware input.
               </div>
-              <div className="relative flex h-[110px] items-end gap-[2px] rounded bg-[rgba(8,8,12,0.68)] px-2 pt-2 pb-1">
-                {rtaBands.map((val, i) => (
-                  <div key={i} className="relative flex h-full flex-1 items-end">
-                    <div className="w-full rounded-t-[1px] bg-[#d11a2a]/85" style={{ height: `${Math.round(val * 100)}%` }} />
-                    {rtaPeakHold[i] > 0.02 && (
-                      <div className="absolute left-0 right-0 h-[1.5px] bg-white/[0.11]" style={{ bottom: `${Math.round(rtaPeakHold[i] * 100)}%` }} />
-                    )}
+            ) : (
+              <div className="divide-y divide-white/[0.08]">
+                {tracks.map((track, idx) => (
+                  <div key={track.id} className="space-y-1.5 px-3 py-2.5 text-[11px]">
+                    <div className="flex items-center justify-between gap-1">
+                      <input value={track.name} onChange={e => updateTrack(track.id, { name: e.target.value })} aria-label={`Track ${idx + 1} name`} className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 font-semibold text-white focus:border-white/[0.12] focus:bg-[rgba(8,8,12,0.68)] focus:outline-none" />
+                      <button type="button" title="Remove track" onClick={() => removeTrack(track.id)} className="text-[#71717a] hover:text-[#ff453a] cursor-pointer"><Trash2 className="h-3 w-3" /></button>
+                    </div>
+                    <select value={track.deviceId} onChange={e => updateTrack(track.id, { deviceId: e.target.value })} aria-label={`${track.name} input device`} className="h-7 w-full rounded-[6px] border border-white/[0.10] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10.5px] text-[#f5f5f7]">
+                      <option value="default">System Default Input</option>
+                      {devices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || `Input ${d.deviceId.slice(0, 6)}`}</option>)}
+                    </select>
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => updateTrack(track.id, { armed: !track.armed })} className={`h-6 rounded px-2 text-[10px] font-bold cursor-pointer ${track.armed ? "bg-[#d11a2a] text-white" : "bg-[rgba(255,255,255,0.06)] text-[#a1a1aa]"}`}>ARM</button>
+                      <button type="button" title="Monitor live input (use headphones)" onClick={() => updateTrack(track.id, { monitor: !track.monitor })} className={`inline-flex h-6 items-center gap-1 rounded px-1.5 text-[10px] cursor-pointer ${track.monitor ? "bg-white/[0.10] text-[#6ee7a0]" : "bg-[rgba(255,255,255,0.06)] text-[#a1a1aa]"}`}><Headphones className="h-3 w-3" /> MON</button>
+                      <button type="button" onClick={() => updateTrack(track.id, { muted: !track.muted })} className={`h-6 w-6 rounded text-[10px] font-bold cursor-pointer ${track.muted ? "bg-[#d11a2a] text-white" : "bg-[rgba(255,255,255,0.06)] text-[#a1a1aa]"}`}>M</button>
+                      <button type="button" onClick={() => updateTrack(track.id, { solo: !track.solo })} className={`h-6 w-6 rounded text-[10px] font-bold cursor-pointer ${track.solo ? "bg-[#e9a21b] text-[#09090b]" : "bg-[rgba(255,255,255,0.06)] text-[#a1a1aa]"}`}>S</button>
+                    </div>
                   </div>
                 ))}
               </div>
-              <div className="mt-1 flex justify-between px-1 text-[10px] tabular-nums text-[#71717a]">
-                {RTA_LABELS.map(lbl => <span key={lbl}>{lbl} Hz</span>)}
-              </div>
-            </div>
-          )}
+            )}
+          </div>
 
-          {showCorMeter && (
-            <div className="flex flex-col justify-between rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-medium text-[#f5f5f7]">Stereo Correlation</span>
-                <span className="tabular-nums text-[#f5f5f7]">{correlation === null ? "—" : correlation.toFixed(2)}</span>
+          <div
+            className="flex flex-col justify-center gap-2 p-4"
+            style={{ background: "repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 80px), rgba(6,6,10,0.42)" }}
+          >
+            {tracks.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 text-center">
+                <Radio className="h-7 w-7 text-[#a1a1aa]" />
+                <p className="text-[19px] font-semibold tracking-[-0.015em] text-white">Session ready for real capture</p>
+                <p className="max-w-md text-[12px] leading-relaxed text-[#a1a1aa]">
+                  No placeholder tracks or simulated waveforms are loaded.<br />
+                  Add a track, pick your interface input, arm it and record uncompressed 24-bit WAV.
+                </p>
               </div>
-              <div className="my-3">
-                <div className="relative flex h-5 items-center justify-between rounded bg-[rgba(8,8,12,0.68)] px-2 text-[10px] tabular-nums text-[#71717a]">
-                  <span>-1</span>
-                  <div className="h-3 w-[1px] bg-white/[0.06]" />
-                  <span>0</span>
-                  <div className="h-3 w-[1px] bg-white/[0.06]" />
-                  <span>+1</span>
-                  {correlation !== null && (
-                    <div
-                      className="absolute top-0.5 bottom-0.5 w-2.5 rounded-[1px]"
-                      style={{
-                        left: `calc(${Math.round(((correlation + 1) / 2) * 90 + 5)}% - 5px)`,
-                        backgroundColor: correlation < 0 ? "#ed1c2b" : "#e5e5e5",
-                      }}
-                    />
-                  )}
-                </div>
-              </div>
-              <p className="text-[10px] text-[#71717a]">True Pearson L/R correlation. Shows “—” when idle or silent.</p>
-            </div>
-          )}
-        </div>
-      )}
+            ) : (
+              tracks.map(track => {
+                const latest = track.takes[0];
+                return (
+                  <div key={track.id} className="rounded-[10px] border border-white/[0.08] bg-[rgba(10,10,14,0.72)] p-2.5">
+                    <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-[#f5f5f7]">{track.name}</span>
+                      {latest ? (
+                        <div className="flex items-center gap-2 text-[#a1a1aa] tabular-nums">
+                          <span>{latest.seconds.toFixed(1)}s · {latest.sampleRate} Hz</span>
+                          <a href={latest.url} download={latest.name} className="inline-flex items-center gap-1 text-white hover:text-[#ff4d63]"><Download className="h-3 w-3" /> WAV</a>
+                        </div>
+                      ) : (
+                        <span className="text-[#71717a]">No take recorded yet</span>
+                      )}
+                    </div>
+                    <div className="flex h-12 items-center gap-[1px] rounded-[6px] bg-[rgba(6,6,8,0.85)] px-1">
+                      {latest && latest.peaks.length > 0 ? (
+                        latest.peaks.map((amp, i) => (
+                          <div key={i} className="flex-1 rounded-[1px] bg-[#ff4d63]/85" style={{ height: `${Math.max(4, Math.round(amp * 100))}%` }} />
+                        ))
+                      ) : (
+                        <div className="w-full border-t border-dashed border-white/[0.10]" />
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
 
-      {/* 4. Real-Gain Console Mixer Strips */}
-      <div className="overflow-x-auto bg-[rgba(8,8,12,0.68)] p-3">
-        <div className="flex min-w-max gap-2">
-          {tracks.map(track => (
-            <div key={track.id} className="flex w-[86px] flex-col items-center rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
-              <div className="w-full truncate text-center text-[10.5px] font-medium text-white">{track.name}</div>
-              <div className="mt-1.5 flex w-full gap-1">
-                <button type="button" onClick={() => updateTrack(track.id, { muted: !track.muted })} className={`h-5 flex-1 rounded text-[10px] font-medium cursor-pointer ${track.muted ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}>M</button>
-                <button type="button" onClick={() => updateTrack(track.id, { solo: !track.solo })} className={`h-5 flex-1 rounded text-[10px] font-medium cursor-pointer ${track.solo ? "bg-white/[0.11] text-black" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}>S</button>
-              </div>
-              <label className="mt-2 w-full text-center text-[9.5px] text-[#a1a1aa]">
-                Pan {track.pan === 0 ? "C" : track.pan < 0 ? `L${Math.round(Math.abs(track.pan) * 100)}` : `R${Math.round(track.pan * 100)}`}
-                <input type="range" min={-1} max={1} step={0.05} value={track.pan} onChange={e => updateTrack(track.id, { pan: Number(e.target.value) })} className="mt-0.5 w-full accent-[#a1a1aa]" />
-              </label>
-              <div className="mt-2 flex h-[132px] w-full items-center justify-center gap-1.5">
-                <div className="flex h-full flex-col justify-between text-[8px] tabular-nums text-[#71717a]">
-                  {DB_MARKS.map(m => <span key={m}>{m}</span>)}
-                </div>
-                <input
-                  type="range"
-                  min={-90}
-                  max={6}
-                  step={0.5}
-                  value={track.faderDb}
-                  onChange={e => updateTrack(track.id, { faderDb: Number(e.target.value) })}
-                  aria-label={`${track.name} gain dB`}
-                  className="h-32 w-4 cursor-pointer accent-[#d11a2a] [writing-mode:vertical-lr] [direction:rtl]"
-                />
-                <div className="relative h-32 w-2 overflow-hidden rounded-[1px] bg-[rgba(8,8,12,0.68)]">
-                  <div className="absolute bottom-0 left-0 right-0 bg-[#30d158]" style={{ height: `${Math.round(track.level * 100)}%` }} />
-                </div>
-              </div>
-              <div className="mt-1.5 text-[10px] tabular-nums text-[#f5f5f7]">{track.faderDb <= -89 ? "-inf" : `${track.faderDb.toFixed(1)} dB`}</div>
-              <div className="text-[9.5px] tabular-nums text-[#71717a]">pk {track.peakDb <= -89 ? "-inf" : track.peakDb.toFixed(1)}</div>
+          <div className="flex flex-col border-t border-white/[0.08] bg-[rgba(10,10,14,0.48)] lg:border-l lg:border-t-0">
+            <div className="border-b border-white/[0.08] px-3.5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-[#a1a1aa]">
+              Session Markers
             </div>
-          ))}
-
-          {/* Master Output Strip */}
-          <div className="flex w-[96px] flex-col items-center rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2">
-            <div className="text-[10.5px] font-semibold text-white">MASTER</div>
-            <button type="button" onClick={() => setMasterMuted(m => !m)} className={`mt-1.5 inline-flex h-6 w-full items-center justify-center gap-1 rounded text-[10px] font-medium cursor-pointer ${masterMuted ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"}`}>
-              {masterMuted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />} {masterMuted ? "Muted" : "Active"}
-            </button>
-            <div className="mt-3 flex h-[156px] w-full items-center justify-center gap-2">
-              <input
-                type="range"
-                min={-90}
-                max={6}
-                step={0.5}
-                value={masterDb}
-                onChange={e => setMasterDb(Number(e.target.value))}
-                aria-label="Master output fader"
-                className="h-36 w-5 cursor-pointer accent-[#d11a2a] [writing-mode:vertical-lr] [direction:rtl]"
-              />
-              <div className="relative h-36 w-2.5 overflow-hidden rounded-[1px] bg-[rgba(8,8,12,0.68)]">
-                <div className="absolute bottom-0 left-0 right-0 bg-[#30d158]" style={{ height: `${masterMuted ? 0 : Math.round(masterLevel * 100)}%` }} />
+            {markers.length === 0 ? (
+              <p className="p-3.5 text-[11.5px] text-[#a1a1aa]">No markers added.</p>
+            ) : (
+              <div className="divide-y divide-white/[0.08]">
+                {markers.map(m => (
+                  <button key={m.id} type="button" onClick={() => setSeconds(m.startSec)} className="flex w-full items-center justify-between px-3.5 py-2 text-left text-[11px] text-[#f5f5f7] hover:bg-white/[0.05] cursor-pointer">
+                    <span className="truncate">{m.name}</span>
+                    <span className="font-mono tabular-nums text-[#a1a1aa]">{formatSmpteTimecode(m.startSec, fps).slice(0, 8)}</span>
+                  </button>
+                ))}
               </div>
-            </div>
-            <div className="mt-1.5 text-[10.5px] tabular-nums text-white">{masterDb <= -89 ? "-inf" : `${masterDb.toFixed(1)} dB`}</div>
-            <div className="text-[9.5px] text-[#71717a]">MAIN 1/2</div>
+            )}
           </div>
         </div>
+      </section>
+
+      {/* Bottom 3-Column Strip: Spectrum | Stereo Correlation | MASTER Fader */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_330px_130px]">
+        {showRta && (
+          <section className="studio-card flex flex-col gap-2.5 rounded-[16px] border border-white/[0.10] p-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[13px] font-semibold text-white">Spectrum Analyzer · 2048-pt logarithmic FFT</h3>
+              <button type="button" onClick={() => setRtaFrozen(f => !f)} className={`studio-keycap h-[30px] rounded-[8px] px-3 text-[11.5px] font-medium cursor-pointer ${rtaFrozen ? "text-[#ff4d63]" : "text-[#f5f5f7]"}`}>
+                {rtaFrozen ? "Frozen" : "Freeze"}
+              </button>
+            </div>
+            <div
+              className="relative flex h-[110px] items-end gap-[2px] overflow-hidden rounded-[8px] border-b-2 border-[#d11a2a] px-2 pt-2 pb-1"
+              style={{ background: "repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 27px), repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 16.66%), rgba(6,6,10,0.85)" }}
+            >
+              {rtaBands.map((val, i) => (
+                <div key={i} className="relative flex h-full flex-1 items-end">
+                  <div className="w-full rounded-t-[1px] bg-gradient-to-t from-[#6d0f1f] via-[#ff4d63] to-[#ffd84d]" style={{ height: `${Math.round(val * 100)}%` }} />
+                  {rtaPeakHold[i] > 0.02 && (
+                    <div className="absolute left-0 right-0 h-[1.5px] bg-white/75" style={{ bottom: `${Math.round(rtaPeakHold[i] * 100)}%` }} />
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-between font-mono text-[11px] text-[#a1a1aa] tabular-nums">
+              {RTA_LABELS.map(lbl => <span key={lbl}>{lbl} Hz</span>)}
+            </div>
+          </section>
+        )}
+
+        {showCorMeter && (
+          <section className="studio-card flex flex-col justify-between gap-2.5 rounded-[16px] border border-white/[0.10] p-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[13px] font-semibold text-white">Stereo Correlation</h3>
+              <span className="font-mono text-[13px] font-semibold text-white tabular-nums">{correlation === null ? "—" : correlation.toFixed(2)}</span>
+            </div>
+            <div className="space-y-2 py-4">
+              <div
+                className="relative h-[10px] rounded-full"
+                style={{ background: "linear-gradient(90deg, #7f1d2d, #241a1d 50%, #1f6b43)" }}
+              >
+                {correlation !== null && (
+                  <span
+                    className="absolute top-1/2 h-3.5 w-2 -translate-y-1/2 rounded-[2px] border border-white/70 bg-white shadow"
+                    style={{ left: `calc(${Math.round(((correlation + 1) / 2) * 96 + 2)}% - 4px)` }}
+                  />
+                )}
+              </div>
+              <div className="flex justify-between font-mono text-[11px] text-[#a1a1aa]">
+                <span>−1</span><span>0</span><span>+1</span>
+              </div>
+            </div>
+            <p className="text-[11px] text-[#a1a1aa]">True Pearson L/R correlation. Shows — when idle or silent.</p>
+          </section>
+        )}
+
+        <section className="studio-card flex flex-col items-center justify-between gap-1.5 rounded-[16px] border border-white/[0.10] p-3.5">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#a1a1aa]">Master</span>
+          <button
+            type="button"
+            onClick={() => setMasterMuted(m => !m)}
+            className={`inline-flex items-center gap-1 text-[11.5px] font-medium cursor-pointer ${masterMuted ? "text-[#ff4d63]" : "text-[#6ee7a0]"}`}
+          >
+            {masterMuted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+            {masterMuted ? "Muted" : "Active"}
+          </button>
+          <div className="flex h-[108px] items-center justify-center gap-2.5 py-1">
+            <input
+              type="range"
+              min={-90}
+              max={6}
+              step={0.5}
+              value={masterDb}
+              onChange={e => setMasterDb(Number(e.target.value))}
+              aria-label="Master output fader"
+              className="studio-slider h-[96px] w-4 cursor-pointer [writing-mode:vertical-lr] [direction:rtl]"
+            />
+            <div className="relative h-[96px] w-2 overflow-hidden rounded-[3px]" style={{ background: "repeating-linear-gradient(0deg, rgba(255,255,255,0.08) 0 4px, #000 4px 6px)" }}>
+              <div className="absolute bottom-0 left-0 right-0 bg-[#30d158]" style={{ height: `${masterMuted ? 0 : Math.round(masterLevel * 100)}%` }} />
+            </div>
+          </div>
+          <b className="font-mono text-[12px] font-semibold text-white tabular-nums">{masterDb <= -89 ? "-inf" : `${masterDb.toFixed(1)} dB`}</b>
+          <span className="text-[10px] text-[#a1a1aa]">MAIN 1/2</span>
+        </section>
       </div>
+
+      {/* Per-track console fader strips (shown once real tracks exist) */}
+      {tracks.length > 0 && (
+        <div className="overflow-x-auto rounded-[12px] border border-white/[0.09] bg-[rgba(10,10,14,0.52)] p-3">
+          <div className="flex min-w-max gap-2">
+            {tracks.map(track => (
+              <div key={track.id} className="flex w-[92px] flex-col items-center rounded-[10px] border border-white/[0.09] bg-[rgba(18,18,24,0.58)] p-2">
+                <div className="w-full truncate text-center text-[10.5px] font-semibold text-white">{track.name}</div>
+                <div className="mt-1.5 flex w-full gap-1">
+                  <button type="button" onClick={() => updateTrack(track.id, { muted: !track.muted })} className={`h-5 flex-1 rounded text-[10px] font-bold cursor-pointer ${track.muted ? "bg-[#d11a2a] text-white" : "bg-white/[0.06] text-[#a1a1aa]"}`}>M</button>
+                  <button type="button" onClick={() => updateTrack(track.id, { solo: !track.solo })} className={`h-5 flex-1 rounded text-[10px] font-bold cursor-pointer ${track.solo ? "bg-[#e9a21b] text-[#09090b]" : "bg-white/[0.06] text-[#a1a1aa]"}`}>S</button>
+                </div>
+                <label className="mt-2 w-full text-center text-[9.5px] text-[#a1a1aa]">
+                  Pan {track.pan === 0 ? "C" : track.pan < 0 ? `L${Math.round(Math.abs(track.pan) * 100)}` : `R${Math.round(track.pan * 100)}`}
+                  <input type="range" min={-1} max={1} step={0.05} value={track.pan} onChange={e => updateTrack(track.id, { pan: Number(e.target.value) })} className="studio-slider mt-0.5 w-full" />
+                </label>
+                <div className="mt-2 flex h-[126px] w-full items-center justify-center gap-1.5">
+                  <div className="flex h-full flex-col justify-between font-mono text-[8px] tabular-nums text-[#71717a]">
+                    {DB_MARKS.map(m => <span key={m}>{m}</span>)}
+                  </div>
+                  <input
+                    type="range"
+                    min={-90}
+                    max={6}
+                    step={0.5}
+                    value={track.faderDb}
+                    onChange={e => updateTrack(track.id, { faderDb: Number(e.target.value) })}
+                    aria-label={`${track.name} gain dB`}
+                    className="studio-slider h-28 w-4 cursor-pointer [writing-mode:vertical-lr] [direction:rtl]"
+                  />
+                  <div className="relative h-28 w-2 overflow-hidden rounded-[2px] bg-black/70">
+                    <div className="absolute bottom-0 left-0 right-0 bg-[#30d158]" style={{ height: `${Math.round(track.level * 100)}%` }} />
+                  </div>
+                </div>
+                <div className="mt-1 font-mono text-[10px] tabular-nums text-[#f5f5f7]">{track.faderDb <= -89 ? "-inf" : `${track.faderDb.toFixed(1)} dB`}</div>
+                <div className="font-mono text-[9px] tabular-nums text-[#71717a]">pk {track.peakDb <= -89 ? "-inf" : track.peakDb.toFixed(1)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

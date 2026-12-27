@@ -179,33 +179,118 @@ export function RemoteMusicianMonitor({ onLocalMix }: Props) {
     setStatus("Monitor room closed.");
   };
 
-  return <section className="mt-4 space-y-3 rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-4" aria-label="Remote musician monitor control">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><h3 className="text-[12px] font-semibold tracking-wide text-[#f5f5f7]">DRIX REMOTE MONITOR CONTROL</h3><p className="mt-1 text-[10px] text-[#a1a1aa]">Private, authenticated musician rooms · host-approved personal monitor settings</p></div>
-      <span className="rounded border border-white/[0.11] px-2 py-1 text-[9px] text-[#a1a1aa]">REALTIME · {realtimeStatus.toUpperCase()}</span>
-    </div>
-    {!userId ? <p className="text-[10px] text-[#a1a1aa]">{status}</p> : <>
-      <div className="grid gap-2 md:grid-cols-2">
-        <div className="space-y-2 rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] p-3">
-          <label className="block text-[9px] text-[#a1a1aa]">Create room name<input value={roomName} onChange={event => setRoomName(event.target.value)} maxLength={100} className="mt-1 w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[10px] text-white"/></label>
-          <button type="button" onClick={() => void createRoom()} className="rounded border border-white/[0.16] bg-white/[0.05] px-3 py-2 text-[10px] text-white">Create room + invite</button>
-          {inviteToken && <div className="space-y-1"><p className="text-[9px] text-[#ffd60a]">Copy this invite now. It is shown only in this session.</p><div className="break-all rounded bg-[rgba(18,18,24,0.58)] p-2 font-mono text-[9px] text-[#f5f5f7]">{inviteToken}</div><button type="button" onClick={() => void navigator.clipboard.writeText(inviteToken).then(() => setStatus("Invite copied."), () => setStatus("Clipboard unavailable; copy the displayed invite manually."))} className="rounded border border-white/[0.11] px-2 py-1 text-[9px] text-[#f5f5f7]">Copy invite</button></div>}
+  return (
+    <section className="space-y-2.5" aria-label="Remote musician monitor control">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="font-mono text-[12px] font-bold text-[#ff6b7d]">03</span>
+        <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-white">Remote Monitor Control</h2>
+        <span className="text-[12px] text-[#a1a1aa]">Private, authenticated musician rooms · host-approved personal monitor settings</span>
+        <span className={`ml-auto text-[11.5px] font-medium ${realtimeStatus === "joined" || realtimeStatus === "SUBSCRIBED" ? "text-[#6ee7a0]" : "text-[#e5c15a]"}`}>
+          Realtime · {realtimeStatus}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="studio-card flex flex-col gap-2.5 rounded-[16px] border border-white/[0.10] p-3.5">
+          <label className="flex flex-col gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#a1a1aa]">Create room name</span>
+            <input
+              value={roomName}
+              onChange={event => setRoomName(event.target.value)}
+              maxLength={100}
+              disabled={!userId}
+              className="h-[34px] w-full rounded-[8px] border border-white/[0.12] bg-[rgba(8,8,12,0.72)] px-2.5 text-[12px] text-white disabled:opacity-50"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={!userId}
+            onClick={() => void createRoom()}
+            className="inline-flex h-[36px] items-center justify-center gap-1.5 rounded-[9px] bg-[#d11a2a] px-3 text-[12px] font-bold text-white shadow-[0_6px_18px_rgba(209,26,42,0.25)] hover:bg-[#e02435] disabled:opacity-45 cursor-pointer"
+          >
+            + Create room + invite
+          </button>
+          {inviteToken && (
+            <div className="space-y-1.5">
+              <p className="text-[10px] text-[#ffd60a]">Copy this invite now. It is shown only in this session.</p>
+              <div className="break-all rounded-[8px] bg-[rgba(8,8,12,0.72)] p-2 font-mono text-[9.5px] text-[#f5f5f7]">{inviteToken}</div>
+              <button type="button" onClick={() => void navigator.clipboard.writeText(inviteToken).then(() => setStatus("Invite copied."), () => setStatus("Clipboard unavailable; copy the displayed invite manually."))} className="studio-keycap rounded-[7px] px-2.5 py-1 text-[10px] text-[#f5f5f7] cursor-pointer">Copy invite</button>
+            </div>
+          )}
         </div>
-        <div className="space-y-2 rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] p-3">
-          <label className="block text-[9px] text-[#a1a1aa]">Join using host invite<input value={joinToken} onChange={event => setJoinToken(event.target.value)} placeholder="room-id.invite-id.secret" className="mt-1 w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 font-mono text-[9px] text-white"/></label>
-          <button type="button" onClick={() => void joinRoom()} disabled={!joinToken.trim()} className="rounded border border-[#30d158]/35 bg-[rgba(18,18,24,0.58)] px-3 py-2 text-[10px] text-[#30d158] disabled:opacity-40">Join room</button>
+
+        <div className="studio-card flex flex-col gap-2.5 rounded-[16px] border border-white/[0.10] p-3.5">
+          <label className="flex flex-col gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#a1a1aa]">Join using host invite</span>
+            <input
+              value={joinToken}
+              onChange={event => setJoinToken(event.target.value)}
+              placeholder="room-id.invite-id.secret"
+              disabled={!userId}
+              className="h-[34px] w-full rounded-[8px] border border-white/[0.12] bg-[rgba(8,8,12,0.72)] px-2.5 font-mono text-[11px] text-white disabled:opacity-50"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => void joinRoom()}
+            disabled={!userId || !joinToken.trim()}
+            className="studio-keycap inline-flex h-[36px] items-center justify-center rounded-[9px] px-3 text-[12px] font-medium text-[#f5f5f7] disabled:opacity-45 cursor-pointer"
+          >
+            Join room
+          </button>
+        </div>
+
+        <div className="studio-card flex flex-col gap-2.5 rounded-[16px] border border-white/[0.10] p-3.5">
+          <label className="flex flex-col gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#a1a1aa]">Active room</span>
+            <select
+              value={selectedRoomId}
+              onChange={event => setSelectedRoomId(event.target.value)}
+              disabled={!userId}
+              className="h-[34px] w-full rounded-[8px] border border-white/[0.12] bg-[rgba(8,8,12,0.72)] px-2.5 text-[12px] text-white disabled:opacity-50"
+            >
+              <option value="">Choose room</option>
+              {rooms.map(room => <option key={room.id} value={room.id}>{room.name} · {room.owner_id === userId ? "HOST" : "MUSICIAN"}</option>)}
+            </select>
+          </label>
+          <div className="flex items-center justify-between gap-2">
+            <span className={`text-[11px] ${!userId ? "text-[#e5c15a]" : "text-[#a1a1aa]"}`}>{status}</span>
+            {isOwner && (
+              <button type="button" onClick={() => void closeRoom()} className="shrink-0 rounded-[7px] border border-[#ff3746]/40 bg-[rgba(209,26,42,0.16)] px-2 py-1 text-[10px] text-[#ff4d63] cursor-pointer">
+                Close room
+              </button>
+            )}
+          </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="text-[9px] text-[#a1a1aa]">Active room<select value={selectedRoomId} onChange={event => setSelectedRoomId(event.target.value)} className="ml-2 min-w-48 rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] p-2 text-[10px] text-white"><option value="">Choose room</option>{rooms.map(room=><option key={room.id} value={room.id}>{room.name} · {room.owner_id===userId?"HOST":"MUSICIAN"}</option>)}</select></label>
-        {isOwner && <button type="button" onClick={() => void closeRoom()} className="rounded border border-white/[0.16] bg-[rgba(209,26,42,0.16)] px-2 py-2 text-[9px] text-[#ff453a]">Close room</button>}
-      </div>
-      {isOwner && selectedRoom && <div className="grid gap-3 rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] p-3 md:grid-cols-2">
-        <div><div className="mb-2 text-[10px] font-semibold text-[#f5f5f7]">MUSICIAN ROSTER · {members.length}</div><select value={targetUserId} onChange={event => setTargetUserId(event.target.value)} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[10px] text-white"><option value="">Select musician</option>{members.map(member=><option key={member.user_id} value={member.user_id}>{member.user_id.slice(0,8)}…</option>)}</select></div>
-        <div className="space-y-2"><label className="block text-[9px] text-[#a1a1aa]">Monitor level · {gainDb.toFixed(1)} dB<input type="range" min={-24} max={6} step={0.5} value={gainDb} onChange={event=>setGainDb(Number(event.target.value))} className="studio-slider w-full"/></label><label className="block text-[9px] text-[#a1a1aa]">Pan · {pan.toFixed(2)}<input type="range" min={-1} max={1} step={0.01} value={pan} onChange={event=>setPan(Number(event.target.value))} className="studio-slider w-full"/></label><label className="flex items-center gap-2 text-[9px] text-[#a1a1aa]"><input type="checkbox" checked={muted} onChange={event=>setMuted(event.target.checked)}/> Mute musician&apos;s local monitor output</label><button type="button" disabled={!targetUserId} onClick={()=>void sendMix()} className="rounded border border-white/[0.16] bg-white/[0.05] px-3 py-2 text-[10px] text-white disabled:opacity-40">Send approved monitor mix</button></div>
-      </div>}
-      {selectedRoom && !isOwner && <p className="rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] p-3 text-[10px] text-[#a1a1aa]">Connected as a musician. The host can adjust your local monitor output. Commands are applied on this device only; they do not control your interface&apos;s analogue headphone amplifier.</p>}
-    </>}
-    <p className="text-[9px] leading-relaxed text-[#71717a]">{status} · This controls the signed-in musician&apos;s local software monitor output. It does not stream audio over the network or replace a native per-musician hardware cue mix.</p>
-  </section>;
+
+      {isOwner && selectedRoom && (
+        <div className="studio-card grid gap-3 rounded-[14px] border border-white/[0.10] p-3.5 md:grid-cols-2">
+          <div>
+            <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.09em] text-[#a1a1aa]">Musician Roster · {members.length}</div>
+            <select value={targetUserId} onChange={event => setTargetUserId(event.target.value)} className="h-[34px] w-full rounded-[8px] border border-white/[0.12] bg-[rgba(8,8,12,0.72)] px-2.5 text-[12px] text-white">
+              <option value="">Select musician</option>
+              {members.map(member => <option key={member.user_id} value={member.user_id}>{member.user_id.slice(0, 8)}…</option>)}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <label className="block text-[10.5px] text-[#a1a1aa]">Monitor level · {gainDb.toFixed(1)} dB<input type="range" min={-24} max={6} step={0.5} value={gainDb} onChange={event => setGainDb(Number(event.target.value))} className="studio-slider w-full" /></label>
+            <label className="block text-[10.5px] text-[#a1a1aa]">Pan · {pan.toFixed(2)}<input type="range" min={-1} max={1} step={0.01} value={pan} onChange={event => setPan(Number(event.target.value))} className="studio-slider w-full" /></label>
+            <label className="flex items-center gap-2 text-[11px] text-[#a1a1aa]"><input type="checkbox" checked={muted} onChange={event => setMuted(event.target.checked)} className="accent-[#d11a2a]" /> Mute musician&apos;s local monitor output</label>
+            <button type="button" disabled={!targetUserId} onClick={() => void sendMix()} className="h-[34px] rounded-[8px] bg-[#d11a2a] px-3 text-[11.5px] font-semibold text-white disabled:opacity-40 cursor-pointer">Send approved monitor mix</button>
+          </div>
+        </div>
+      )}
+
+      {selectedRoom && !isOwner && (
+        <p className="rounded-[10px] border border-white/[0.08] bg-[rgba(10,10,14,0.52)] p-3 text-[11px] text-[#a1a1aa]">
+          Connected as a musician. The host can adjust your local monitor output. Commands are applied on this device only; they do not control your interface&apos;s analogue headphone amplifier.
+        </p>
+      )}
+
+      <p className="text-[11px] text-[#a1a1aa]">
+        Controls your own local software monitor output. It does not stream audio over the network or replace a native per-musician hardware cue mix.
+      </p>
+    </section>
+  );
 }

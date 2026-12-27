@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AudioLines, CircleStop, Mic, Plus, RefreshCw, Unplug } from "lucide-react";
+import { CircleStop, Mic, Plus, RefreshCw, Unplug } from "lucide-react";
 import { RemoteMusicianMonitor, type RemoteMonitorMix } from "@/components/audio/remote-musician-monitor";
 
 type InputDevice = { deviceId: string; label: string };
@@ -22,6 +22,71 @@ type ChannelRuntime = {
   recorderDestination: MediaStreamAudioDestinationNode; busSend: GainNode; recorder?: MediaRecorder;
   chunks: Blob[];
 };
+const STRIP_ACCENTS = ["#ff4d63", "#ff9f43", "#ffd84d", "#4ade80", "#60a5fa", "#c084fc"] as const;
+
+function RotaryKnob({
+  label,
+  valueLabel,
+  value,
+  min,
+  max,
+  step,
+  disabled,
+  size = 38,
+  ariaLabel,
+  onChange
+}: {
+  label: string;
+  valueLabel: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  disabled?: boolean;
+  size?: number;
+  ariaLabel: string;
+  onChange: (next: number) => void;
+}) {
+  const ratio = Math.max(0, Math.min(1, (value - min) / Math.max(0.0001, max - min)));
+  const arcDeg = Math.round(ratio * 270);
+  const rotateDeg = Math.round(ratio * 270 - 135);
+  return (
+    <label className={`flex flex-1 flex-col items-center gap-0.5 select-none ${disabled ? "opacity-55" : "cursor-pointer"}`}>
+      <span
+        className="relative flex items-center justify-center rounded-full p-[3px]"
+        style={{
+          width: size,
+          height: size,
+          background: `conic-gradient(from 225deg, #ff3b50 0 ${arcDeg}deg, #3a2a2f 0 270deg, transparent 0)`
+        }}
+      >
+        <span
+          className="relative block h-full w-full rounded-full"
+          style={{
+            background: "radial-gradient(circle at 35% 30%, #56505a, #141115)",
+            transform: `rotate(${rotateDeg}deg)`
+          }}
+        >
+          <span className="absolute left-1/2 top-[3px] h-[8px] w-[2px] -translate-x-1/2 rounded-full bg-white" />
+        </span>
+        <input
+          type="range"
+          aria-label={ariaLabel}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          disabled={disabled}
+          onChange={e => onChange(Number(e.target.value))}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        />
+      </span>
+      <span className="text-[9.5px] leading-tight text-[#a1a1aa]">{label}</span>
+      <b className="font-mono text-[10px] font-semibold leading-tight text-white tabular-nums">{valueLabel}</b>
+    </label>
+  );
+}
+
 const makeChannel = (index: number): ChannelConfig => ({
   id: crypto.randomUUID(), name: `Input ${String(index + 1).padStart(2, "0")}`,
   deviceId: "", connected: false, recording: false, monitor: true, muted: false,
@@ -32,7 +97,7 @@ const makeChannel = (index: number): ChannelConfig => ({
 export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name: string) => void }) {
   const [devices, setDevices] = useState<InputDevice[]>([]);
   const [connectingIds, setConnectingIds] = useState<Record<string, boolean>>({});
-  const [channels, setChannels] = useState<ChannelConfig[]>(() => Array.from({ length: 8 }, (_, i) => makeChannel(i)));
+  const [channels, setChannels] = useState<ChannelConfig[]>(() => Array.from({ length: 6 }, (_, i) => makeChannel(i)));
   const [meters, setMeters] = useState<Record<string, number>>({});
   const [rescueAlerts, setRescueAlerts] = useState<string[]>([]);
   const [incidents, setIncidents] = useState<BroadcastIncident[]>([]);
@@ -396,115 +461,219 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
     }
   }, [channels, anySolo]);
   return (
-    <section className="studio-panel overflow-hidden rounded-md border border-white/[0.11]" aria-label="Live hardware input console">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-4 py-3">
-        <div className="flex items-center gap-2">
-          <AudioLines className="h-4 w-4 text-[#ff453a]" />
-          <div><h2 className="text-[12px] font-semibold text-[#f5f5f7]">LIVE INPUT CONSOLE</h2>
-            <p className="text-[10px] text-[#a1a1aa]">Hardware inputs · subgroup routing · channel processing · multichannel capture</p></div>
+    <div className="space-y-4">
+      <section className="space-y-2.5" aria-label="Live hardware input console">
+        {/* Section 02 Header */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="font-mono text-[12px] font-bold text-[#ff6b7d]">02</span>
+          <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-white">Live Input Console</h2>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => void refreshDevices()} disabled={refreshing} className="studio-keycap inline-flex h-[36px] items-center gap-1.5 rounded-[9px] px-3 text-[12px] font-medium text-[#f5f5f7] disabled:opacity-50 cursor-pointer">
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh I/O
+            </button>
+            {(["GROUP A", "GROUP B"] as const).map(bus => (
+              <label key={bus} className="flex h-[36px] items-center gap-2 rounded-[9px] border border-white/[0.12] bg-[rgba(12,12,16,0.58)] px-2.5 text-[10px] font-semibold tracking-[0.06em] text-[#a1a1aa]">
+                <span>{bus}</span>
+                <input aria-label={`${bus} bus level`} type="range" min={0} max={150} value={Math.round(busLevels[bus] * 100)} onChange={event => setBusLevels(current => ({ ...current, [bus]: Number(event.target.value) / 100 }))} className="studio-slider w-[74px]" />
+                <span className="w-8 text-right font-mono text-[11px] font-medium text-white tabular-nums">{Math.round(busLevels[bus] * 100)}%</span>
+              </label>
+            ))}
+            <label className="flex h-[36px] items-center gap-2 rounded-[9px] border border-white/[0.12] bg-[rgba(12,12,16,0.58)] px-2.5 text-[10px] font-semibold tracking-[0.06em] text-[#a1a1aa]">
+              <span>MAIN OUT</span>
+              <input aria-label="Live input master output level" type="range" min={0} max={150} value={Math.round(masterLevel * 100)} onChange={event => setMasterLevel(Number(event.target.value) / 100)} className="studio-slider w-[74px]" />
+              <span className="w-8 text-right font-mono text-[11px] font-medium text-white tabular-nums">{Math.round(masterLevel * 100)}%</span>
+            </label>
+            <button type="button" onClick={addChannel} disabled={channels.length >= 16} className="inline-flex h-[36px] items-center gap-1.5 rounded-[9px] bg-[#d11a2a] px-3.5 text-[12px] font-bold text-white shadow-[0_6px_18px_rgba(209,26,42,0.28)] hover:bg-[#e02435] disabled:opacity-40 cursor-pointer">
+              <Plus className="h-3.5 w-3.5" /> Add input channel
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void refreshDevices()} disabled={refreshing} className="rounded border border-white/[0.11] px-2.5 py-1.5 text-[10px] text-[#f5f5f7] disabled:opacity-50">
-            <RefreshCw className={`mr-1 inline h-3 w-3 ${refreshing ? "animate-spin" : ""}`}/> Refresh I/O
-          </button>
-          {(["GROUP A", "GROUP B"] as const).map(bus => <label key={bus} className="flex items-center gap-1 rounded border border-white/[0.11] px-2 py-1 text-[9px] text-[#a1a1aa]">
-            {bus}
-            <input aria-label={`${bus} bus level`} type="range" min={0} max={150} value={Math.round(busLevels[bus] * 100)} onChange={event => setBusLevels(current => ({ ...current, [bus]: Number(event.target.value) / 100 }))} className="studio-slider w-14"/>
-            <span className="w-7 text-right font-mono">{Math.round(busLevels[bus] * 100)}%</span>
-          </label>)}
-          <label className="flex items-center gap-2 rounded border border-white/[0.11] px-2 py-1 text-[9px] text-[#a1a1aa]">
-            MAIN OUT
-            <input aria-label="Live input master output level" type="range" min={0} max={150} value={Math.round(masterLevel * 100)} onChange={event => setMasterLevel(Number(event.target.value) / 100)} className="studio-slider w-20"/>
-            <span className="w-8 text-right font-mono">{Math.round(masterLevel * 100)}%</span>
-          </label>
-          <button type="button" onClick={addChannel} disabled={channels.length >= 16} className="rounded border border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] px-2.5 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">
-            <Plus className="mr-1 inline h-3 w-3"/> Add input channel
-          </button>
+
+        {/* Status & Broadcast Incidents Banner */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[12px] border border-[#245237] bg-[#0f1d15] px-4 py-2.5 text-[11.5px]">
+          <span className="text-[#6ee7a0]">
+            <b>{devices.length > 0 ? `${devices.length} audio input device${devices.length === 1 ? "" : "s"} detected.` : notice}</b>
+            {devices.length > 0 && " Select an input for each channel."}
+          </span>
+          <span className="text-[#a1a1aa]">
+            DRIX Live Rescue is monitoring for near-full-scale peaks and sustained silence.
+          </span>
+          <span className="ml-auto font-semibold text-white tabular-nums">Broadcast incidents · {incidents.length}</span>
+          <span className="text-[#a1a1aa]">Saved locally on this workstation</span>
         </div>
-      </div>
-      <div className="border-b border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-4 py-2 text-[10px] text-[#a1a1aa]">
-        {notice} {devices.length > 0 ? <span className="ml-1 text-[#30d158]">{devices.length} device(s) detected</span> : null}
-      </div>
-      {error ? <div role="alert" className="border-b border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] px-4 py-2 text-[11px] text-[#ff453a]">{error}</div> : null}
-      {rescueAlerts.length > 0 ? <div role="status" aria-live="polite" className="border-b border-[#ffd60a]/40 bg-[rgba(18,18,24,0.58)] px-4 py-2"><div className="mb-1 text-[9px] font-semibold tracking-wide text-[#ffd60a]">DRIX LIVE RESCUE · ATTENTION REQUIRED</div><ul className="space-y-1">{rescueAlerts.map(alert => <li key={alert} className="text-[10px] text-[#ffd60a]">{alert}</li>)}</ul><p className="mt-1 text-[9px] text-[#ffd60a]">Alerts only: DRIX will not change gain, mute channels or switch devices automatically.</p></div> : <div className="border-b border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-4 py-1.5 text-[9px] text-[#a1a1aa]">DRIX LIVE RESCUE · Monitoring connected inputs for near-full-scale peaks and sustained silence.</div>}
-      <div className="border-b border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-4 py-2">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-[9px] font-semibold tracking-wide text-[#f5f5f7]">BROADCAST INCIDENT HISTORY · {incidents.length}</span><span className="text-[8px] text-[#a1a1aa]">Saved locally on this workstation</span></div>
-        {incidents.length ? <ul className="space-y-1.5">{incidents.slice(0, 8).map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 py-1.5"><div className="min-w-0"><div className="text-[9px] text-[#f5f5f7]">{item.summary}</div><div className="text-[8px] text-[#71717a]">{new Date(item.occurredAt).toLocaleString()} · {item.source}</div></div>{item.acknowledgedAt ? <span className="text-[8px] text-[#30d158]">ACKNOWLEDGED</span> : <button type="button" onClick={() => setIncidents(current => current.map(entry => entry.id === item.id ? { ...entry, acknowledgedAt: new Date().toISOString() } : entry))} className="rounded border border-[#ffd60a]/40 px-2 py-1 text-[8px] text-[#ffd60a]">Acknowledge</button>}</li>)}</ul> : <p className="text-[9px] text-[#71717a]">No incidents recorded yet. Live Rescue events will appear here.</p>}
-      </div>
-      <div className="overflow-x-auto bg-[rgba(8,8,12,0.68)] p-2">
-        <div className="flex min-w-max items-stretch gap-2">
+
+        {error ? <div role="alert" className="rounded-[10px] border border-[#ff3746]/45 bg-[rgba(209,26,42,0.12)] px-4 py-2 text-[11.5px] text-[#ff4d63]">{error}</div> : null}
+
+        {rescueAlerts.length > 0 && (
+          <div role="status" aria-live="polite" className="rounded-[10px] border border-[#ffd60a]/40 bg-[rgba(255,214,10,0.08)] px-4 py-2.5">
+            <div className="mb-1 text-[10px] font-semibold tracking-wide text-[#ffd60a]">DRIX LIVE RESCUE · ATTENTION REQUIRED</div>
+            <ul className="space-y-1">{rescueAlerts.map(alert => <li key={alert} className="text-[11px] text-[#ffd60a]">{alert}</li>)}</ul>
+            <p className="mt-1 text-[10px] text-[#a1a1aa]">Alerts only: DRIX will not change gain, mute channels or switch devices automatically.</p>
+          </div>
+        )}
+
+        {incidents.length > 0 && (
+          <details className="rounded-[10px] border border-white/[0.10] bg-[rgba(12,12,16,0.58)] px-3.5 py-2">
+            <summary className="cursor-pointer text-[11px] font-medium text-[#f5f5f7]">View broadcast incident history ({incidents.length})</summary>
+            <ul className="mt-2 space-y-1.5">
+              {incidents.slice(0, 8).map(item => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-white/[0.08] bg-[rgba(8,8,12,0.72)] px-2.5 py-1.5">
+                  <div className="min-w-0">
+                    <div className="text-[10.5px] text-[#f5f5f7]">{item.summary}</div>
+                    <div className="text-[9.5px] text-[#71717a]">{new Date(item.occurredAt).toLocaleString()} · {item.source}</div>
+                  </div>
+                  {item.acknowledgedAt ? (
+                    <span className="text-[9.5px] font-medium text-[#6ee7a0]">ACKNOWLEDGED</span>
+                  ) : (
+                    <button type="button" onClick={() => setIncidents(current => current.map(entry => entry.id === item.id ? { ...entry, acknowledgedAt: new Date().toISOString() } : entry))} className="rounded border border-[#ffd60a]/40 px-2 py-1 text-[9.5px] text-[#ffd60a] cursor-pointer">Acknowledge</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
+        {/* 6-Column Vertical Channel Strips */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {channels.map((channel, index) => {
             const level = meters[channel.id] ?? 0;
             const db = level > 0 ? 20 * Math.log10(level) : -70;
             const audible = channel.connected && channel.monitor && !channel.muted && (!anySolo || channel.solo);
-            return <div key={channel.id} className="flex w-[204px] shrink-0 flex-col gap-2 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2">
-              <div className="flex items-center justify-between border-b border-white/[0.11] pb-2">
-                <span className="font-mono text-[9px] text-[#a1a1aa]">IN {String(index + 1).padStart(2, "0")}</span>
-                <span className={`rounded px-1.5 py-0.5 text-[8px] ${channel.connected ? "bg-[rgba(48,209,88,0.14)] text-[#30d158]" : "bg-white/[0.06] text-[#a1a1aa]"}`}>{channel.connected ? "CONNECTED" : "OFFLINE"}</span>
-              </div>
-              <input aria-label={`Input ${index + 1} channel name`} value={channel.name} onChange={event => patchChannel(channel.id, { name: event.target.value })} className="w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 py-1.5 text-[11px] font-semibold text-white"/>
-              <label className="space-y-1 text-[8px] text-[#a1a1aa]">ROUTE TO
-                <select aria-label={`${channel.name} output bus`} value={channel.bus} onChange={event => patchChannel(channel.id, { bus: event.target.value as BusName })} className="w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-1.5 py-1.5 text-[9px] text-[#f5f5f7]">
-                  <option value="MAIN">Main L/R</option><option value="GROUP A">Group A</option><option value="GROUP B">Group B</option>
+            const accent = STRIP_ACCENTS[index % STRIP_ACCENTS.length];
+            const panLabel = channel.pan < -0.02 ? `L${Math.round(-channel.pan * 100)}` : channel.pan > 0.02 ? `R${Math.round(channel.pan * 100)}` : "C";
+
+            return (
+              <div
+                key={channel.id}
+                className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-[14px] border border-white/[0.11] bg-gradient-to-b from-[rgba(30,28,36,0.78)] to-[rgba(14,14,18,0.82)] px-2.5 pb-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+              >
+                <span className="-mx-2.5 h-[4px] shrink-0" style={{ backgroundColor: accent }} />
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#a1a1aa]">IN {String(index + 1).padStart(2, "0")}</span>
+                  <span className={`text-[9.5px] font-semibold ${channel.connected ? "text-[#6ee7a0]" : "text-[#a1a1aa]"}`}>{channel.connected ? "LIVE" : "OFFLINE"}</span>
+                </div>
+
+                <input
+                  aria-label={`Input ${index + 1} channel name`}
+                  value={channel.name}
+                  onChange={event => patchChannel(channel.id, { name: event.target.value })}
+                  className="h-[32px] w-full rounded-[8px] border border-white/[0.12] bg-[rgba(8,8,12,0.78)] px-2 text-[12px] font-bold text-white"
+                />
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[#a1a1aa]">Route to</span>
+                  <select aria-label={`${channel.name} output bus`} value={channel.bus} onChange={event => patchChannel(channel.id, { bus: event.target.value as BusName })} className="h-[32px] w-full rounded-[8px] border border-white/[0.12] bg-[rgba(8,8,12,0.78)] px-2 text-[11px] text-[#f5f5f7]">
+                    <option value="MAIN">Main L/R</option>
+                    <option value="GROUP A">Group A</option>
+                    <option value="GROUP B">Group B</option>
+                  </select>
+                </label>
+
+                <select aria-label={`Input ${index + 1} hardware device`} value={channel.deviceId} onChange={event => patchChannel(channel.id, { deviceId: event.target.value })} disabled={channel.connected} className="h-[32px] w-full rounded-[8px] border border-white/[0.12] bg-[rgba(8,8,12,0.78)] px-2 text-[11px] text-[#f5f5f7] disabled:opacity-60">
+                  <option value="">System default input</option>
+                  {devices.map((device, i) => <option key={device.deviceId || i} value={device.deviceId}>{device.label}</option>)}
                 </select>
-              </label>
-              <select aria-label={`Input ${index + 1} hardware device`} value={channel.deviceId} onChange={event => patchChannel(channel.id, { deviceId: event.target.value })} disabled={channel.connected} className="w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-1.5 py-1.5 text-[9px] text-[#f5f5f7]">
-                <option value="">System default input</option>
-                {devices.map((device, i) => <option key={device.deviceId || i} value={device.deviceId}>{device.label}</option>)}
-              </select>
-              <div className="space-y-1 rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] p-1.5">
-                <label className="block text-[8px] text-[#a1a1aa]">APPROVED BACKUP SOURCE
-                  <select aria-label={channel.name + " backup source"} value={backupDevices[channel.id] || ""} onChange={event => setBackupDevices(current => ({ ...current, [channel.id]: event.target.value }))} className="mt-1 w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-1.5 py-1.5 text-[9px] text-[#f5f5f7]">
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[#a1a1aa]">Approved backup</span>
+                  <select aria-label={channel.name + " backup source"} value={backupDevices[channel.id] || ""} onChange={event => setBackupDevices(current => ({ ...current, [channel.id]: event.target.value }))} className="h-[32px] w-full rounded-[8px] border border-white/[0.12] bg-[rgba(8,8,12,0.78)] px-2 text-[11px] text-[#f5f5f7]">
                     <option value="">Choose backup input</option>
                     {devices.filter(device => device.deviceId !== channel.deviceId).map(device => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
                   </select>
                 </label>
-                <button type="button" disabled={channel.recording || !backupDevices[channel.id] || !devices.some(device => device.deviceId === backupDevices[channel.id])} onClick={() => void switchToBackup(channel)} className="w-full rounded border border-[#ffd60a]/40 bg-[rgba(18,18,24,0.58)] py-1.5 text-[9px] text-[#ffd60a] disabled:opacity-40">{channel.recording ? "Stop recording to switch source" : "Operator approve & switch source"}</button>
-              </div>
-              <div className="flex gap-1">
-                {channel.connected ? <button type="button" onClick={() => disconnectChannel(channel.id)} className="flex-1 rounded border border-white/[0.16] bg-[rgba(209,26,42,0.16)] py-1.5 text-[9px] text-[#ff453a]"><Unplug className="mr-1 inline h-3 w-3"/> Disconnect</button>
-                  : <button type="button" disabled={Boolean(connectingIds[channel.id])} onClick={() => void connectChannel(channel)} className="flex-1 rounded border border-[#30d158]/45 bg-[#1f9d45] py-1.5 text-[9px] font-semibold text-white hover:bg-[#24b850] disabled:opacity-50 cursor-pointer"><Mic className="mr-1 inline h-3 w-3"/> {connectingIds[channel.id] ? "Connecting…" : "Connect input"}</button>}
-                <button type="button" disabled={!channel.connected} onClick={() => toggleRecord(channel)} className={`rounded border px-2 py-1.5 text-[9px] disabled:opacity-30 ${channel.recording ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white" : "border-white/[0.11] text-[#f5f5f7]"}`}>
-                  {channel.recording ? <CircleStop className="inline h-3 w-3"/> : "REC"}
+
+                <button
+                  type="button"
+                  disabled={channel.recording || !backupDevices[channel.id] || !devices.some(device => device.deviceId === backupDevices[channel.id])}
+                  onClick={() => void switchToBackup(channel)}
+                  className="h-[32px] w-full rounded-[8px] border border-white/[0.12] bg-[rgba(255,255,255,0.05)] px-2 text-[10.5px] font-medium text-[#e5c15a] disabled:opacity-55 cursor-pointer"
+                >
+                  {channel.recording ? "Stop REC to switch" : "Approve & switch source"}
                 </button>
+
+                <div className="flex gap-1">
+                  {channel.connected ? (
+                    <button type="button" onClick={() => disconnectChannel(channel.id)} className="inline-flex h-[34px] flex-1 items-center justify-center gap-1 rounded-[8px] border border-[#ff3746]/45 bg-[rgba(209,26,42,0.20)] text-[11px] font-semibold text-[#ff4d63] cursor-pointer">
+                      <Unplug className="h-3 w-3" /> Disconnect
+                    </button>
+                  ) : (
+                    <button type="button" disabled={Boolean(connectingIds[channel.id])} onClick={() => void connectChannel(channel)} className="inline-flex h-[34px] flex-1 items-center justify-center gap-1 rounded-[8px] border border-[#22a355] bg-[#15803d] text-[11px] font-semibold text-white hover:bg-[#1a9648] disabled:opacity-50 cursor-pointer">
+                      <Mic className="h-3 w-3" /> {connectingIds[channel.id] ? "Connecting…" : "Connect input"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!channel.connected}
+                    onClick={() => toggleRecord(channel)}
+                    className={`h-[34px] rounded-[8px] border px-2 text-[10.5px] font-semibold disabled:opacity-45 cursor-pointer ${channel.recording ? "border-[#ff4d63] bg-[#d11a2a] text-white" : "border-white/[0.12] bg-[rgba(255,255,255,0.05)] text-[#f5f5f7]"}`}
+                  >
+                    {channel.recording ? <CircleStop className="inline h-3.5 w-3.5" /> : "REC"}
+                  </button>
+                </div>
+
+                {/* Rotary EQ / Dynamics / Pan Knobs */}
+                <div className="flex items-start gap-1">
+                  <RotaryKnob label="High-pass" valueLabel={`${channel.hpf} Hz`} value={channel.hpf} min={20} max={300} step={5} ariaLabel={`${channel.name} high pass filter`} disabled={!channel.connected} onChange={v => patchChannel(channel.id, { hpf: v })} />
+                  <RotaryKnob label="Mid freq" valueLabel={`${channel.midFreq} Hz`} value={channel.midFreq} min={150} max={8000} step={50} ariaLabel={`${channel.name} mid frequency`} disabled={!channel.connected} onChange={v => patchChannel(channel.id, { midFreq: v })} />
+                </div>
+
+                <div className="flex items-start gap-0.5">
+                  <RotaryKnob size={32} label="Low" valueLabel={channel.low.toFixed(1)} value={channel.low} min={-12} max={12} step={0.5} ariaLabel={`${channel.name} Low EQ`} disabled={!channel.connected} onChange={v => patchChannel(channel.id, { low: v })} />
+                  <RotaryKnob size={32} label="Mid" valueLabel={channel.mid.toFixed(1)} value={channel.mid} min={-12} max={12} step={0.5} ariaLabel={`${channel.name} Mid EQ`} disabled={!channel.connected} onChange={v => patchChannel(channel.id, { mid: v })} />
+                  <RotaryKnob size={32} label="High" valueLabel={channel.high.toFixed(1)} value={channel.high} min={-12} max={12} step={0.5} ariaLabel={`${channel.name} High EQ`} disabled={!channel.connected} onChange={v => patchChannel(channel.id, { high: v })} />
+                </div>
+
+                <label className="flex items-center justify-between text-[10.5px] text-[#f5f5f7]">
+                  <span>Compressor · {channel.comp ? "ON" : "OFF"}</span>
+                  <input type="checkbox" checked={channel.comp} onChange={event => patchChannel(channel.id, { comp: event.target.checked })} disabled={!channel.connected} className="accent-[#d11a2a]" />
+                </label>
+
+                <div className="flex items-start gap-1">
+                  <RotaryKnob label="Threshold" valueLabel={`${channel.threshold} dB`} value={channel.threshold} min={-48} max={0} step={1} ariaLabel={`${channel.name} compressor threshold`} disabled={!channel.connected || !channel.comp} onChange={v => patchChannel(channel.id, { threshold: v })} />
+                  <RotaryKnob label="Pan" valueLabel={panLabel} value={channel.pan} min={-1} max={1} step={0.01} ariaLabel={`${channel.name} pan`} disabled={!channel.connected} onChange={v => patchChannel(channel.id, { pan: v })} />
+                </div>
+
+                {/* Vertical Fader + Segmented Level Meter */}
+                <div className="flex items-center justify-center gap-2.5 rounded-[10px] bg-[rgba(6,6,10,0.78)] py-2.5">
+                  <input
+                    type="range"
+                    aria-label={`${channel.name} digital trim`}
+                    min={0}
+                    max={2}
+                    step={0.01}
+                    value={channel.gain}
+                    disabled={!channel.connected}
+                    onChange={event => patchChannel(channel.id, { gain: Number(event.target.value) })}
+                    className="studio-slider h-[116px] w-4 cursor-pointer [writing-mode:vertical-lr] [direction:rtl] disabled:opacity-50"
+                  />
+                  <div className="relative h-[116px] w-2 overflow-hidden rounded-[3px]" style={{ background: "repeating-linear-gradient(0deg, rgba(255,255,255,0.08) 0 4px, #000 4px 6px)" }}>
+                    <div
+                      className={`absolute bottom-0 left-0 right-0 ${db > -6 ? "bg-[#ff4d63]" : db > -18 ? "bg-[#ffd84d]" : "bg-[#4ade80]"}`}
+                      style={{ height: `${Math.round(level * 100)}%` }}
+                    />
+                  </div>
+                  <div className="flex flex-col items-center gap-0.5 tabular-nums">
+                    <b className="font-mono text-[11px] font-semibold text-white">{channel.gain.toFixed(2)}×</b>
+                    <span className="font-mono text-[9.5px] text-[#a1a1aa]">{db <= -69 ? "−∞" : db.toFixed(1)} dBFS</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1">
+                  <button type="button" aria-pressed={channel.muted} onClick={() => patchChannel(channel.id, { muted: !channel.muted })} disabled={!channel.connected} className={`h-[30px] rounded-[8px] border text-[10.5px] font-medium disabled:opacity-45 cursor-pointer ${channel.muted ? "border-[#ff3746]/50 bg-[#d11a2a] text-white" : "border-white/[0.12] bg-[rgba(255,255,255,0.05)] text-[#f5f5f7]"}`}>Mute</button>
+                  <button type="button" aria-pressed={channel.solo} onClick={() => patchChannel(channel.id, { solo: !channel.solo })} disabled={!channel.connected} className={`h-[30px] rounded-[8px] border text-[10.5px] font-medium disabled:opacity-45 cursor-pointer ${channel.solo ? "border-[#e9a21b] bg-[#e9a21b] text-[#09090b]" : "border-white/[0.12] bg-[rgba(255,255,255,0.05)] text-[#f5f5f7]"}`}>Solo</button>
+                  <button type="button" aria-pressed={channel.monitor} onClick={() => patchChannel(channel.id, { monitor: !channel.monitor })} disabled={!channel.connected} className={`h-[30px] rounded-[8px] border text-[10.5px] font-medium disabled:opacity-45 cursor-pointer ${channel.monitor ? "border-white/[0.16] bg-[rgba(255,255,255,0.08)] text-[#6ee7a0]" : "border-white/[0.12] bg-[rgba(255,255,255,0.05)] text-[#a1a1aa]"}`}>Mon</button>
+                </div>
+
+                <span className="text-center text-[10px] text-[#a1a1aa]">
+                  {audible ? "Monitoring to output" : channel.connected ? "Input active · muted" : "Connect a hardware input"}
+                </span>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="h-2 flex-1 overflow-hidden rounded bg-[rgba(8,8,12,0.68)]"><div className={`h-full ${db > -6 ? "bg-[#d11a2a]" : db > -18 ? "bg-[#ffd60a]" : "bg-[#30d158]"}`} style={{ width: `${level * 100}%` }}/></div>
-                <span className="w-10 text-right font-mono text-[8px] text-[#a1a1aa]">{db <= -69 ? "-∞" : db.toFixed(1)} dBFS</span>
-              </div>
-              <label className="space-y-1 text-[9px] text-[#a1a1aa]">Digital channel level · {channel.gain.toFixed(2)}×
-                <input aria-label={`${channel.name} digital trim`} type="range" min={0} max={2} step={0.01} value={channel.gain} onChange={event => patchChannel(channel.id, { gain: Number(event.target.value) })} className="studio-slider w-full" disabled={!channel.connected}/>
-              </label>
-              <label className="space-y-1 text-[9px] text-[#a1a1aa]">High-pass · {channel.hpf} Hz
-                <input aria-label={`${channel.name} high pass filter`} type="range" min={20} max={300} step={5} value={channel.hpf} onChange={event => patchChannel(channel.id, { hpf: Number(event.target.value) })} className="studio-slider w-full" disabled={!channel.connected}/>
-              </label>
-              <div className="grid grid-cols-3 gap-1">
-                {([["Low", "low"], ["Mid", "mid"], ["High", "high"]] as const).map(([label, key]) => <label key={key} className="text-center text-[8px] text-[#a1a1aa]">{label}<input aria-label={`${channel.name} ${label} EQ`} type="range" min={-12} max={12} step={0.5} value={channel[key]} onChange={event => patchChannel(channel.id, { [key]: Number(event.target.value) })} className="studio-slider w-full" disabled={!channel.connected}/><span className="font-mono">{channel[key] > 0 ? "+" : ""}{channel[key].toFixed(1)}</span></label>)}
-              </div>
-              <label className="space-y-1 text-[9px] text-[#a1a1aa]">Mid frequency · {channel.midFreq} Hz
-                <input aria-label={`${channel.name} mid frequency`} type="range" min={150} max={8000} step={50} value={channel.midFreq} onChange={event => patchChannel(channel.id, { midFreq: Number(event.target.value) })} className="studio-slider w-full" disabled={!channel.connected}/>
-              </label>
-              <label className="flex items-center justify-between text-[9px] text-[#a1a1aa]"><span>Compressor · {channel.comp ? "ON" : "OFF"}</span><input type="checkbox" checked={channel.comp} onChange={event => patchChannel(channel.id, { comp: event.target.checked })} disabled={!channel.connected}/></label>
-              <label className="space-y-1 text-[9px] text-[#a1a1aa]">Threshold · {channel.threshold} dB
-                <input aria-label={`${channel.name} compressor threshold`} type="range" min={-48} max={0} value={channel.threshold} onChange={event => patchChannel(channel.id, { threshold: Number(event.target.value) })} className="studio-slider w-full" disabled={!channel.connected || !channel.comp}/>
-              </label>
-              <label className="space-y-1 text-[9px] text-[#a1a1aa]">Pan · {channel.pan < 0 ? `L${Math.round(-channel.pan * 100)}` : channel.pan > 0 ? `R${Math.round(channel.pan * 100)}` : "C"}
-                <input aria-label={`${channel.name} pan`} type="range" min={-1} max={1} step={0.01} value={channel.pan} onChange={event => patchChannel(channel.id, { pan: Number(event.target.value) })} className="studio-slider w-full" disabled={!channel.connected}/>
-              </label>
-              <div className="grid grid-cols-3 gap-1">
-                <button type="button" aria-pressed={channel.muted} onClick={() => patchChannel(channel.id, { muted: !channel.muted })} disabled={!channel.connected} className={`rounded border py-1 text-[9px] ${channel.muted ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white" : "border-white/[0.11] text-[#a1a1aa]"} disabled:opacity-30`}>MUTE</button>
-                <button type="button" aria-pressed={channel.solo} onClick={() => patchChannel(channel.id, { solo: !channel.solo })} disabled={!channel.connected} className={`rounded border py-1 text-[9px] ${channel.solo ? "border-[#ffd60a]/40 bg-[rgba(255,214,10,0.14)] text-white" : "border-white/[0.11] text-[#a1a1aa]"} disabled:opacity-30`}>SOLO</button>
-                <button type="button" aria-pressed={channel.monitor} onClick={() => patchChannel(channel.id, { monitor: !channel.monitor })} disabled={!channel.connected} className={`rounded border py-1 text-[9px] ${channel.monitor ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-[#30d158]" : "border-white/[0.11] text-[#a1a1aa]"} disabled:opacity-30`}>MON</button>
-              </div>
-              <div className="text-[8px] text-[#71717a]">{audible ? "Monitoring to system output" : channel.connected ? "Input active · monitor muted" : "Connect a hardware input"}</div>
-            </div>;
+            );
           })}
         </div>
-      </div>
+      </section>
+
       <RemoteMusicianMonitor onLocalMix={applyRemoteMonitorMix} />
-      <div className="border-t border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-4 py-2 text-[9px] leading-relaxed text-[#a1a1aa]">
-        Hardware note: connect microphones and instruments through an audio interface or USB input. Device selection and available channels are supplied by the operating system. Phantom power, analogue preamp gain, ASIO/CoreAudio channel mapping and hardware routing must be controlled on compatible interface hardware; this browser-based console does not pretend to switch those controls.
-      </div>
-    </section>
+    </div>
   );
 }

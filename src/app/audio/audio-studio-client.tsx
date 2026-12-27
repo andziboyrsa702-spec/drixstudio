@@ -4318,22 +4318,35 @@ export function AudioStudioClient({
         </div>
       </div>
       </div>
-      <div data-audio-workspaces="recording" className={activeWorkspace === "recording" ? "space-y-4" : "hidden"}>
-      <RecordingSuite onRecorded={(blob, name) => {
-        const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "DRIX Take"}-${Date.now()}.wav`, { type: "audio/wav" });
-        void handleImportLocalFile(file);
-      }} />
-      <NativeAudioEnginePanel />
-      <details className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
-        <summary className="cursor-pointer px-4 py-2.5 text-[12px] font-medium text-[#f5f5f7] hover:text-white">Quick Browser Stream Capture (WebM / Ogg)</summary>
-        <div className="border-t border-white/[0.09] p-3">
-          <LiveInputConsole onRecorded={(blob, name) => {
-            const extension = blob.type.includes("ogg") ? "ogg" : "webm";
-            const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
-            void handleImportLocalFile(file);
-          }} />
-        </div>
-      </details>
+      <div data-audio-workspaces="recording" className={activeWorkspace === "recording" ? "space-y-5" : "hidden"}>
+        <RecordingSuite onRecorded={(blob, name) => {
+          const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "DRIX Take"}-${Date.now()}.wav`, { type: "audio/wav" });
+          void handleImportLocalFile(file);
+        }} />
+        <LiveInputConsole onRecorded={(blob, name) => {
+          const extension = blob.type.includes("ogg") ? "ogg" : "webm";
+          const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
+          void handleImportLocalFile(file);
+        }} />
+        <section className="space-y-2.5" aria-label="Hardware and browser capture">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-mono text-[12px] font-bold text-[#ff6b7d]">04</span>
+            <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-white">Hardware and capture</h2>
+          </div>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <div className="min-w-0">
+              <NativeAudioEnginePanel />
+            </div>
+            <details className="studio-card h-fit rounded-[16px] border border-white/[0.10] p-3.5">
+              <summary className="cursor-pointer text-[13px] font-semibold text-white hover:text-[#f5f5f7]">
+                Quick Browser Stream Capture (WebM / Ogg)
+              </summary>
+              <p className="mt-2 text-[11.5px] leading-relaxed text-[#a1a1aa]">
+                Use the <strong className="text-[#f5f5f7]">REC</strong> button on any connected strip in Section 02 (Live Input Console) above to capture compressed WebM / Ogg audio directly after its channel EQ, HPF, and compressor, or click <strong className="text-[#f5f5f7]">Record Mic</strong> in the top bar for uncompressed stereo PCM.
+              </p>
+            </details>
+          </div>
+        </section>
       </div>
       <div data-audio-workspaces="plugins" className={activeWorkspace === "plugins" ? "space-y-4" : "hidden"}>
         <DrixPluginRack activeBuffer={tracks[0]?.buffer ?? null} />

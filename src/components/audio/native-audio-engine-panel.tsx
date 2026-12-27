@@ -215,9 +215,9 @@ export function NativeAudioEnginePanel() {
 
   if (!isDesktop) {
     return (
-      <section className="mb-4 rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-4 text-[11px] text-[#a1a1aa]">
-        <strong className="text-[#f5f5f7]">Native Hardware I/O</strong>
-        <p className="mt-1">Physical ASIO/WASAPI device control is available in the DRIX STUDIO desktop build.</p>
+      <section className="studio-card rounded-[16px] border border-white/[0.10] p-3.5 text-[11.5px] text-[#a1a1aa]">
+        <h3 className="text-[13px] font-semibold text-white">Native Hardware I/O</h3>
+        <p className="mt-1.5 leading-relaxed">Physical ASIO/WASAPI device control is available in the DRIX STUDIO desktop build. Set phantom power, preamp gain and channel mapping on your interface.</p>
       </section>
     );
   }
