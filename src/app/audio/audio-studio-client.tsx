@@ -20,6 +20,7 @@ import {
   Pause,
   Play,
   Power,
+  Redo2,
   Repeat,
   RotateCcw,
   Save,
@@ -29,6 +30,7 @@ import {
   Snowflake,
   Square,
   Trash2,
+  Undo2,
   Upload,
   X
 } from "lucide-react";
@@ -36,6 +38,9 @@ import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
 import { ClipWaveformEditor } from "@/components/audio/clip-waveform-editor";
 import { StudioMetersRack } from "@/components/audio/studio-meters-rack";
+import { RotaryKnob } from "@/components/audio/rotary-knob";
+import { CompressorCurveCanvas, DraggableEqNodeStrip } from "@/components/audio/pro-dock-visuals";
+import { createSynthesizedDemoStems } from "@/lib/audio-demo-session";
 import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
 import { RecordingSuite } from "@/components/audio/recording-suite";
@@ -436,6 +441,25 @@ export function AudioStudioClient({
   const [armedTrackIds, setArmedTrackIds] = useState<Record<string, boolean>>({});
   const [monitoredTrackIds, setMonitoredTrackIds] = useState<Record<string, boolean>>({});
   const [gridSnap, setGridSnap] = useState(true);
+  const [undoStack, setUndoStack] = useState<DawTrack[][]>([]);
+  const [redoStack, setRedoStack] = useState<DawTrack[][]>([]);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; trackId: string } | null>(null);
+  const [loopRange, setLoopRange] = useState<{ start: number; end: number } | null>(null);
+  const [deliveryPreset, setDeliveryPreset] = useState<string>("-14");
+  const rulerDragRef = useRef<{ startSec: number; startX: number; dragging: boolean } | null>(null);
+  const clipDragRef = useRef<{
+    id: string;
+    mode: "move" | "trimL" | "trimR" | "fadeIn" | "fadeOut";
+    startX: number;
+    laneWidth: number;
+    origOffset: number;
+    origTrimStart: number;
+    origTrimEnd: number;
+    origFadeIn: number;
+    origFadeOut: number;
+    beforeTracks: DawTrack[];
+    moved: boolean;
+  } | null>(null);
 
   function openTool(workspace: AudioWorkspace, nextRack?: RackTab, toggleIfActive = false) {
     const isSame =
@@ -2056,23 +2080,91 @@ export function AudioStudioClient({
     return () => clearInterval(id);
   }, [metronomeOn, playing, recordingMic, bpm, getAudioContext]);
 
-  // Pro DAW Keyboard Shortcuts (Space = Play/Pause, L = Loop, B = A/B Bypass)
+  // Pro DAW Keyboard Shortcuts (matches prototype hotkeys)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const key = e.key.toLowerCase();
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) {
+          setRedoStack(prev => {
+            if (!prev.length) return prev;
+            const next = prev[prev.length - 1];
+            setUndoStack(u => [...u.slice(-29), tracks]);
+            setTracks(next);
+            return prev.slice(0, -1);
+          });
+        } else {
+          setUndoStack(prev => {
+            if (!prev.length) return prev;
+            const last = prev[prev.length - 1];
+            setRedoStack(r => [...r.slice(-29), tracks]);
+            setTracks(last);
+            return prev.slice(0, -1);
+          });
+        }
+        return;
+      }
+      if (mod && key === "y") {
+        e.preventDefault();
+        setRedoStack(prev => {
+          if (!prev.length) return prev;
+          const next = prev[prev.length - 1];
+          setUndoStack(u => [...u.slice(-29), tracks]);
+          setTracks(next);
+          return prev.slice(0, -1);
+        });
+        return;
+      }
+      if (mod && key === "d") {
+        e.preventDefault();
+        const cur = tracks.find(t => t.id === activeTrackId);
+        if (cur) {
+          setUndoStack(u => [...u.slice(-29), tracks]);
+          setRedoStack([]);
+          handleDuplicateTrack(cur);
+        }
+        return;
+      }
       if (e.code === "Space") {
         e.preventDefault();
         void handleTogglePlay();
-      } else if (e.key.toLowerCase() === "l" && !e.ctrlKey && !e.metaKey) {
+      } else if (key === "l" && !mod) {
         setLoopEnabled(v => !v);
-      } else if (e.key.toLowerCase() === "b" && !e.ctrlKey && !e.metaKey) {
+      } else if (key === "b" && !mod) {
         setBypassAll(v => !v);
+      } else if (key === "n" && !mod) {
+        setGridSnap(v => !v);
+      } else if (key === "f" && !mod) {
+        setTimelineZoom(100);
+      } else if (key === "r" && !mod) {
+        void handleToggleMicRecording();
+      } else if (key === "s" && !mod) {
+        if (activeTrackId) {
+          setUndoStack(u => [...u.slice(-29), tracks]);
+          setRedoStack([]);
+          handleSplitActiveTrack();
+        }
+      } else if (key === "m" && !mod) {
+        setArrangementMarkers(v => [...v, { id: crypto.randomUUID(), name: `M${v.length + 1}`, time: playhead }].sort((a, b) => a.time - b.time));
+      } else if (e.key === "Home") {
+        seekToPlayhead(0);
+      } else if (e.key === "+" || e.key === "=") {
+        setTimelineZoom(z => Math.min(320, z + 20));
+      } else if (e.key === "-") {
+        setTimelineZoom(z => Math.max(100, z - 20));
+      } else if (e.key === "Escape") {
+        setOpenMenu(null);
+        setContextMenu(null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleTogglePlay]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handleTogglePlay, tracks, activeTrackId, playhead]);
 
   function handleResetAllEffects() {
     setEqBands(EQ_PRESETS.flat.bands.map(b => ({ ...b })));
@@ -2534,12 +2626,109 @@ export function AudioStudioClient({
         ? `48 kHz · ${audioOutputDevices.find(d => d.deviceId === selectedAudioOutputId)?.label?.slice(0, 22)}`
         : "48 kHz · Ready";
 
+  function pushTrackHistory() {
+    setUndoStack(prev => [...prev.slice(-29), tracks]);
+    setRedoStack([]);
+  }
+
+  function handleUndoTracks() {
+    if (!undoStack.length) {
+      setStatus("Nothing to undo.");
+      return;
+    }
+    const prev = undoStack[undoStack.length - 1];
+    setRedoStack(r => [...r.slice(-29), tracks]);
+    setUndoStack(u => u.slice(0, -1));
+    setTracks(prev);
+    setStatus("Undid last track change.");
+  }
+
+  function handleRedoTracks() {
+    if (!redoStack.length) {
+      setStatus("Nothing to redo.");
+      return;
+    }
+    const next = redoStack[redoStack.length - 1];
+    setUndoStack(u => [...u.slice(-29), tracks]);
+    setRedoStack(r => r.slice(0, -1));
+    setTracks(next);
+    setStatus("Redid track change.");
+  }
+
+  function handleNormalizeTrack(track: DawTrack) {
+    let peak = 0;
+    for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
+      const data = track.buffer.getChannelData(ch);
+      for (let i = 0; i < data.length; i += 8) {
+        const v = Math.abs(data[i]);
+        if (v > peak) peak = v;
+      }
+    }
+    if (peak <= 0.0001) {
+      setStatus("Clip is silent.");
+      return;
+    }
+    const db = -1 - 20 * Math.log10(peak);
+    const clamped = Math.max(-24, Math.min(12, Number(db.toFixed(1))));
+    pushTrackHistory();
+    updateTrack(track.id, { clipGainDb: clamped });
+    setStatus(`Normalized "${track.name}" to −1 dBFS peak (${clamped >= 0 ? "+" : ""}${clamped} dB)`);
+  }
+
+  function handleApplyDeliveryPreset(targetValue: string) {
+    setDeliveryPreset(targetValue);
+    const targetLufs = Number(targetValue);
+    const ceiling = targetLufs <= -20 ? -2.0 : targetLufs <= -15 ? -1.0 : -1.0;
+    setMastering(m => ({ ...m, targetLufs, limiterCeilingDb: ceiling, masterLimiter: true }));
+    const label = targetLufs <= -20 ? "Broadcast (−23 LUFS)" : targetLufs <= -15 ? "Podcast (−16 LUFS)" : "YouTube 4K Cinema (−14 LUFS)";
+    setStatus(`Delivery preset set: ${label} · limiter enabled`);
+  }
+
+  function handleLoadDemoSession() {
+    try {
+      const ctx = getAudioContext();
+      const stems = createSynthesizedDemoStems(ctx);
+      pushTrackHistory();
+      const newTracks: DawTrack[] = stems.map(stem => ({
+        id: crypto.randomUUID(),
+        name: stem.name,
+        group: stem.group,
+        buffer: stem.buffer,
+        originalBuffer: stem.buffer,
+        volume: stem.volume,
+        pan: 0,
+        mono: stem.buffer.numberOfChannels === 1,
+        muted: false,
+        solo: false,
+        frozen: false,
+        trimStart: 0,
+        trimEnd: stem.buffer.duration,
+        offset: 0,
+        crossfadeSec: 0,
+        clipGainDb: 0,
+        fadeInSec: 0,
+        fadeOutSec: 0.25,
+        peaks: computePeaks(stem.buffer)
+      }));
+      setTracks(newTracks);
+      setActiveTrackId(newTracks[0]?.id ?? "");
+      setArrangementMarkers([
+        { id: crypto.randomUUID(), name: "Verse", time: 0 },
+        { id: crypto.randomUUID(), name: "Chorus", time: 6 }
+      ]);
+      setStatus("Loaded 5-track synthesized demo session (Lead Vocal, Guitar, Piano, Bass, Drums).");
+    } catch (err) {
+      setStatus(`Could not load demo session: ${err instanceof Error ? err.message : "Audio error"}`);
+    }
+  }
+
   const dawMenus: Array<{ id: string; label: string; items: Array<{ label: string; hint?: string; onClick: () => void; disabled?: boolean }> }> = [
     {
       id: "file",
       label: "File",
       items: [
         { label: "Import Audio File…", hint: "WAV/MP3/FLAC", onClick: () => { setOpenMenu(null); fileInputRef.current?.click(); } },
+        { label: "Load 5-Track Demo Session", hint: "Synth", onClick: () => { setOpenMenu(null); handleLoadDemoSession(); } },
         { label: "Add Selected Project Media", disabled: loadingAsset || !selectedAssetId, onClick: () => { setOpenMenu(null); void handleLoadProjectAsset(); } },
         { label: "Export Master WAV…", disabled: tracks.length === 0 || exporting, onClick: () => { setOpenMenu(null); void handleExportWav(); } },
         { label: "Batch Stem Export…", onClick: () => openTool("editing") },
@@ -2550,7 +2739,10 @@ export function AudioStudioClient({
       id: "edit",
       label: "Edit",
       items: [
-        { label: "Split Active Track at Playhead", disabled: !activeTrack, onClick: () => { setOpenMenu(null); handleSplitActiveTrack(); } },
+        { label: "Undo", hint: "Ctrl Z", disabled: undoStack.length === 0, onClick: () => { setOpenMenu(null); handleUndoTracks(); } },
+        { label: "Redo", hint: "Ctrl Y", disabled: redoStack.length === 0, onClick: () => { setOpenMenu(null); handleRedoTracks(); } },
+        { label: "Split Active Track at Playhead", hint: "S", disabled: !activeTrack, onClick: () => { setOpenMenu(null); pushTrackHistory(); handleSplitActiveTrack(); } },
+        { label: "Normalize Active Track to −1 dB", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) handleNormalizeTrack(activeTrack); } },
         { label: "Duplicate Active Track", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) handleDuplicateTrack(activeTrack); } },
         { label: "Freeze / Render Track DSP", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) void handleFreezeTrack(activeTrack); } },
         { label: "Delete Active Track", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) setTracks(prev => prev.filter(t => t.id !== activeTrack.id)); } },
@@ -2599,7 +2791,8 @@ export function AudioStudioClient({
       items: [
         { label: gridSnap ? "Disable Grid Snap" : "Enable Grid Snap", onClick: () => { setOpenMenu(null); setGridSnap(v => !v); } },
         { label: loopEnabled ? "Disable Loop Playback" : "Enable Loop Playback", onClick: () => { setOpenMenu(null); setLoopEnabled(v => !v); } },
-        { label: metronomeOn ? "Mute Metronome Click" : "Enable Metronome Click", onClick: () => { setOpenMenu(null); setMetronomeOn(v => !v); } }
+        { label: metronomeOn ? "Mute Metronome Click" : "Enable Metronome Click", onClick: () => { setOpenMenu(null); setMetronomeOn(v => !v); } },
+        { label: "Clear Loop Range", disabled: !loopRange, onClick: () => { setOpenMenu(null); setLoopRange(null); } }
       ]
     },
     {
@@ -2781,6 +2974,16 @@ export function AudioStudioClient({
               </button>
             </>
           )}
+          <select
+            aria-label="Delivery preset"
+            value={deliveryPreset}
+            onChange={e => handleApplyDeliveryPreset(e.target.value)}
+            className="h-[26px] max-w-[138px] rounded-[7px] border border-white/[0.08] bg-white/[0.05] px-1.5 text-[10.5px] text-[#f5f5f7] outline-none"
+          >
+            <option value="-14" className="bg-[#1c1a1d]">YouTube 4K (−14)</option>
+            <option value="-16" className="bg-[#1c1a1d]">Podcast (−16)</option>
+            <option value="-23" className="bg-[#1c1a1d]">Broadcast (−23)</option>
+          </select>
           <button
             type="button"
             onClick={() => void handleExportWav()}
@@ -2806,6 +3009,8 @@ export function AudioStudioClient({
           >
             SNAP
           </button>
+          <button type="button" onClick={handleUndoTracks} disabled={undoStack.length === 0} title="Undo (Ctrl+Z)" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Undo2 className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={handleRedoTracks} disabled={redoStack.length === 0} title="Redo (Ctrl+Y)" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Redo2 className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={handleResetAllEffects} title="Reset FX to dry" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#a1a1a8] hover:bg-white/[0.12] hover:text-white cursor-pointer"><RotateCcw className="h-3.5 w-3.5" /></button>
         </div>
 
@@ -2916,15 +3121,29 @@ export function AudioStudioClient({
                   aria-valuetext={formatTimeMs(playhead)}
                   onDoubleClick={() => seekToPlayhead(0)}
                   onPointerDown={e => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+                    rulerDragRef.current = { startSec: frac * timelineDuration, startX: e.clientX, dragging: false };
                     e.currentTarget.setPointerCapture(e.pointerId);
-                    seekFromPointer(e.clientX, e.currentTarget.getBoundingClientRect(), false);
                   }}
                   onPointerMove={e => {
-                    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-                    seekFromPointer(e.clientX, e.currentTarget.getBoundingClientRect(), false);
+                    const drag = rulerDragRef.current;
+                    if (!drag || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                    if (Math.abs(e.clientX - drag.startX) > 6) {
+                      drag.dragging = true;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+                      const curSec = frac * timelineDuration;
+                      setLoopRange({ start: Math.min(drag.startSec, curSec), end: Math.max(drag.startSec, curSec) });
+                      setLoopEnabled(true);
+                    }
                   }}
                   onPointerUp={e => {
-                    if (pendingSeekTimeRef.current !== null) seekToPlayhead(pendingSeekTimeRef.current);
+                    const drag = rulerDragRef.current;
+                    if (drag && !drag.dragging) {
+                      seekFromPointer(e.clientX, e.currentTarget.getBoundingClientRect(), true);
+                    }
+                    rulerDragRef.current = null;
                     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
                   }}
                   onPointerCancel={e => {
@@ -2946,6 +3165,15 @@ export function AudioStudioClient({
                       <span className="font-mono text-[9px] text-[#8b8891] tabular-nums">{formatTimeMs(tick.timeSec)}</span>
                     </div>
                   ))}
+                  {loopRange && loopRange.end > loopRange.start && (
+                    <span
+                      className="pointer-events-none absolute top-0 h-[4px] bg-[#4fd1c5]"
+                      style={{
+                        left: `${(loopRange.start / timelineDuration) * 100}%`,
+                        width: `${((loopRange.end - loopRange.start) / timelineDuration) * 100}%`
+                      }}
+                    />
+                  )}
                   {arrangementMarkers.map(m => {
                     const mPct = timelineDuration > 0 ? Math.max(0, Math.min(100, (m.time / timelineDuration) * 100)) : 0;
                     return (
@@ -3038,19 +3266,28 @@ export function AudioStudioClient({
                               <Headphones className="h-3 w-3" />
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={e => {
-                                if (!track) {
+                            {track ? (
+                              <input
+                                type="text"
+                                aria-label={`Track name ${idx + 1}`}
+                                value={track.name}
+                                onClick={e => e.stopPropagation()}
+                                onChange={e => updateTrack(track.id, { name: e.target.value })}
+                                className="h-[22px] w-[76px] shrink-0 rounded-[6px] border border-white/[0.10] bg-white/[0.06] px-1.5 text-[10.5px] font-medium text-[#f5f5f7] outline-none focus:border-[#ff375f]/70"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={e => {
                                   e.stopPropagation();
                                   fileInputRef.current?.click();
-                                }
-                              }}
-                              className="h-[22px] w-[76px] shrink-0 truncate rounded-[6px] border border-white/[0.10] bg-white/[0.06] px-1.5 text-left text-[10.5px] font-medium text-[#f5f5f7]"
-                              title={track ? track.name : "Click to import audio"}
-                            >
-                              {track ? track.name : `Track ${idx + 1}`}
-                            </button>
+                                }}
+                                className="h-[22px] w-[76px] shrink-0 truncate rounded-[6px] border border-white/[0.10] bg-white/[0.06] px-1.5 text-left text-[10.5px] font-medium text-[#a1a1a8] hover:text-white cursor-pointer"
+                                title="Click to import audio"
+                              >
+                                Track {idx + 1}
+                              </button>
+                            )}
 
                             <input
                               type="range"
@@ -3204,41 +3441,150 @@ export function AudioStudioClient({
                           pendingSeekTimeRef.current = null;
                           if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
                         }}
+                        data-lane="1"
                         className={`relative h-full w-full touch-none overflow-hidden ${track ? "cursor-ew-resize" : "cursor-pointer"}`}
                         style={{
                           backgroundColor: isSelected ? "rgba(255,55,95,0.08)" : idx % 2 === 1 ? "rgba(255,255,255,0.02)" : "rgba(255,255,255,0.04)",
                           backgroundImage: `repeating-linear-gradient(90deg, rgba(255,255,255,0.11) 0 1px, transparent 1px ${barPct}%), repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 1px, transparent 1px ${beatPct}%)`
                         }}
                       >
-                        {track ? (
-                          <div
-                            className="absolute inset-y-[3px] overflow-hidden rounded-[7px] border"
+                        {loopRange && loopRange.end > loopRange.start && (
+                          <span
+                            className="pointer-events-none absolute inset-y-0 bg-[#4fd1c5]/[0.09]"
                             style={{
-                              left: `${startPct}%`,
-                              width: `${widthPct}%`,
-                              borderColor: track.id === activeTrack?.id ? "#ffffff" : `${waveCol}aa`,
-                              background: `linear-gradient(180deg, ${col}8c 0%, ${col}4d 100%)`
+                              left: `${(loopRange.start / timelineDuration) * 100}%`,
+                              width: `${((loopRange.end - loopRange.start) / timelineDuration) * 100}%`
                             }}
-                          >
+                          />
+                        )}
+                        {track ? (() => {
+                          const fadeInPct = Math.min(48, (track.fadeInSec / clipLen) * 100);
+                          const fadeOutPct = Math.min(48, (track.fadeOutSec / clipLen) * 100);
+                          const beginClipDrag = (
+                            mode: "move" | "trimL" | "trimR" | "fadeIn" | "fadeOut",
+                            e: React.PointerEvent<HTMLElement>
+                          ) => {
+                            e.stopPropagation();
+                            setActiveTrackId(track.id);
+                            const lane = (e.currentTarget.closest("[data-lane]") as HTMLElement | null);
+                            const laneWidth = lane?.getBoundingClientRect().width || 800;
+                            clipDragRef.current = {
+                              id: track.id,
+                              mode,
+                              startX: e.clientX,
+                              laneWidth,
+                              origOffset: track.offset,
+                              origTrimStart: track.trimStart,
+                              origTrimEnd: track.trimEnd,
+                              origFadeIn: track.fadeInSec,
+                              origFadeOut: track.fadeOutSec,
+                              beforeTracks: tracks,
+                              moved: false
+                            };
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                          };
+                          const onClipMove = (e: React.PointerEvent<HTMLElement>) => {
+                            const d = clipDragRef.current;
+                            if (!d || d.id !== track.id) return;
+                            const dx = e.clientX - d.startX;
+                            if (Math.abs(dx) > 2) d.moved = true;
+                            if (!d.moved) return;
+                            const dt = (dx / Math.max(1, d.laneWidth)) * timelineDuration;
+                            const beatSnap = barDurationSec / 16;
+                            const snapFn = (v: number) => (gridSnap ? Math.round(v / beatSnap) * beatSnap : v);
+                            if (d.mode === "move") {
+                              updateTrack(track.id, { offset: Math.max(0, snapFn(d.origOffset + dt)) });
+                            } else if (d.mode === "trimL") {
+                              const maxShift = d.origTrimEnd - d.origTrimStart - 0.1;
+                              const shift = Math.max(-Math.min(d.origTrimStart, d.origOffset), Math.min(maxShift, snapFn(dt)));
+                              updateTrack(track.id, { offset: d.origOffset + shift, trimStart: d.origTrimStart + shift });
+                            } else if (d.mode === "trimR") {
+                              const nextEnd = Math.max(d.origTrimStart + 0.1, Math.min(track.buffer.duration, snapFn(d.origTrimEnd + dt)));
+                              updateTrack(track.id, { trimEnd: nextEnd });
+                            } else if (d.mode === "fadeIn") {
+                              updateTrack(track.id, { fadeInSec: Math.max(0, Math.min(clipLen - d.origFadeOut, d.origFadeIn + dt)) });
+                            } else if (d.mode === "fadeOut") {
+                              updateTrack(track.id, { fadeOutSec: Math.max(0, Math.min(clipLen - d.origFadeIn, d.origFadeOut - dt)) });
+                            }
+                          };
+                          const endClipDrag = (e: React.PointerEvent<HTMLElement>) => {
+                            const d = clipDragRef.current;
+                            if (d && d.moved) {
+                              setUndoStack(u => [...u.slice(-29), d.beforeTracks]);
+                              setRedoStack([]);
+                            }
+                            clipDragRef.current = null;
+                            if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+                          };
+                          return (
                             <div
-                              style={{ backgroundColor: `${col}e6` }}
-                              className="pointer-events-none flex h-[15px] items-center border-t border-white/20 px-1.5 font-sans text-[10px] font-semibold text-white"
+                              onPointerDown={e => beginClipDrag("move", e)}
+                              onPointerMove={onClipMove}
+                              onPointerUp={endClipDrag}
+                              onContextMenu={e => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setActiveTrackId(track.id);
+                                setContextMenu({ x: e.clientX, y: e.clientY, trackId: track.id });
+                              }}
+                              className="absolute inset-y-[3px] cursor-grab overflow-hidden rounded-[7px] border active:cursor-grabbing"
+                              style={{
+                                left: `${startPct}%`,
+                                width: `${widthPct}%`,
+                                borderColor: track.id === activeTrack?.id ? "#ffffff" : `${waveCol}aa`,
+                                background: `linear-gradient(180deg, ${col}8c 0%, ${col}4d 100%)`
+                              }}
                             >
-                              <span className="truncate">{track.name}</span>
+                              <div
+                                style={{ backgroundColor: `${col}e6` }}
+                                className="pointer-events-none flex h-[15px] items-center justify-between border-t border-white/20 px-1.5 font-sans text-[10px] font-semibold text-white"
+                              >
+                                <span className="truncate">{track.name}{track.clipGainDb !== 0 ? `  ${track.clipGainDb > 0 ? "+" : ""}${track.clipGainDb.toFixed(1)} dB` : ""}</span>
+                              </div>
+                              <svg viewBox="0 0 900 84" preserveAspectRatio="none" aria-hidden="true" className="pointer-events-none block h-[calc(100%-15px)] w-full">
+                                <line x1="0" y1="42" x2="900" y2="42" stroke="rgba(255,255,255,0.15)" strokeWidth="1" />
+                                <path
+                                  d={buildMirroredWaveformPath(track.peaks, 900, 84)}
+                                  fill={track.muted ? "#52525b" : waveCol}
+                                  fillOpacity={track.muted ? 0.25 : 0.78}
+                                />
+                                {(track.fadeInSec > 0 || track.fadeOutSec > 0) && (
+                                  <path
+                                    d={`M0,84 Q${(fadeInPct * 2.7).toFixed(1)},0 ${(fadeInPct * 9).toFixed(1)},0 L${(900 - fadeOutPct * 9).toFixed(1)},0 Q${(900 - fadeOutPct * 2.7).toFixed(1)},0 900,84`}
+                                    fill="none"
+                                    stroke="#ffffff"
+                                    strokeWidth="2"
+                                  />
+                                )}
+                              </svg>
+                              {/* Left / Right trim handles */}
+                              <div onPointerDown={e => beginClipDrag("trimL", e)} onPointerMove={onClipMove} onPointerUp={endClipDrag} title="Drag to trim clip start" className="absolute inset-y-0 left-0 w-[6px] cursor-ew-resize" />
+                              <div onPointerDown={e => beginClipDrag("trimR", e)} onPointerMove={onClipMove} onPointerUp={endClipDrag} title="Drag to trim clip end" className="absolute inset-y-0 right-0 w-[6px] cursor-ew-resize" />
+                              {/* Draggable white fade corner dots on selected clip */}
+                              {track.id === activeTrack?.id && (
+                                <>
+                                  <button type="button" aria-label="Drag fade in" onPointerDown={e => beginClipDrag("fadeIn", e)} onPointerMove={onClipMove} onPointerUp={endClipDrag} style={{ left: `calc(${fadeInPct}% + 4px)` }} className="absolute top-[13px] h-[9px] w-[9px] -translate-x-1/2 rounded-full bg-white shadow cursor-ew-resize" />
+                                  <button type="button" aria-label="Drag fade out" onPointerDown={e => beginClipDrag("fadeOut", e)} onPointerMove={onClipMove} onPointerUp={endClipDrag} style={{ right: `calc(${fadeOutPct}% + 4px)` }} className="absolute top-[13px] h-[9px] w-[9px] translate-x-1/2 rounded-full bg-white shadow cursor-ew-resize" />
+                                </>
+                              )}
                             </div>
-                            <svg viewBox="0 0 900 84" preserveAspectRatio="none" aria-hidden="true" className="block h-[calc(100%-15px)] w-full">
-                              <line x1="0" y1="42" x2="900" y2="42" stroke="rgba(255,255,255,0.15)" strokeWidth="1" />
-                              <path
-                                d={buildMirroredWaveformPath(track.peaks, 900, 84)}
-                                fill={track.muted ? "#52525b" : waveCol}
-                                fillOpacity={track.muted ? 0.25 : 0.78}
-                              />
-                            </svg>
+                          );
+                        })() : (
+                          <div className="pointer-events-none flex h-full items-center gap-3 px-3 text-[12px] text-white/[0.28]">
+                            <span>Click to import audio onto Track {idx + 1}, or press record</span>
+                            {idx === 0 && tracks.length === 0 && (
+                              <button
+                                type="button"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  handleLoadDemoSession();
+                                }}
+                                className="pointer-events-auto rounded-[6px] border border-white/[0.14] bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-medium text-[#e4e4e7] hover:bg-[#ff375f]/25 hover:text-white cursor-pointer"
+                              >
+                                Load 5-track demo
+                              </button>
+                            )}
                           </div>
-                        ) : (
-                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] text-white/[0.28]">
-                            Click to import audio onto Track {idx + 1}, or press record
-                          </span>
                         )}
                       </div>
                     </div>
@@ -3319,6 +3665,68 @@ export function AudioStudioClient({
             )}
 
             <div className={dockView === "tool" ? "min-h-0 flex-1 space-y-4 overflow-y-auto p-3" : "hidden"}>
+              {activeWorkspace === "processing" && rackTab === "eq" && (
+                <div className="rounded-[12px] border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.02] p-2.5">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[#a1a1a8]">Interactive Parametric EQ Nodes (drag points · double-click resets)</span>
+                    <button type="button" onClick={() => setEqBands(EQ_PRESETS.flat.bands.map(b => ({ ...b })))} className="rounded px-2 py-0.5 text-[10px] text-[#d4d4d8] hover:bg-white/[0.10] cursor-pointer">Flat</button>
+                  </div>
+                  <DraggableEqNodeStrip
+                    bands={eqBands}
+                    onChangeBand={(id, patch) => setEqBands(prev => prev.map(b => (b.id === id ? { ...b, ...patch } : b)))}
+                    onReset={() => setEqBands(EQ_PRESETS.flat.bands.map(b => ({ ...b })))}
+                  />
+                </div>
+              )}
+              {activeWorkspace === "processing" && rackTab === "dynamics" && (
+                <div className="flex flex-wrap items-center gap-4 rounded-[12px] border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.02] p-3">
+                  <div className="w-[190px] shrink-0">
+                    <CompressorCurveCanvas
+                      thresholdDb={dynamics.threshold}
+                      ratio={dynamics.ratio}
+                      makeupDb={dynamics.makeupDb}
+                      inputDb={liveMetrics.peakDb}
+                      enabled={dynamics.compEnabled && !bypassAll}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <RotaryKnob label="Thresh" value={dynamics.threshold} min={-48} max={0} defaultValue={-18} format={v => `${v.toFixed(1)} dB`} onChange={v => setDynamics(d => ({ ...d, threshold: v }))} />
+                    <RotaryKnob label="Ratio" value={dynamics.ratio} min={1} max={20} defaultValue={3} log format={v => `${v.toFixed(1)}:1`} onChange={v => setDynamics(d => ({ ...d, ratio: v }))} />
+                    <RotaryKnob label="Attack" value={dynamics.attack * 1000} min={1} max={100} defaultValue={10} log format={v => `${Math.round(v)} ms`} onChange={v => setDynamics(d => ({ ...d, attack: v / 1000 }))} />
+                    <RotaryKnob label="Release" value={dynamics.release * 1000} min={50} max={1000} defaultValue={150} log format={v => `${Math.round(v)} ms`} onChange={v => setDynamics(d => ({ ...d, release: v / 1000 }))} />
+                    <RotaryKnob label="Makeup" value={dynamics.makeupDb} min={0} max={18} defaultValue={0} format={v => `${v >= 0 ? "+" : ""}${v.toFixed(1)} dB`} onChange={v => setDynamics(d => ({ ...d, makeupDb: v }))} />
+                  </div>
+                </div>
+              )}
+              {activeWorkspace === "processing" && rackTab === "fx" && (
+                <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.02] p-3">
+                  {(["saturation", "reverb", "delay"] as const).map(type => {
+                    const slot = fxRack.find(s => s.type === type);
+                    if (!slot) return null;
+                    const label = type === "saturation" ? "Drive" : type === "reverb" ? "Hall" : "Echo";
+                    return (
+                      <RotaryKnob
+                        key={type}
+                        label={label}
+                        value={slot.enabled ? slot.mix : 0}
+                        min={0}
+                        max={1}
+                        defaultValue={0}
+                        format={v => `${Math.round(v * 100)}%`}
+                        onChange={v => setFxRack(prev => prev.map(s => (s.id === slot.id ? { ...s, enabled: v > 0.01, mix: v } : s)))}
+                      />
+                    );
+                  })}
+                  {activeTrack && (
+                    <>
+                      <div className="mx-1 h-12 w-px bg-white/[0.10]" />
+                      <RotaryKnob label="Trim" value={activeTrack.clipGainDb} min={-18} max={18} defaultValue={0} format={v => `${v >= 0 ? "+" : ""}${v.toFixed(1)} dB`} onChange={v => updateTrack(activeTrack.id, { clipGainDb: v })} />
+                      <RotaryKnob label="Pan" value={activeTrack.pan} min={-1} max={1} defaultValue={0} format={v => (Math.abs(v) < 0.02 ? "C" : `${v < 0 ? "L" : "R"} ${Math.round(Math.abs(v) * 100)}`)} onChange={v => updateTrack(activeTrack.id, { pan: v })} />
+                      <RotaryKnob label="Level" value={activeTrack.volume > 0 ? Math.max(-48, 20 * Math.log10(activeTrack.volume)) : -48} min={-48} max={12} defaultValue={0} format={v => `${v >= 0 ? "+" : ""}${v.toFixed(1)} dB`} onChange={v => updateTrack(activeTrack.id, { volume: v <= -48 ? 0 : Math.pow(10, v / 20) })} />
+                    </>
+                  )}
+                </div>
+              )}
       <div data-audio-workspaces="editing" className={activeWorkspace === "editing" ? "space-y-4" : "hidden"}>
       <section className="studio-panel overflow-hidden rounded-md border border-white/[0.13]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.13] px-4 py-3">
@@ -5151,6 +5559,7 @@ export function AudioStudioClient({
             trackName={activeTrack?.name ?? "Track 1"}
             chainItems={chainItems}
             spectrumCanvasRef={sessionSpectrumCanvasRef}
+            oscSamples={stereoFieldSamples}
           />
         )}
       </div>
@@ -5312,6 +5721,49 @@ export function AudioStudioClient({
           </button>
         </div>
       </footer>
+
+      {/* Right-click Clip Context Menu */}
+      {contextMenu && (() => {
+        const target = tracks.find(t => t.id === contextMenu.trackId);
+        if (!target) return null;
+        const menuItems: Array<[string, string, () => void]> = [
+          ["Split at playhead", "S", () => { pushTrackHistory(); handleSplitActiveTrack(); }],
+          ["Duplicate clip", "Ctrl D", () => { pushTrackHistory(); handleDuplicateTrack(target); }],
+          ["Normalize to −1 dB", "", () => handleNormalizeTrack(target)],
+          ["Freeze with effects", "", () => void handleFreezeTrack(target)],
+          ["Add marker here", "M", () => setArrangementMarkers(v => [...v, { id: crypto.randomUUID(), name: `M${v.length + 1}`, time: playhead }].sort((a, b) => a.time - b.time))],
+          ["Export clip as WAV", "", () => void handleExportWav(target)],
+          ["Delete clip", "Del", () => { pushTrackHistory(); setTracks(prev => prev.filter(t => t.id !== target.id)); }]
+        ];
+        return (
+          <div
+            className="fixed inset-0 z-50"
+            onClick={() => setContextMenu(null)}
+            onContextMenu={e => { e.preventDefault(); setContextMenu(null); }}
+          >
+            <div
+              onClick={e => e.stopPropagation()}
+              style={{
+                left: Math.min(contextMenu.x, typeof window !== "undefined" ? window.innerWidth - 220 : contextMenu.x),
+                top: Math.min(contextMenu.y, typeof window !== "undefined" ? window.innerHeight - 250 : contextMenu.y)
+              }}
+              className="fixed min-w-[210px] rounded-[11px] border border-white/[0.16] bg-[#1e1b20]/95 p-1 shadow-[0_18px_40px_rgba(0,0,0,0.75)] backdrop-blur-md"
+            >
+              {menuItems.map(([label, hint, action]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => { setContextMenu(null); action(); }}
+                  className="flex w-full items-center justify-between gap-4 rounded-[7px] px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-[#3a101b] hover:text-white cursor-pointer"
+                >
+                  <span>{label}</span>
+                  {hint && <small className="font-mono text-[9.5px] text-[#a1a1a8]">{hint}</small>}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MasterOscilloscope } from "@/components/audio/pro-dock-visuals";
 
 export type ChainItem = {
   label: string;
@@ -17,7 +18,8 @@ export function StudioMetersRack({
   rightDb,
   trackName,
   chainItems,
-  spectrumCanvasRef
+  spectrumCanvasRef,
+  oscSamples
 }: {
   playing: boolean;
   lufs: number;
@@ -28,7 +30,9 @@ export function StudioMetersRack({
   trackName: string;
   chainItems: ChainItem[];
   spectrumCanvasRef: React.RefObject<HTMLCanvasElement | null>;
+  oscSamples: Array<{ left: number; right: number }>;
 }) {
+  const [scopeMode, setScopeMode] = useState<"wave" | "spec">("wave");
   const leftCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const rightCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const holdRef = useRef<{ l: number; r: number; tp: number; tpAt: number }>({
@@ -114,15 +118,38 @@ export function StudioMetersRack({
         </div>
       </div>
 
-      {/* Live Master Waveform / Spectrum Canvas */}
+      {/* Live Master Waveform Oscilloscope / Spectrum */}
       <div className="flex flex-col gap-1.5 rounded-[14px] border border-white/[0.08] bg-gradient-to-b from-white/[0.08] to-white/[0.03] px-2.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_24px_rgba(0,0,0,0.3)]">
-        <span className="text-[9px] font-semibold uppercase tracking-[0.06em] text-[#a1a1a8]">Master spectrum</span>
+        <div className="flex items-center justify-between">
+          <span className="text-[9px] font-semibold uppercase tracking-[0.06em] text-[#a1a1a8]">
+            {scopeMode === "wave" ? "Master waveform" : "Master spectrum"}
+          </span>
+          <div className="inline-flex rounded-[5px] bg-black/45 p-[1px] text-[8.5px]">
+            <button
+              type="button"
+              onClick={() => setScopeMode("wave")}
+              className={`rounded-[4px] px-1.5 py-0.5 cursor-pointer ${scopeMode === "wave" ? "bg-white/[0.16] text-white" : "text-[#a1a1a8]"}`}
+            >
+              Wave
+            </button>
+            <button
+              type="button"
+              onClick={() => setScopeMode("spec")}
+              className={`rounded-[4px] px-1.5 py-0.5 cursor-pointer ${scopeMode === "spec" ? "bg-white/[0.16] text-white" : "text-[#a1a1a8]"}`}
+            >
+              Spec
+            </button>
+          </div>
+        </div>
+        <div className={scopeMode === "wave" ? "block" : "hidden"}>
+          <MasterOscilloscope playing={playing} samples={oscSamples} height={60} />
+        </div>
         <canvas
           ref={spectrumCanvasRef}
           width={320}
           height={96}
           aria-label="Live master spectrum analyser"
-          className="block h-[60px] w-full rounded-[6px] bg-[#060609]"
+          className={scopeMode === "spec" ? "block h-[60px] w-full rounded-[6px] bg-[#060609]" : "hidden"}
         />
       </div>
 
