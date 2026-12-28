@@ -6,14 +6,15 @@ import {
   ArrowDown,
   ArrowUp,
   AudioLines,
-  ChevronDown,
   Compass,
   Copy,
   Disc,
   Download,
+  Flag,
   FolderPlus,
-  Layers,
-  Mic,
+  Headphones,
+  Maximize2,
+  Minimize2,
   PanelRightClose,
   PanelRightOpen,
   Pause,
@@ -29,12 +30,12 @@ import {
   Square,
   Trash2,
   Upload,
-  Volume2,
-  VolumeX,
   X
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
+import { ClipWaveformEditor } from "@/components/audio/clip-waveform-editor";
+import { StudioMetersRack } from "@/components/audio/studio-meters-rack";
 import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
 import { RecordingSuite } from "@/components/audio/recording-suite";
@@ -225,16 +226,25 @@ const WORKSPACE_STATE_KEY = "drix_daw_workspace_v2";
 const LOCAL_AUDIO_DB_NAME = "drix-audio-workspace";
 const LOCAL_AUDIO_STORE = "pcm-assets";
 const TRACK_ACCENT_COLORS = [
-  "#e11d48",
-  "#71717a",
-  "#d946ef",
-  "#3b82f6",
-  "#eab308",
-  "#f43f5e",
-  "#64748b",
-  "#22c55e",
-  "#fb923c",
-  "#2dd4bf"
+  "#a8324a",
+  "#4b5263",
+  "#66487f",
+  "#35598a",
+  "#80673a",
+  "#7a3a4c",
+  "#465069",
+  "#2f6b52"
+] as const;
+
+const TRACK_WAVE_COLORS = [
+  "#ff6b81",
+  "#a9b4cc",
+  "#b894de",
+  "#74aef0",
+  "#d9b874",
+  "#e58fa4",
+  "#9fb4e0",
+  "#6fcfa0"
 ] as const;
 
 function formatTimeMs(seconds: number): string {
@@ -418,14 +428,27 @@ export function AudioStudioClient({
   const activeWorkspaceRef = useRef<AudioWorkspace>("mixing");
   useEffect(() => { activeWorkspaceRef.current = activeWorkspace; }, [activeWorkspace]);
   const [timelineZoom, setTimelineZoom] = useState(100);
-  const [showInspector, setShowInspector] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [showInspector, setShowInspector] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [dockView, setDockView] = useState<"editor" | "tool">("editor");
+  const [dockExpanded, setDockExpanded] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [armedTrackIds, setArmedTrackIds] = useState<Record<string, boolean>>({});
   const [monitoredTrackIds, setMonitoredTrackIds] = useState<Record<string, boolean>>({});
   const [gridSnap, setGridSnap] = useState(true);
 
-  function openTool(workspace: AudioWorkspace, nextRack?: RackTab) {
+  function openTool(workspace: AudioWorkspace, nextRack?: RackTab, toggleIfActive = false) {
+    const isSame =
+      dockView === "tool" &&
+      activeWorkspace === workspace &&
+      (!nextRack || rackTab === nextRack);
+    if (toggleIfActive && drawerOpen && isSame) {
+      setDrawerOpen(false);
+      setDockExpanded(false);
+      setOpenMenu(null);
+      return;
+    }
+    setDockView("tool");
     setActiveWorkspace(workspace);
     if (nextRack) setRackTab(nextRack);
     setDrawerOpen(true);
@@ -2600,9 +2623,73 @@ export function AudioStudioClient({
     }
   ];
 
+  const activeDockKey = !drawerOpen
+    ? ""
+    : dockView === "editor"
+      ? "editor"
+      : activeWorkspace === "recording"
+        ? "capture"
+        : activeWorkspace === "mixing"
+          ? "mixer"
+          : activeWorkspace === "plugins"
+            ? "plugins"
+            : activeWorkspace === "editing"
+              ? "comp"
+              : activeWorkspace === "analysis"
+                ? "analysis"
+                : activeWorkspace === "mastering" || rackTab === "master"
+                  ? "master"
+                  : rackTab === "dynamics"
+                    ? "dyn"
+                    : rackTab === "pitch"
+                      ? "tune"
+                      : rackTab === "fx"
+                        ? "fx"
+                        : "eq";
+
+  const dockTabs: Array<{ id: string; label: string; onClick: () => void }> = [
+    {
+      id: "editor",
+      label: "Editor",
+      onClick: () => {
+        if (drawerOpen && dockView === "editor") {
+          setDrawerOpen(false);
+          setDockExpanded(false);
+        } else {
+          setDockView("editor");
+          setDrawerOpen(true);
+        }
+      }
+    },
+    { id: "capture", label: "Capture", onClick: () => openTool("recording", undefined, true) },
+    { id: "mixer", label: "Mixer", onClick: () => openTool("mixing", undefined, true) },
+    { id: "eq", label: "EQ", onClick: () => openTool("processing", "eq", true) },
+    { id: "dyn", label: "Dyn", onClick: () => openTool("processing", "dynamics", true) },
+    { id: "tune", label: "Tune", onClick: () => openTool("processing", "pitch", true) },
+    { id: "fx", label: "FX", onClick: () => openTool("processing", "fx", true) },
+    { id: "plugins", label: "Plugins (50)", onClick: () => openTool("plugins", undefined, true) },
+    { id: "master", label: "Master", onClick: () => openTool("mastering", "master", true) },
+    { id: "comp", label: "Comp", onClick: () => openTool("editing", undefined, true) },
+    { id: "analysis", label: "Analysis", onClick: () => openTool("analysis", undefined, true) }
+  ];
+
+  const chainItems = [
+    { label: "Low cut", active: !eqBypass && !bypassAll && eqBands.some(b => b.type === "highpass" && b.freq > 25), onClick: () => openTool("processing", "eq") },
+    { label: "Parametric EQ", active: !eqBypass && !bypassAll && eqBands.some(b => Math.abs(b.gain) > 0.1), onClick: () => openTool("processing", "eq") },
+    { label: "Compressor", active: !bypassAll && dynamics.compEnabled, onClick: () => openTool("processing", "dynamics") },
+    { label: "Drive", active: !bypassAll && fxRack.some(s => s.enabled && (s.type === "saturation" || s.type === "distortion")), onClick: () => openTool("processing", "fx") },
+    { label: "Reverb", active: !bypassAll && fxRack.some(s => s.enabled && s.type === "reverb"), onClick: () => openTool("processing", "fx") },
+    { label: "Delay", active: !bypassAll && fxRack.some(s => s.enabled && (s.type === "delay" || s.type === "echo")), onClick: () => openTool("processing", "fx") }
+  ];
+
+  const fmtMeter = (v: number) => (!playing || !Number.isFinite(v) || v <= -70 ? "-inf" : v.toFixed(1));
+  const activeLevels = activeTrack ? (trackLevels[activeTrack.id] ?? { left: 0, right: 0 }) : null;
+  const masterLeftDb = activeLevels && activeLevels.left > 0 ? 20 * Math.log10(activeLevels.left) : liveMetrics.peakDb;
+  const masterRightDb = activeLevels && activeLevels.right > 0 ? 20 * Math.log10(activeLevels.right) : liveMetrics.peakDb;
+
   return (
     <div
-      className="audio-workstation flex h-[calc(100vh-116px)] min-h-[600px] flex-col overflow-hidden rounded-[10px] border border-white/[0.11] bg-[rgba(10,10,14,0.88)]"
+      className="audio-workstation flex h-[calc(100vh-116px)] min-h-[600px] flex-col overflow-hidden rounded-[12px] border border-white/[0.10] bg-[rgba(11,8,9,0.92)] shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
       onClick={() => { if (openMenu) setOpenMenu(null); }}
     >
       {/* Hidden global audio importer */}
@@ -2618,74 +2705,69 @@ export function AudioStudioClient({
         }}
       />
 
-      {/* 1. CLASSIC DESKTOP DAW MENU BAR */}
+      {/* 1. CLASSIC DESKTOP MENU BAR */}
       <div
-        className="relative z-40 flex h-[26px] shrink-0 items-center justify-between border-b border-white/[0.08] bg-[rgba(16,16,22,0.96)] px-2 text-[11px] text-[#e4e4e7]"
+        className="relative z-40 flex h-[28px] shrink-0 items-center gap-0.5 border-b border-white/[0.09] bg-white/[0.03] px-2.5 text-[11px] backdrop-blur-md"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center gap-0.5">
-          {dawMenus.map(menu => {
-            const isOpen = openMenu === menu.id;
-            return (
-              <div key={menu.id} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu(isOpen ? null : menu.id)}
-                  className={`h-[20px] rounded-[4px] px-2 text-[11px] font-medium transition cursor-pointer ${
-                    isOpen ? "bg-[#d11a2a] text-white" : "text-[#d4d4d8] hover:bg-white/[0.09] hover:text-white"
-                  }`}
-                >
-                  {menu.label}
-                </button>
-                {isOpen && (
-                  <div className="absolute left-0 top-[22px] z-50 min-w-[230px] rounded-[8px] border border-white/[0.14] bg-[rgba(16,16,22,0.98)] p-1 shadow-[0_14px_38px_rgba(0,0,0,0.7)]">
-                    {menu.items.map(item => (
-                      <button
-                        key={item.label}
-                        type="button"
-                        disabled={item.disabled}
-                        onClick={item.onClick}
-                        className="flex w-full items-center justify-between gap-3 rounded-[5px] px-2.5 py-1.5 text-left text-[11px] text-[#f4f4f5] hover:bg-[#d11a2a]/80 hover:text-white disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
-                      >
-                        <span className="truncate">{item.label}</span>
-                        {item.hint && <span className="shrink-0 font-mono text-[9px] text-[#a1a1aa]">{item.hint}</span>}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        <div className="hidden items-center gap-2 font-mono text-[10px] sm:flex">
-          <span className={`truncate ${recordingMic ? "text-[#ff6b7d]" : playing ? "text-[#6ee7a0]" : "text-[#a1a1aa]"}`}>
-            [{reaperDeviceBadge}]
-          </span>
-        </div>
+        {dawMenus.map(menu => {
+          const isOpen = openMenu === menu.id;
+          return (
+            <div key={menu.id} className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenMenu(isOpen ? null : menu.id)}
+                className={`h-[22px] rounded-[6px] px-2 text-[11px] font-semibold transition cursor-pointer ${
+                  isOpen ? "bg-[#ff375f]/25 text-[#ffd5dd]" : "text-[#d4d4d8] hover:bg-white/[0.09] hover:text-white"
+                }`}
+              >
+                {menu.label}
+              </button>
+              {isOpen && (
+                <div className="absolute left-0 top-[24px] z-50 min-w-[230px] rounded-[12px] border border-white/[0.14] bg-[#1e1b20]/95 p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.75)] backdrop-blur-md">
+                  {menu.items.map(item => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      disabled={item.disabled}
+                      onClick={item.onClick}
+                      className="flex w-full items-center justify-between gap-3 rounded-[7px] px-2.5 py-1.5 text-left text-[11px] text-[#f5f5f7] hover:bg-[#3a101b] hover:text-white disabled:opacity-40 cursor-pointer"
+                    >
+                      <span className="truncate">{item.label}</span>
+                      {item.hint && <span className="shrink-0 font-mono text-[9px] text-[#a1a1a8]">{item.hint}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        <span className={`ml-auto font-mono text-[10.5px] ${recordingMic ? "text-[#ff6b81]" : playing ? "text-[#63e884]" : "text-[#a1a1a8]"}`}>
+          [{reaperDeviceBadge}]
+        </span>
       </div>
 
-      {/* 2. COMPACT REAPER ACTION & DRIX MODULE ICON TOOLBAR */}
-      <div className="flex min-h-[38px] shrink-0 flex-wrap items-center gap-1.5 border-b border-white/[0.09] bg-[rgba(12,12,16,0.92)] px-2 py-1">
-        {/* Session / File Icons */}
-        <div className="inline-flex items-center gap-[2px] rounded-[7px] border border-white/[0.08] bg-white/[0.03] p-[2px]">
+      {/* 2. UNIFIED GLASS ACTION & DOCK-TAB TOOLBAR */}
+      <div className="flex min-h-[40px] shrink-0 items-center gap-1.5 overflow-x-auto border-b border-white/[0.09] bg-white/[0.025] px-2.5 py-1 backdrop-blur-md">
+        {/* Import / Media / Export */}
+        <div className="inline-flex shrink-0 items-center gap-[3px] rounded-[10px] border border-white/[0.08] bg-black/25 p-[2px]">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            title="Import audio track (WAV, MP3, FLAC, video audio)"
-            className="inline-flex h-[26px] items-center gap-1 rounded-[5px] px-2 text-[10.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.10] cursor-pointer"
+            className="inline-flex h-[26px] items-center gap-1 rounded-[7px] px-2 text-[11px] font-semibold text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
           >
-            <Upload className="h-3.5 w-3.5 text-[#ff6b7d]" /> Import
+            <Upload className="h-3.5 w-3.5 text-[#ff6b81]" /> Import
           </button>
           {assets.length > 0 && (
-            <div className="inline-flex items-center gap-0.5 border-l border-white/[0.08] pl-1">
+            <>
               <select
                 aria-label="Project media"
                 value={selectedAssetId}
                 onChange={e => setSelectedAssetId(e.target.value)}
-                className="h-[24px] max-w-[116px] rounded-[4px] border-0 bg-transparent px-1 text-[10px] text-[#d4d4d8] outline-none"
+                className="h-[26px] max-w-[144px] rounded-[7px] border border-white/[0.08] bg-white/[0.05] px-1.5 text-[10.5px] text-[#f5f5f7] outline-none"
               >
                 {assets.map(a => (
-                  <option key={a.id} value={a.id}>{a.projectName} · {a.name}</option>
+                  <option key={a.id} value={a.id} className="bg-[#1c1a1d]">{a.projectName} · {a.name}</option>
                 ))}
               </select>
               <button
@@ -2693,153 +2775,136 @@ export function AudioStudioClient({
                 onClick={() => void handleLoadProjectAsset()}
                 disabled={loadingAsset || !selectedAssetId}
                 title="Add selected project media as track"
-                className="inline-flex h-[24px] w-[24px] items-center justify-center rounded-[4px] text-white hover:bg-white/[0.10] disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#f5f5f7] hover:bg-white/[0.12] disabled:opacity-40 cursor-pointer"
               >
                 <FolderPlus className="h-3.5 w-3.5" />
               </button>
-            </div>
+            </>
           )}
           <button
             type="button"
             onClick={() => void handleExportWav()}
             disabled={tracks.length === 0 || exporting}
-            title="Export master WAV"
-            className="inline-flex h-[26px] items-center gap-1 rounded-[5px] px-2 text-[10.5px] text-[#d4d4d8] hover:bg-white/[0.10] hover:text-white disabled:opacity-35 cursor-pointer"
+            className="inline-flex h-[26px] items-center gap-1 rounded-[7px] px-2 text-[11px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-40 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" /> Export
           </button>
         </div>
 
-        {/* Track Edit Icons */}
-        <div className="inline-flex items-center gap-[2px] rounded-[7px] border border-white/[0.08] bg-white/[0.03] p-[2px]">
-          <button type="button" onClick={handleSplitActiveTrack} disabled={!activeTrack} title="Split active track at playhead" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px] text-[#d4d4d8] hover:bg-white/[0.10] hover:text-white disabled:opacity-35 cursor-pointer"><Scissors className="h-3.5 w-3.5" /></button>
-          <button type="button" onClick={() => activeTrack && handleDuplicateTrack(activeTrack)} disabled={!activeTrack} title="Duplicate active track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px] text-[#d4d4d8] hover:bg-white/[0.10] hover:text-white disabled:opacity-35 cursor-pointer"><Copy className="h-3.5 w-3.5" /></button>
-          <button type="button" onClick={() => activeTrack && void handleFreezeTrack(activeTrack)} disabled={!activeTrack} title="Freeze / render DSP onto active track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px] text-[#d4d4d8] hover:bg-white/[0.10] hover:text-white disabled:opacity-35 cursor-pointer"><Snowflake className="h-3.5 w-3.5" /></button>
-          <button type="button" onClick={() => activeTrack && setTracks(prev => prev.filter(t => t.id !== activeTrack.id))} disabled={!activeTrack} title="Delete active track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px] text-[#a1a1aa] hover:bg-white/[0.10] hover:text-[#ff4d63] disabled:opacity-35 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
+        {/* Edit Tools */}
+        <div className="inline-flex shrink-0 items-center gap-[2px] rounded-[10px] border border-white/[0.08] bg-black/25 p-[2px]">
+          <button type="button" onClick={handleSplitActiveTrack} disabled={!activeTrack} title="Split at playhead" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Scissors className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => activeTrack && handleDuplicateTrack(activeTrack)} disabled={!activeTrack} title="Duplicate track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Copy className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => activeTrack && void handleFreezeTrack(activeTrack)} disabled={!activeTrack} title="Freeze track with FX" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Snowflake className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => activeTrack && setTracks(prev => prev.filter(t => t.id !== activeTrack.id))} disabled={!activeTrack} title="Delete track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#a1a1a8] hover:bg-white/[0.12] hover:text-[#ff453a] disabled:opacity-35 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
           <button
             type="button"
             onClick={() => setGridSnap(v => !v)}
-            title={gridSnap ? "Grid snap ON (click to toggle)" : "Grid snap OFF (click to toggle)"}
-            className={`inline-flex h-[26px] items-center rounded-[5px] px-2 font-mono text-[9.5px] font-semibold cursor-pointer ${
-              gridSnap ? "bg-[#30d158]/20 text-[#6ee7a0]" : "text-[#a1a1aa] hover:bg-white/[0.09] hover:text-white"
+            className={`inline-flex h-[26px] items-center rounded-[7px] px-2 font-mono text-[9.5px] font-semibold cursor-pointer ${
+              gridSnap ? "border border-[#30d158]/40 bg-[#30d158]/15 text-[#63e884]" : "text-[#a1a1a8] hover:bg-white/[0.10]"
             }`}
           >
             SNAP
           </button>
-          <button
-            type="button"
-            onClick={handleResetAllEffects}
-            title="Reset all EQ, Dynamics, FX & Master to pure dry"
-            className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px] text-[#a1a1aa] hover:bg-white/[0.10] hover:text-white cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
+          <button type="button" onClick={handleResetAllEffects} title="Reset FX to dry" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#a1a1a8] hover:bg-white/[0.12] hover:text-white cursor-pointer"><RotateCcw className="h-3.5 w-3.5" /></button>
         </div>
 
-        {/* All Real DRIX Studio Modules (NO beat maker) */}
-        <div className="inline-flex flex-wrap items-center gap-[2px] rounded-[7px] border border-white/[0.08] bg-white/[0.03] p-[2px]">
-          {([
-            ["Capture", () => openTool("recording")],
-            ["Mixer", () => openTool("mixing")],
-            ["EQ", () => openTool("processing", "eq")],
-            ["Dyn", () => openTool("processing", "dynamics")],
-            ["Tune", () => openTool("processing", "pitch")],
-            ["FX", () => openTool("processing", "fx")],
-            ["Plugins (50)", () => openTool("plugins")],
-            ["Master", () => openTool("mastering", "master")],
-            ["Comp", () => openTool("editing")],
-            ["Analysis", () => openTool("analysis")]
-          ] as const).map(([label, action]) => (
-            <button
-              key={label}
-              type="button"
-              onClick={action}
-              className="inline-flex h-[26px] items-center rounded-[5px] px-2 text-[10.5px] font-medium text-[#d4d4d8] hover:bg-white/[0.10] hover:text-white cursor-pointer"
-            >
-              {label}
-            </button>
-          ))}
+        {/* 11 Dock Tabs (matches Audio Engineering Studio prototype 1:1) */}
+        <div className="inline-flex shrink-0 items-center gap-[2px] rounded-[10px] border border-white/[0.08] bg-black/25 p-[2px]" role="tablist" aria-label="Studio dock tabs">
+          {dockTabs.map(t => {
+            const active = activeDockKey === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={t.onClick}
+                className={`inline-flex h-[26px] items-center rounded-[7px] px-2 text-[11px] font-medium whitespace-nowrap transition cursor-pointer ${
+                  active
+                    ? "border border-white/[0.14] bg-gradient-to-b from-white/[0.18] to-white/[0.10] text-white"
+                    : "text-[#d4d4d8] hover:bg-white/[0.09] hover:text-white"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
         </div>
 
-        <span className="min-w-0 flex-1 truncate px-1 text-[10px] text-[#71717a]" aria-live="polite">
+        <span className="min-w-0 flex-1 truncate px-1 text-[10.5px] text-[#a1a1a8]" aria-live="polite">
           {status}
         </span>
 
-        {/* Right Global FX & Inspector Toggle */}
+        {/* Right FX & Meters toggles */}
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setBypassAll(b => !b)}
-            className={`inline-flex h-[26px] items-center gap-1 rounded-[6px] border px-2 text-[10px] font-semibold cursor-pointer ${
+            className={`inline-flex h-[28px] items-center gap-1 rounded-[8px] border px-2.5 text-[11px] font-medium cursor-pointer ${
               bypassAll
-                ? "border-[#ff4d63]/35 bg-[#d11a2a]/20 text-[#ff6b7d]"
-                : "border-[#6ee7a0]/25 bg-[#30d158]/10 text-[#6ee7a0]"
+                ? "border-[#ff375f]/50 bg-[#ff375f]/20 text-[#ffd5dd]"
+                : "border-[#30d158]/40 bg-[#30d158]/15 text-[#63e884]"
             }`}
           >
-            <Power className="h-3 w-3" />
-            {bypassAll ? "DRY" : "FX ON"}
+            <Power className="h-3 w-3" /> {bypassAll ? "FX off" : "FX"}
           </button>
           <button
             type="button"
             onClick={() => setShowInspector(v => !v)}
-            className={`inline-flex h-[26px] items-center gap-1 rounded-[6px] border px-2 text-[10px] font-medium cursor-pointer ${
+            className={`inline-flex h-[28px] items-center gap-1 rounded-[8px] border px-2.5 text-[11px] font-medium cursor-pointer ${
               showInspector
-                ? "border-white/[0.22] bg-white/[0.12] text-white"
-                : "border-white/[0.10] bg-white/[0.04] text-[#d4d4d8] hover:bg-white/[0.09] hover:text-white"
+                ? "border-[#ff375f]/50 bg-[#ff375f]/20 text-[#ffd5dd]"
+                : "border-white/[0.10] bg-white/[0.05] text-[#f5f5f7] hover:bg-white/[0.12]"
             }`}
-            title={showInspector ? "Hide FX & Spectrum Inspector" : "Show FX & Spectrum Inspector"}
           >
             {showInspector ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
-            <span className="hidden md:inline">FX / Meters</span>
+            <span>Meters</span>
           </button>
         </div>
       </div>
 
-      {/* 3. FULL-HEIGHT REAPER MULTITRACK WORKSPACE: TCP STACK + DARK GRID ARRANGE TIMELINE */}
+      {/* 3. WORK AREA: TIMELINE + BOTTOM DOCK | RIGHT LED VU METERS RACK */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#0a0a0d]">
-          {/* Unified horizontally & vertically scrollable grid keeps TCP & Timeline locked 1:1 */}
-          <div className="min-h-0 flex-1 overflow-auto">
+        {/* Left/Center Column: TCP + Timeline + Dock */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Unified scrollable TCP + Lanes Grid */}
+          <div className="min-h-0 flex-1 overflow-auto bg-[#0a0a0d]">
             <div
               className="relative"
               style={{
-                minWidth: timelineZoom > 100 ? `${348 + Math.round((timelineZoom / 100) * 940)}px` : "100%"
+                minWidth: timelineZoom > 100 ? `${372 + Math.round((timelineZoom / 100) * 940)}px` : "100%"
               }}
             >
-              {/* Sticky Top Dual-Line Measure + Time Ruler Row */}
-              <div className="sticky top-0 z-30 grid h-[38px] grid-cols-[348px_minmax(0,1fr)] border-b border-white/[0.14] bg-[#101015]">
-                {/* Left TCP Header Cell (mini overview waveform when tracks exist) */}
-                <div className="sticky left-0 z-40 flex items-center justify-between gap-2 border-r border-white/[0.14] bg-[#14141a] px-2.5">
-                  {tracks.length > 0 ? (
-                    <div
-                      onClick={e => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        seekFromPointer(e.clientX, rect, true);
-                      }}
-                      title="Click to seek session overview"
-                      className="relative h-[24px] flex-1 cursor-ew-resize overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#08080b]"
-                    >
-                      <svg viewBox="0 0 900 24" preserveAspectRatio="none" aria-hidden="true" className="block h-full w-full">
-                        <line x1="0" y1="12" x2="900" y2="12" stroke="#8c6a72" strokeOpacity="0.35" strokeWidth="1" />
-                        <path d={buildMirroredWaveformPath(overviewPeaks, 900, 24)} fill="#8c6a72" fillOpacity="0.38" stroke="#c8aab2" strokeWidth="0.7" />
-                      </svg>
-                      <span className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#ff4d63]" style={{ left: `${playheadPct}%` }} />
-                    </div>
-                  ) : (
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.10em] text-[#a1a1aa]">
-                      Multitrack · {tracks.length} loaded
-                    </span>
-                  )}
+              {/* Sticky Overview + Dual-Line Ruler */}
+              <div className="sticky top-0 z-30 grid h-[38px] grid-cols-[372px_minmax(0,1fr)] border-b border-white/[0.10] bg-[#121014]">
+                <div className="sticky left-0 z-40 flex items-center gap-2 border-r border-white/[0.10] bg-[#151218] px-2">
+                  <div
+                    onClick={e => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      seekFromPointer(e.clientX, rect, true);
+                    }}
+                    title="Click to seek session overview"
+                    className="relative h-[24px] flex-1 cursor-ew-resize overflow-hidden rounded-[5px] border border-white/[0.10] bg-[#09080a]"
+                  >
+                    <svg viewBox="0 0 900 24" preserveAspectRatio="none" aria-hidden="true" className="block h-full w-full">
+                      <line x1="0" y1="12" x2="900" y2="12" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
+                      {tracks.length > 0 && (
+                        <path d={buildMirroredWaveformPath(overviewPeaks, 900, 24)} fill="#ff6b81" fillOpacity="0.45" stroke="#ff6b81" strokeWidth="0.6" />
+                      )}
+                    </svg>
+                    <span className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#4fd1c5]" style={{ left: `${playheadPct}%` }} />
+                  </div>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="shrink-0 rounded-[4px] border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 text-[9.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+                    className="h-[24px] shrink-0 rounded-[7px] border border-white/[0.12] bg-white/[0.08] px-2.5 text-[11px] font-medium text-white hover:bg-white/[0.16] cursor-pointer"
                   >
                     + Track
                   </button>
                 </div>
 
-                {/* Right Dual-Line Ruler (Bar.Beat / M:SS.mmm) */}
+                {/* Right Dual-Line Ruler */}
                 <div
                   role="slider"
                   tabIndex={0}
@@ -2866,85 +2931,79 @@ export function AudioStudioClient({
                     pendingSeekTimeRef.current = null;
                     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
                   }}
-                  className="relative h-full touch-none cursor-ew-resize select-none bg-[#18181e]"
+                  className="relative h-full touch-none cursor-ew-resize select-none bg-[#171519]"
                   style={{
-                    backgroundImage: `repeating-linear-gradient(90deg, rgba(255,255,255,0.14) 0 1px, transparent 1px ${barPct}%), repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0 1px, transparent 1px ${beatPct}%)`
+                    backgroundImage: `repeating-linear-gradient(90deg, rgba(255,255,255,0.16) 0 1px, transparent 1px ${barPct}%), repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0 1px, transparent 1px ${beatPct}%)`
                   }}
                 >
                   {barTicks.map(tick => (
                     <div
                       key={tick.bar}
                       style={{ left: `${tick.pct}%` }}
-                      className="pointer-events-none absolute top-0 bottom-0 flex flex-col justify-center border-l border-white/[0.16] pl-1 leading-[1.15]"
+                      className="pointer-events-none absolute top-0 bottom-0 flex flex-col justify-center border-l border-white/[0.18] pl-1 leading-[1.15]"
                     >
-                      <span className="font-mono text-[10px] font-semibold text-[#e4e4e7] tabular-nums">{tick.bar}.1</span>
-                      <span className="font-mono text-[9px] text-[#a1a1aa] tabular-nums">{formatTimeMs(tick.timeSec)}</span>
+                      <span className="font-mono text-[10px] font-semibold text-[#e8e6ea] tabular-nums">{tick.bar}.1</span>
+                      <span className="font-mono text-[9px] text-[#8b8891] tabular-nums">{formatTimeMs(tick.timeSec)}</span>
                     </div>
                   ))}
-                  {/* Playhead Top Triangle Handle */}
+                  {arrangementMarkers.map(m => {
+                    const mPct = timelineDuration > 0 ? Math.max(0, Math.min(100, (m.time / timelineDuration) * 100)) : 0;
+                    return (
+                      <div key={m.id} style={{ left: `${mPct}%` }} className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#f59e0b]">
+                        <span className="absolute left-0 top-0 whitespace-nowrap rounded-r bg-[#f59e0b] px-1 text-[8px] font-bold text-[#160f00]">
+                          {m.name}
+                        </span>
+                      </div>
+                    );
+                  })}
                   <span
-                    className="pointer-events-none absolute top-0 bottom-0 z-10 w-[2px] -translate-x-1/2 bg-[#5eead4] shadow-[0_0_8px_rgba(94,234,212,0.85)]"
+                    className="pointer-events-none absolute inset-y-0 z-10 w-[1.5px] -translate-x-1/2 bg-[#f5f5f7]"
                     style={{ left: `${playheadPct}%` }}
                   >
-                    <span className="absolute -left-[5px] top-0 h-0 w-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent border-t-[#5eead4]" />
+                    <span className="absolute -left-[5.5px] top-[24px] h-0 w-0 border-l-[6px] border-r-[6px] border-t-[13px] border-l-transparent border-r-transparent border-t-[#f5f5f7]" />
                   </span>
                 </div>
               </div>
 
-              {/* TCP + Arrange Lanes Body (min 8 visible rows just like REAPER) */}
+              {/* Track Rows (min 8 rows matching prototype 372px TCP + glass lanes) */}
               <div className="relative">
                 {Array.from({ length: displayRowCount }, (_, idx) => {
                   const track = tracks[idx];
-                  const accent = TRACK_ACCENT_COLORS[idx % TRACK_ACCENT_COLORS.length];
-                  const isSelected = Boolean(track && track.id === activeTrack?.id);
+                  const col = TRACK_ACCENT_COLORS[idx % TRACK_ACCENT_COLORS.length];
+                  const waveCol = TRACK_WAVE_COLORS[idx % TRACK_WAVE_COLORS.length];
+                  const isSelected = track ? track.id === activeTrack?.id : idx === 0 && tracks.length === 0;
                   const isArmed = Boolean(track && armedTrackIds[track.id]);
                   const isMonitored = Boolean(track && monitoredTrackIds[track.id]);
-                  const showRow2 = Boolean(track && (isSelected || isArmed));
-                  const levels = track ? (trackLevels[track.id] ?? { left: 0, right: 0, leftRms: 0, rightRms: 0, leftHold: 0, rightHold: 0 }) : { left: 0, right: 0, leftRms: 0, rightRms: 0, leftHold: 0, rightHold: 0 };
+                  const levels = track ? (trackLevels[track.id] ?? { left: 0, right: 0 }) : { left: 0, right: 0 };
                   const clipLen = track ? Math.max(0.1, track.trimEnd - track.trimStart) : 0;
                   const startPct = track && timelineDuration > 0 ? Math.max(0, Math.min(100, (track.offset / timelineDuration) * 100)) : 0;
                   const widthPct = track && timelineDuration > 0 ? Math.max(1, Math.min(100 - startPct, (clipLen / timelineDuration) * 100)) : 0;
                   const gainDb = track ? (track.volume > 0 ? `${(20 * Math.log10(track.volume)).toFixed(1)}` : "-∞") : "0.0";
-                  const panText = track ? (track.pan === 0 ? "C" : track.pan < 0 ? `L${Math.round(Math.abs(track.pan) * 100)}` : `R${Math.round(track.pan * 100)}`) : "C";
 
                   return (
                     <div
-                      key={track ? track.id : `empty-slot-${idx}`}
-                      className={`grid grid-cols-[348px_minmax(0,1fr)] border-b border-black/80 ${showRow2 ? "h-[78px]" : "h-[54px]"}`}
+                      key={track ? track.id : `slot-${idx}`}
+                      className={`grid grid-cols-[372px_minmax(0,1fr)] border-b border-black/50 ${isSelected || isArmed ? "h-[78px]" : "h-[54px]"}`}
                     >
-                      {/* LEFT: REAPER Track Control Panel (TCP) */}
+                      {/* LEFT: Glass Track Header */}
                       <div
                         onClick={() => track && setActiveTrackId(track.id)}
-                        className={`sticky left-0 z-20 flex h-full items-stretch border-r border-black/90 transition-colors ${
-                          track ? "cursor-pointer" : "opacity-80"
-                        }`}
-                        style={{
-                          backgroundColor: track
-                            ? isSelected
-                              ? `${accent}30`
-                              : `${accent}1a`
-                            : idx % 2 === 0
-                              ? "#17171d"
-                              : "#14141a"
-                        }}
+                        className={`sticky left-0 z-20 flex h-full items-stretch border-r border-white/[0.08] transition ${
+                          isSelected ? "bg-[#ff375f]/[0.12]" : "bg-white/[0.03]"
+                        } ${track ? "cursor-pointer" : "opacity-90"}`}
                       >
-                        {/* Vertical Colored Track Number Tab */}
                         <div
-                          style={{ backgroundColor: track ? accent : `${accent}99` }}
-                          className="flex w-[22px] shrink-0 flex-col items-center justify-center border-r border-black/50 text-[10px] font-bold text-[#09090b] shadow-inner"
+                          style={{ backgroundColor: col }}
+                          className="grid w-[22px] shrink-0 place-items-center text-[11px] font-semibold text-white shadow-[inset_-1px_0_rgba(0,0,0,0.4),inset_0_1px_rgba(255,255,255,0.2)]"
                         >
-                          <span className="tabular-nums leading-none">{idx + 1}</span>
+                          {idx + 1}
                         </div>
 
-                        {/* TCP Inner Controls (Row 1 + optional armed/selected Row 2) */}
-                        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-1.5 py-1">
-                          {/* Row 1: Arm | Mon | Name | Vol | M | S | ROUTE | FX ⏻ | Pan */}
-                          <div className="flex items-center gap-1">
-                            {/* Record Arm Circle */}
+                        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-1.5">
+                          <div className="flex items-center gap-[3px]">
                             <button
                               type="button"
-                              aria-label={track ? `Arm ${track.name}` : `Record on track ${idx + 1}`}
-                              title={track ? "Arm track for recording" : "Start recording into new track"}
+                              aria-label={track ? `Arm ${track.name}` : `Record track ${idx + 1}`}
                               onClick={e => {
                                 e.stopPropagation();
                                 if (!track) {
@@ -2953,78 +3012,65 @@ export function AudioStudioClient({
                                 }
                                 setArmedTrackIds(prev => ({ ...prev, [track.id]: !prev[track.id] }));
                               }}
-                              className={`flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full border transition cursor-pointer ${
+                              className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border cursor-pointer ${
                                 (isArmed && track) || (recordingMic && isSelected)
-                                  ? "border-[#ff8a98] bg-[#e11d48] shadow-[0_0_8px_rgba(225,29,72,0.8)]"
-                                  : "border-white/[0.25] bg-[#1a1a22] hover:border-[#ff4d63]"
+                                  ? "animate-pulse border-[#ff375f] bg-[#ff375f] text-white"
+                                  : "border-white/[0.14] bg-white/[0.06] text-[#ff453a] hover:bg-white/[0.14]"
                               }`}
                             >
-                              <span className={`h-[7px] w-[7px] rounded-full ${isArmed ? "bg-white" : "bg-[#7f1d2d]"}`} />
+                              <span className="h-[9px] w-[9px] rounded-full bg-current" />
                             </button>
 
-                            {/* Monitor Toggle */}
                             <button
                               type="button"
                               disabled={!track}
-                              aria-label={track ? `Monitor ${track.name}` : `Monitor track ${idx + 1}`}
-                              title="Toggle input monitoring"
+                              aria-label={track ? `Listen to ${track.name}` : `Listen track ${idx + 1}`}
                               onClick={e => {
                                 e.stopPropagation();
                                 if (track) setMonitoredTrackIds(prev => ({ ...prev, [track.id]: !prev[track.id] }));
                               }}
-                              className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[3px] cursor-pointer disabled:opacity-30 ${
-                                isMonitored ? "bg-white/[0.16] text-white" : "text-[#a1a1aa] hover:text-white"
+                              className={`grid h-[20px] w-[20px] shrink-0 place-items-center rounded-[6px] border cursor-pointer disabled:opacity-40 ${
+                                isMonitored
+                                  ? "border-[#ff375f]/60 bg-[#ff375f]/25 text-[#ffd5dd]"
+                                  : "border-white/[0.10] bg-white/[0.06] text-[#e4e4e7] hover:bg-white/[0.14]"
                               }`}
                             >
-                              {isMonitored ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+                              <Headphones className="h-3 w-3" />
                             </button>
 
-                            {/* Track Name Pill */}
-                            <div
+                            <button
+                              type="button"
                               onClick={e => {
                                 if (!track) {
                                   e.stopPropagation();
                                   fileInputRef.current?.click();
                                 }
                               }}
-                              className={`flex h-[21px] min-w-0 flex-1 items-center rounded-[3px] border px-1.5 ${
-                                isSelected
-                                  ? "border-white/[0.28] bg-[#f4f4f5]/90 text-[#111115]"
-                                  : "border-white/[0.08] bg-black/55 text-[#f4f4f5]"
-                              }`}
-                              title={track ? track.name : "Click to import audio file"}
+                              className="h-[22px] w-[76px] shrink-0 truncate rounded-[6px] border border-white/[0.10] bg-white/[0.06] px-1.5 text-left text-[10.5px] font-medium text-[#f5f5f7]"
+                              title={track ? track.name : "Click to import audio"}
                             >
-                              <span className="truncate text-[10.5px] font-bold tracking-[0.01em]">
-                                {track ? track.name : `Track ${idx + 1}`}
-                              </span>
-                            </div>
+                              {track ? track.name : `Track ${idx + 1}`}
+                            </button>
 
-                            {/* Volume Fader Mini */}
-                            <div className="flex w-[42px] shrink-0 flex-col items-center" onClick={e => e.stopPropagation()}>
-                              <input
-                                type="range"
-                                aria-label={track ? `Volume for ${track.name}` : `Volume track ${idx + 1}`}
-                                min={0}
-                                max={200}
-                                value={track ? Math.round(track.volume * 100) : 100}
-                                disabled={!track}
-                                onChange={e => track && updateTrack(track.id, { volume: Number(e.target.value) / 100 })}
-                                className="studio-slider h-[6px] w-full disabled:opacity-30"
-                              />
-                              <span className="font-mono text-[7.5px] leading-none text-[#d4d4d8] tabular-nums">{gainDb}</span>
-                            </div>
+                            <input
+                              type="range"
+                              aria-label={track ? `Volume ${track.name}` : `Volume track ${idx + 1}`}
+                              title={`${gainDb} dB`}
+                              min={0}
+                              max={200}
+                              value={track ? Math.round(track.volume * 100) : 100}
+                              disabled={!track}
+                              onClick={e => e.stopPropagation()}
+                              onChange={e => track && updateTrack(track.id, { volume: Number(e.target.value) / 100 })}
+                              className="studio-slider w-[38px] shrink-0 disabled:opacity-35"
+                            />
 
-                            {/* M / S */}
                             <button
                               type="button"
                               disabled={!track}
-                              aria-label={track ? `Mute ${track.name}` : `Mute track ${idx + 1}`}
-                              onClick={e => {
-                                e.stopPropagation();
-                                if (track) updateTrack(track.id, { muted: !track.muted });
-                              }}
-                              className={`h-[20px] w-[19px] shrink-0 rounded-[3px] text-[9.5px] font-bold cursor-pointer disabled:opacity-30 ${
-                                track?.muted ? "bg-[#d11a2a] text-white" : "border border-white/[0.16] bg-[#24242c] text-[#f4f4f5] hover:bg-white/[0.14]"
+                              onClick={e => { e.stopPropagation(); if (track) updateTrack(track.id, { muted: !track.muted }); }}
+                              className={`h-[20px] shrink-0 rounded-[6px] border px-1.5 text-[10px] font-bold cursor-pointer disabled:opacity-40 ${
+                                track?.muted ? "border-[#ff375f]/60 bg-[#ff375f]/30 text-[#ffd5dd]" : "border-white/[0.10] bg-white/[0.06] text-[#f5f5f7]"
                               }`}
                             >
                               M
@@ -3032,150 +3078,109 @@ export function AudioStudioClient({
                             <button
                               type="button"
                               disabled={!track}
-                              aria-label={track ? `Solo ${track.name}` : `Solo track ${idx + 1}`}
-                              onClick={e => {
-                                e.stopPropagation();
-                                if (track) updateTrack(track.id, { solo: !track.solo });
-                              }}
-                              className={`h-[20px] w-[19px] shrink-0 rounded-[3px] text-[9.5px] font-bold cursor-pointer disabled:opacity-30 ${
-                                track?.solo ? "bg-[#eab308] text-[#09090b]" : "border border-white/[0.16] bg-[#24242c] text-[#f4f4f5] hover:bg-white/[0.14]"
+                              onClick={e => { e.stopPropagation(); if (track) updateTrack(track.id, { solo: !track.solo }); }}
+                              className={`h-[20px] shrink-0 rounded-[6px] border px-1.5 text-[10px] font-bold cursor-pointer disabled:opacity-40 ${
+                                track?.solo ? "border-[#ff375f]/60 bg-[#ff375f]/30 text-[#ffd5dd]" : "border-white/[0.10] bg-white/[0.06] text-[#f5f5f7]"
                               }`}
                             >
                               S
                             </button>
-
-                            {/* ROUTE */}
                             <button
                               type="button"
                               disabled={!track}
-                              title="Open track routing & bus assignment"
-                              onClick={e => {
-                                e.stopPropagation();
-                                if (track) {
-                                  setActiveTrackId(track.id);
-                                  openTool("editing");
-                                }
-                              }}
-                              className="h-[20px] shrink-0 rounded-[3px] border border-white/[0.16] bg-[#24242c] px-1 text-[7.5px] font-bold tracking-[0.02em] text-[#e4e4e7] hover:bg-white/[0.14] disabled:opacity-30 cursor-pointer"
+                              onClick={e => { e.stopPropagation(); if (track) { setActiveTrackId(track.id); openTool("processing", "fx"); } }}
+                              className="h-[20px] shrink-0 rounded-[6px] border border-white/[0.10] bg-white/[0.06] px-1.5 text-[9.5px] font-bold text-[#f5f5f7] hover:bg-white/[0.14] disabled:opacity-40 cursor-pointer"
                             >
                               ROUTE
                             </button>
-
-                            {/* FX + Power */}
-                            <div className="inline-flex h-[20px] shrink-0 overflow-hidden rounded-[3px] border border-white/[0.16]" onClick={e => e.stopPropagation()}>
-                              <button
-                                type="button"
-                                disabled={!track}
-                                title="Open track FX / EQ rack"
-                                onClick={() => {
-                                  if (track) {
-                                    setActiveTrackId(track.id);
-                                    openTool("processing", "eq");
-                                  }
-                                }}
-                                className="bg-[#24242c] px-1 text-[8px] font-bold text-[#e4e4e7] hover:bg-[#d11a2a] hover:text-white disabled:opacity-30 cursor-pointer"
-                              >
-                                FX
-                              </button>
-                              <button
-                                type="button"
-                                disabled={!track}
-                                title="Toggle FX bypass"
-                                onClick={() => setBypassAll(b => !b)}
-                                className={`border-l border-white/[0.14] px-0.5 text-[8px] cursor-pointer disabled:opacity-30 ${
-                                  bypassAll ? "bg-[#3f151b] text-[#ff6b7d]" : "bg-[#1a2e22] text-[#6ee7a0]"
-                                }`}
-                              >
-                                ⏻
-                              </button>
-                            </div>
-
-                            {/* Pan Mini */}
-                            <div className="hidden w-[30px] shrink-0 flex-col items-center sm:flex" onClick={e => e.stopPropagation()}>
-                              <input
-                                type="range"
-                                aria-label={track ? `Pan for ${track.name}` : `Pan track ${idx + 1}`}
-                                min={-100}
-                                max={100}
-                                value={track ? Math.round(track.pan * 100) : 0}
-                                disabled={!track}
-                                onChange={e => track && updateTrack(track.id, { pan: Number(e.target.value) / 100 })}
-                                className="studio-slider h-[6px] w-full disabled:opacity-30"
-                              />
-                              <span className="font-mono text-[7px] leading-none text-[#a1a1aa] tabular-nums">{panText}</span>
-                            </div>
+                            <button
+                              type="button"
+                              disabled={!track}
+                              onClick={e => { e.stopPropagation(); if (track) { setActiveTrackId(track.id); openTool("processing", "eq"); } }}
+                              className={`h-[20px] shrink-0 rounded-[6px] border px-1.5 text-[9.5px] font-bold cursor-pointer disabled:opacity-40 ${
+                                !bypassAll ? "border-[#30d158]/40 bg-[#30d158]/15 text-[#63e884]" : "border-white/[0.10] bg-white/[0.06] text-[#a1a1a8]"
+                              }`}
+                            >
+                              FX
+                            </button>
+                            <input
+                              type="range"
+                              aria-label={track ? `Pan ${track.name}` : `Pan track ${idx + 1}`}
+                              min={-100}
+                              max={100}
+                              value={track ? Math.round(track.pan * 100) : 0}
+                              disabled={!track}
+                              onClick={e => e.stopPropagation()}
+                              onChange={e => track && updateTrack(track.id, { pan: Number(e.target.value) / 100 })}
+                              className="studio-slider w-[24px] shrink-0 disabled:opacity-35"
+                            />
                           </div>
 
-                          {/* Row 2 (visible on selected or armed tracks just like REAPER) */}
-                          {showRow2 && track && (
-                            <div className="flex items-center gap-1 text-[9px]" onClick={e => e.stopPropagation()}>
-                              <span className="rounded bg-black/40 px-1 font-mono text-[8px] text-[#a1a1aa]">in</span>
+                          {(isSelected || isArmed) && (
+                            <div className="flex items-center gap-[3px]" onClick={e => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="h-[20px] rounded-[6px] border border-white/[0.10] bg-white/[0.06] px-1.5 text-[10px] font-bold text-[#f5f5f7] hover:bg-white/[0.14] cursor-pointer"
+                              >
+                                in
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => openTool("plugins")}
-                                className="h-[18px] shrink-0 rounded-[3px] border border-white/[0.14] bg-[#24242c] px-1.5 text-[8px] font-bold text-[#e4e4e7] hover:bg-white/[0.14] cursor-pointer"
-                                title="Open 50-Plugin Chain / Input FX"
+                                className="h-[20px] rounded-[6px] border border-white/[0.10] bg-white/[0.06] px-1.5 text-[10px] font-bold text-[#f5f5f7] hover:bg-white/[0.14] cursor-pointer"
                               >
                                 IN FX
                               </button>
                               <select
-                                aria-label={`Group role for ${track.name}`}
-                                value={track.group}
-                                onChange={e => updateTrack(track.id, { group: e.target.value as TrackGroup })}
-                                className="h-[18px] min-w-0 flex-1 rounded-[3px] border border-white/[0.14] bg-[#16161d] px-1 text-[9px] text-[#f4f4f5]"
+                                aria-label={track ? `Track type ${track.name}` : `Track ${idx + 1} type`}
+                                value={track?.group ?? "Vocals"}
+                                disabled={!track}
+                                onChange={e => track && updateTrack(track.id, { group: e.target.value as TrackGroup })}
+                                className="h-[20px] min-w-0 flex-1 rounded-[6px] border border-white/[0.10] bg-white/[0.06] px-1 text-[10px] text-[#f5f5f7] disabled:opacity-60"
                               >
                                 {(["Vocals", "Dialogue", "Music", "SFX", "Master"] as TrackGroup[]).map(g => (
-                                  <option key={g} value={g}>{g}</option>
+                                  <option key={g} value={g} className="bg-[#1c1a1d]">{g}</option>
                                 ))}
                               </select>
                               <button
                                 type="button"
                                 onClick={() => openTool("editing")}
-                                className="h-[18px] shrink-0 rounded-[3px] border border-white/[0.14] bg-[#24242c] px-1.5 font-mono text-[8px] text-[#e4e4e7] hover:bg-white/[0.14] cursor-pointer"
-                                title="Edit clip gain trim & fades"
+                                className="h-[20px] rounded-[6px] border border-white/[0.10] bg-white/[0.06] px-1.5 font-mono text-[9.5px] font-bold text-[#f5f5f7] hover:bg-white/[0.14] cursor-pointer"
                               >
-                                TRIM {track.clipGainDb >= 0 ? `+${track.clipGainDb.toFixed(1)}` : track.clipGainDb.toFixed(1)}
+                                TRIM {track ? (track.clipGainDb >= 0 ? `+${track.clipGainDb.toFixed(1)}` : track.clipGainDb.toFixed(1)) : "0.0"}
                               </button>
                               <button
                                 type="button"
-                                onClick={() => updateTrack(track.id, { mono: !track.mono })}
-                                className={`h-[18px] shrink-0 rounded-[3px] border px-1.5 font-mono text-[8px] font-bold cursor-pointer ${
-                                  track.mono ? "border-[#eab308]/50 bg-[#eab308]/20 text-[#fde047]" : "border-white/[0.14] bg-[#24242c] text-[#d4d4d8]"
+                                disabled={!track}
+                                onClick={() => track && updateTrack(track.id, { mono: !track.mono })}
+                                className={`h-[20px] rounded-[6px] border px-1.5 text-[9.5px] font-bold cursor-pointer disabled:opacity-50 ${
+                                  track?.mono ? "border-[#ff375f]/60 bg-[#ff375f]/25 text-[#ffd5dd]" : "border-white/[0.10] bg-white/[0.06] text-[#f5f5f7]"
                                 }`}
-                                title="Toggle Mono / Stereo"
                               >
-                                {track.mono ? "MONO" : "Ø ST"}
+                                {track?.mono ? "MONO" : "ST"}
                               </button>
                             </div>
                           )}
                         </div>
 
-                        {/* Right Vertical dB Peak Meter Gutter (-inf / -18 / -30 / -42 / -54) */}
-                        <div className="relative flex w-[32px] shrink-0 items-stretch justify-between border-l border-black/70 bg-[#07070a] px-0.5 py-0.5">
-                          <div className="flex flex-col justify-between font-mono text-[6.5px] leading-none text-[#a1a1aa]/80 tabular-nums select-none">
-                            <span>-inf</span>
-                            <span>-18</span>
-                            <span>-30</span>
-                            <span>-42</span>
-                            <span>-54</span>
-                          </div>
-                          <div className="flex items-stretch gap-[1.5px] py-[1px] pr-[1px]">
-                            {([levels.left, levels.right] as const).map((val, chIdx) => (
-                              <div key={chIdx} className="relative h-full w-[4px] overflow-hidden rounded-[1px] bg-[#16161c]">
-                                <div
-                                  className="absolute bottom-0 left-0 right-0"
-                                  style={{
-                                    height: `${track && !track.muted ? Math.min(100, val * 100) : 0}%`,
-                                    background: val >= 0.96 ? "#ef4444" : val >= 0.72 ? "#eab308" : "#22c55e"
-                                  }}
-                                />
-                              </div>
-                            ))}
-                          </div>
+                        {/* Slim Right Stereo Peak Meter Bar */}
+                        <div className="flex w-[30px] shrink-0 items-stretch justify-center gap-[2px] border-l border-white/[0.08] bg-[#09080a] px-1 py-1">
+                          {([levels.left, levels.right] as const).map((val, ch) => (
+                            <div key={ch} className="relative h-full w-[4px] overflow-hidden rounded-[1px] bg-white/[0.08]">
+                              <div
+                                className="absolute bottom-0 left-0 right-0"
+                                style={{
+                                  height: `${track && !track.muted ? Math.min(100, val * 100) : 0}%`,
+                                  backgroundColor: val >= 0.9 ? "#ff453a" : val >= 0.7 ? "#ffd60a" : "#30d158"
+                                }}
+                              />
+                            </div>
+                          ))}
                         </div>
                       </div>
 
-                      {/* RIGHT: Dark Grid Arrange Timeline Lane */}
+                      {/* RIGHT: Glass Arrange Lane */}
                       <div
                         onClick={() => {
                           if (track) setActiveTrackId(track.id);
@@ -3199,46 +3204,40 @@ export function AudioStudioClient({
                           pendingSeekTimeRef.current = null;
                           if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
                         }}
-                        className={`group relative h-full w-full touch-none overflow-hidden ${
-                          track ? "cursor-ew-resize" : "cursor-pointer hover:bg-white/[0.025]"
-                        }`}
+                        className={`relative h-full w-full touch-none overflow-hidden ${track ? "cursor-ew-resize" : "cursor-pointer"}`}
                         style={{
-                          backgroundColor: isSelected
-                            ? "#221c20"
-                            : idx % 2 === 0
-                              ? "#1c1c21"
-                              : "#17171c",
-                          backgroundImage: `repeating-linear-gradient(90deg, rgba(255,255,255,0.12) 0 1px, transparent 1px ${barPct}%), repeating-linear-gradient(90deg, rgba(255,255,255,0.045) 0 1px, transparent 1px ${beatPct}%)`
+                          backgroundColor: isSelected ? "rgba(255,55,95,0.08)" : idx % 2 === 1 ? "rgba(255,255,255,0.02)" : "rgba(255,255,255,0.04)",
+                          backgroundImage: `repeating-linear-gradient(90deg, rgba(255,255,255,0.11) 0 1px, transparent 1px ${barPct}%), repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 1px, transparent 1px ${beatPct}%)`
                         }}
                       >
                         {track ? (
                           <div
-                            className="absolute inset-y-[3px] overflow-hidden rounded-[4px] border"
+                            className="absolute inset-y-[3px] overflow-hidden rounded-[7px] border"
                             style={{
                               left: `${startPct}%`,
                               width: `${widthPct}%`,
-                              borderColor: track.muted ? "rgba(113,113,122,0.45)" : `${accent}cc`,
-                              backgroundColor: track.muted ? "rgba(24,24,28,0.65)" : `${accent}24`
+                              borderColor: track.id === activeTrack?.id ? "#ffffff" : `${waveCol}aa`,
+                              background: `linear-gradient(180deg, ${col}8c 0%, ${col}4d 100%)`
                             }}
                           >
-                            <div className="pointer-events-none absolute left-1 top-0.5 z-[1] truncate rounded bg-black/55 px-1 font-mono text-[8.5px] font-semibold text-white">
-                              {track.name}
+                            <div
+                              style={{ backgroundColor: `${col}e6` }}
+                              className="pointer-events-none flex h-[15px] items-center border-t border-white/20 px-1.5 font-sans text-[10px] font-semibold text-white"
+                            >
+                              <span className="truncate">{track.name}</span>
                             </div>
-                            <svg viewBox="0 0 900 100" preserveAspectRatio="none" aria-hidden="true" className="block h-full w-full">
-                              <line x1="0" y1="50" x2="900" y2="50" stroke={track.muted ? "#52525b" : accent} strokeOpacity="0.4" strokeWidth="1" />
+                            <svg viewBox="0 0 900 84" preserveAspectRatio="none" aria-hidden="true" className="block h-[calc(100%-15px)] w-full">
+                              <line x1="0" y1="42" x2="900" y2="42" stroke="rgba(255,255,255,0.15)" strokeWidth="1" />
                               <path
-                                d={buildMirroredWaveformPath(track.peaks, 900, 100)}
-                                fill={track.muted ? "#52525b" : accent}
-                                fillOpacity={track.muted ? 0.22 : 0.42}
-                                stroke={track.muted ? "#71717a" : accent}
-                                strokeWidth="1.1"
-                                strokeOpacity={track.muted ? 0.5 : 0.95}
+                                d={buildMirroredWaveformPath(track.peaks, 900, 84)}
+                                fill={track.muted ? "#52525b" : waveCol}
+                                fillOpacity={track.muted ? 0.25 : 0.78}
                               />
                             </svg>
                           </div>
                         ) : (
-                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[9.5px] text-white/0 transition group-hover:text-white/45">
-                            Click to import audio onto Track {idx + 1} · or press ● to record
+                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] text-white/[0.28]">
+                            Click to import audio onto Track {idx + 1}, or press record
                           </span>
                         )}
                       </div>
@@ -3246,402 +3245,80 @@ export function AudioStudioClient({
                   );
                 })}
 
-                {/* Full-height Playhead Line spanning ALL lanes */}
+                {/* Full-height white playhead hairline */}
                 <span
-                  className="pointer-events-none absolute bottom-0 top-0 z-10 w-[1.5px] bg-[#5eead4] shadow-[0_0_8px_rgba(94,234,212,0.75)]"
-                  style={{ left: `calc(348px + (100% - 348px) * ${playheadPct / 100})` }}
+                  className="pointer-events-none absolute inset-y-0 z-10 w-[1px] bg-[#f5f5f7]"
+                  style={{ left: `calc(372px + (100% - 372px) * ${playheadPct / 100})` }}
                 />
               </div>
             </div>
           </div>
 
-          {/* Slim Arrange Footer / Zoom Strip */}
-          <div className="flex h-[24px] shrink-0 items-center justify-between gap-2 border-t border-white/[0.09] bg-[#0e0e13] px-2.5 text-[10px] text-[#a1a1aa]">
-            <span className="truncate font-mono">
-              {activeTrack
-                ? `${activeTrack.name} · ${activeTrack.group} · ${activeTrack.mono ? "Mono" : "Stereo"} · ${formatDuration(activeTrack.trimEnd - activeTrack.trimStart)}`
-                : "Ready · Click any empty track to import WAV/MP3/FLAC, or press Record"}
-            </span>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setTimelineZoom(z => Math.max(100, z - 20))}
-                className="h-[16px] w-[16px] rounded bg-white/[0.07] font-mono text-[10px] leading-none text-white hover:bg-white/[0.15] cursor-pointer"
-                aria-label="Zoom out timeline"
-              >
-                −
-              </button>
-              <input
-                type="range"
-                aria-label="Timeline zoom"
-                min={100}
-                max={320}
-                step={10}
-                value={timelineZoom}
-                onChange={e => setTimelineZoom(Number(e.target.value))}
-                className="studio-slider w-20"
-              />
-              <button
-                type="button"
-                onClick={() => setTimelineZoom(z => Math.min(320, z + 20))}
-                className="h-[16px] w-[16px] rounded bg-white/[0.07] font-mono text-[10px] leading-none text-white hover:bg-white/[0.15] cursor-pointer"
-                aria-label="Zoom in timeline"
-              >
-                +
-              </button>
-              <span className="w-8 text-right font-mono text-[9px] tabular-nums">{timelineZoom}%</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Optional Collapsible Right Inspector (FX Slots, Live Spectrum, Correlation, Clip, Markers) */}
-        <aside
-          className={showInspector ? "flex w-[252px] shrink-0 flex-col gap-2 overflow-y-auto border-l border-white/[0.10] bg-[rgba(12,12,16,0.94)] p-2.5" : "hidden"}
-          aria-label="FX Slot Rack and Master meters"
-        >
-          <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5">
-            <div className="min-w-0">
-              <h4 className="truncate text-[10px] font-semibold uppercase tracking-[0.10em] text-white">
-                {activeTrack ? `FX · ${activeTrack.name}` : "FX · Master"}
-              </h4>
-              <span className="font-mono text-[9px] text-[#71717a]">Click a slot to edit</span>
-            </div>
-            <span className={`font-mono text-[9px] font-semibold ${bypassAll ? "text-[#ff4d63]" : "text-[#6ee7a0]"}`}>
-              {bypassAll ? "DRY" : "ON"}
-            </span>
-          </div>
-
-          <div className="space-y-1">
-            {([
-              ["Slot 1", "Parametric EQ", !eqBypass && !bypassAll, () => setEqBypass(v => !v), () => openTool("processing", "eq")],
-              ["Slot 2", "Dynamics / Comp", (dynamics.compEnabled || dynamics.gateEnabled || dynamics.deEsserEnabled) && !bypassAll, () => setDynamics(d => ({ ...d, compEnabled: !d.compEnabled })), () => openTool("processing", "dynamics")],
-              ["Slot 3", "Vocal Auto-Tune", !bypassAll, null, () => openTool("processing", "pitch")],
-              ["Slot 4", "FX & 3D Spatial", fxRack.some(s => s.enabled) && !bypassAll, null, () => openTool("processing", "fx")],
-              ["Slot 5", "50-Plugin Rack", true, null, () => openTool("plugins")],
-              ["Slot 6", "Master Limiter", mastering.masterLimiter && !bypassAll, () => setMastering(m => ({ ...m, masterLimiter: !m.masterLimiter })), () => openTool("mastering", "master")],
-              ["Slot 7", "Comp & Stems", true, null, () => openTool("editing")],
-              ["Slot 8", "Capture / Mics", true, null, () => openTool("recording")],
-              ["Slot 9", "Mix Analysis", true, null, () => openTool("analysis")],
-              ["Slot 10", "Mixer & DJ Decks", true, null, () => openTool("mixing")]
-            ] as const).map(([slot, label, active, onToggle, onOpen]) => (
-              <div
-                key={slot}
-                className="flex items-center gap-1.5 rounded-[6px] border border-white/[0.08] bg-[rgba(18,18,24,0.86)] px-2 py-1 hover:border-white/[0.18]"
-              >
+          {/* Pinned Bottom Dock (#dock) — Editor waveform OR full real DRIX tool panel */}
+          <section
+            className={
+              !drawerOpen
+                ? "hidden"
+                : dockExpanded
+                  ? "fixed inset-4 z-50 flex flex-col overflow-hidden rounded-[14px] border border-white/[0.18] bg-[rgba(12,12,16,0.97)] shadow-[0_24px_90px_rgba(0,0,0,0.85)] backdrop-blur-md"
+                  : "flex h-[clamp(170px,30vh,270px)] shrink-0 flex-col overflow-hidden border-t border-white/[0.12] bg-gradient-to-b from-[#171216]/95 to-[#100f12]/95"
+            }
+            aria-label="Audio Studio dock panel"
+          >
+            <div className="flex h-[28px] shrink-0 items-center justify-between border-b border-white/[0.08] bg-white/[0.03] px-3">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#a1a1a8]">
+                {dockView === "editor"
+                  ? activeTrack ? `Waveform Editor · ${activeTrack.name}` : "Waveform Editor"
+                  : dockTabs.find(t => t.id === activeDockKey)?.label || "Studio Tool"}
+              </span>
+              <div className="flex items-center gap-1">
+                {dockView === "tool" && (
+                  <button
+                    type="button"
+                    onClick={() => setDockExpanded(v => !v)}
+                    title={dockExpanded ? "Dock to bottom" : "Expand full screen"}
+                    className="inline-flex h-[20px] items-center gap-1 rounded-[5px] px-1.5 text-[10px] text-[#d4d4d8] hover:bg-white/[0.10] hover:text-white cursor-pointer"
+                  >
+                    {dockExpanded ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+                    {dockExpanded ? "Dock" : "Expand"}
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => (onToggle ? onToggle() : onOpen())}
-                  title={onToggle ? `Toggle ${label}` : `Open ${label}`}
-                  className={`h-2.5 w-2.5 shrink-0 rounded-full cursor-pointer ${
-                    active ? "bg-[#6ee7a0] shadow-[0_0_6px_rgba(110,231,160,0.6)]" : "bg-[#3f3f46]"
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={onOpen}
-                  className="flex min-w-0 flex-1 items-center justify-between gap-1 text-left cursor-pointer"
+                  onClick={() => { setDrawerOpen(false); setDockExpanded(false); }}
+                  aria-label="Hide dock panel"
+                  className="inline-flex h-[20px] w-[20px] items-center justify-center rounded-[5px] text-[#a1a1a8] hover:bg-white/[0.10] hover:text-white cursor-pointer"
                 >
-                  <span className="truncate text-[10.5px] font-medium text-[#f5f5f7]">{label}</span>
-                  <span className="shrink-0 font-mono text-[8.5px] text-[#71717a]">{slot}</span>
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
-            ))}
-          </div>
+            </div>
 
-          <div className="space-y-1.5 border-t border-white/[0.08] pt-2">
-            <div className="flex items-center justify-between">
-              <h4 className="text-[10px] font-semibold uppercase tracking-[0.10em] text-[#a1a1aa]">Spectrum</h4>
-              <span className={`font-mono text-[9px] font-semibold ${playing ? "text-[#6ee7a0]" : "text-[#71717a]"}`}>
-                {playing ? "LIVE" : "IDLE"}
-              </span>
-            </div>
-            <div className="overflow-hidden rounded-[6px] border border-white/[0.08]">
-              <canvas
-                ref={sessionSpectrumCanvasRef}
-                width={320}
-                height={96}
-                aria-label="Live audio spectrum analyser"
-                className="block h-[74px] w-full bg-[#060609]"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1 border-t border-white/[0.08] pt-2">
-            <div className="flex items-center justify-between">
-              <h4 className="text-[10px] font-semibold uppercase tracking-[0.10em] text-[#a1a1aa]">Correlation</h4>
-              <span className="font-mono text-[10px] font-semibold text-white tabular-nums">
-                {playing ? liveMetrics.phase.toFixed(2) : "—"}
-              </span>
-            </div>
-            <div className="relative h-[8px] rounded-full" style={{ background: "linear-gradient(90deg, #7f1d2d, #241a1d 50%, #1f6b43)" }}>
-              {playing && (
-                <span
-                  className="absolute top-1/2 h-3 w-1.5 -translate-y-1/2 rounded-[2px] bg-white shadow"
-                  style={{ left: `calc(${Math.round(((liveMetrics.phase + 1) / 2) * 96 + 2)}% - 3px)` }}
-                />
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-1.5 border-t border-white/[0.08] pt-2">
-            <h4 className="truncate text-[10px] font-semibold uppercase tracking-[0.10em] text-[#a1a1aa]">
-              {activeTrack ? `Clip · T${String(activeTrackIndex + 1).padStart(2, "0")}` : "Selected Clip"}
-            </h4>
-            {activeTrack ? (
-              <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                <label className="rounded-[5px] border border-white/[0.09] bg-black/50 px-2 py-1 text-[#a1a1aa]">
-                  <span className="block text-[8px]">IN (s)</span>
-                  <input type="number" min={0} max={activeTrack.trimEnd} step={0.1} value={Number(activeTrack.trimStart.toFixed(2))} onChange={e => updateTrack(activeTrack.id, { trimStart: Math.max(0, Number(e.target.value)) })} className="w-full border-0 bg-transparent font-mono text-[10.5px] text-white tabular-nums focus:outline-none" />
-                </label>
-                <label className="rounded-[5px] border border-white/[0.09] bg-black/50 px-2 py-1 text-[#a1a1aa]">
-                  <span className="block text-[8px]">OUT (s)</span>
-                  <input type="number" min={activeTrack.trimStart + 0.1} max={activeTrack.buffer.duration} step={0.1} value={Number(activeTrack.trimEnd.toFixed(2))} onChange={e => updateTrack(activeTrack.id, { trimEnd: Math.min(activeTrack.buffer.duration, Number(e.target.value)) })} className="w-full border-0 bg-transparent font-mono text-[10.5px] text-white tabular-nums focus:outline-none" />
-                </label>
-                <label className="rounded-[5px] border border-white/[0.09] bg-black/50 px-2 py-1 text-[#a1a1aa]">
-                  <span className="block text-[8px]">SYNC (s)</span>
-                  <input type="number" min={0} step={0.05} value={Number(activeTrack.offset.toFixed(2))} onChange={e => updateTrack(activeTrack.id, { offset: Math.max(0, Number(e.target.value)) })} className="w-full border-0 bg-transparent font-mono text-[10.5px] text-white tabular-nums focus:outline-none" />
-                </label>
-                <label className="rounded-[5px] border border-white/[0.09] bg-black/50 px-2 py-1 text-[#a1a1aa]">
-                  <span className="block text-[8px]">XFADE (s)</span>
-                  <input type="number" min={0} max={3} step={0.05} value={Number(activeTrack.crossfadeSec.toFixed(2))} onChange={e => updateTrack(activeTrack.id, { crossfadeSec: Math.max(0, Math.min(3, Number(e.target.value))) })} className="w-full border-0 bg-transparent font-mono text-[10.5px] text-white tabular-nums focus:outline-none" />
-                </label>
-              </div>
-            ) : (
-              <p className="text-[10px] text-[#71717a]">Select a track to edit trim, sync &amp; crossfade.</p>
-            )}
-          </div>
-
-          <div className="space-y-1 border-t border-white/[0.08] pt-2">
-            <div className="flex items-center justify-between">
-              <h4 className="text-[10px] font-semibold uppercase tracking-[0.10em] text-[#a1a1aa]">Markers</h4>
-              <button
-                type="button"
-                onClick={() => setArrangementMarkers(v => [...v, { id: crypto.randomUUID(), name: markerName.trim() || `M${v.length + 1}`, time: playhead }].sort((a, b) => a.time - b.time))}
-                className="text-[9.5px] font-semibold text-[#ff6b7d] hover:text-white cursor-pointer"
-              >
-                + Add
-              </button>
-            </div>
-            {arrangementMarkers.length === 0 ? (
-              <p className="text-[10px] text-[#71717a]">No markers yet.</p>
-            ) : (
-              <div className="space-y-1">
-                {arrangementMarkers.map(m => (
-                  <div key={m.id} className="flex items-center justify-between gap-1 rounded-[5px] bg-white/[0.04] px-2 py-1 text-[10px]">
-                    <button type="button" onClick={() => seekToPlayhead(m.time)} className="truncate text-left text-[#f5f5f7] hover:text-white cursor-pointer">{m.name}</button>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <span className="font-mono text-[9px] text-[#a1a1aa] tabular-nums">{formatDuration(m.time)}</span>
-                      <button type="button" aria-label={`Remove marker ${m.name}`} onClick={() => setArrangementMarkers(v => v.filter(x => x.id !== m.id))} className="text-[#71717a] hover:text-[#ff4d63] cursor-pointer">×</button>
-                    </div>
+            {/* Close-up Clip Waveform Editor View */}
+            {dockView === "editor" && (
+              <div className="min-h-0 flex-1 p-2.5">
+                {activeTrack ? (
+                  <ClipWaveformEditor
+                    name={activeTrack.name}
+                    peaks={activeTrack.peaks}
+                    color={TRACK_WAVE_COLORS[Math.max(0, activeTrackIndex) % TRACK_WAVE_COLORS.length]}
+                    channels={activeTrack.buffer.numberOfChannels}
+                    sampleRate={activeTrack.buffer.sampleRate}
+                    trimStart={activeTrack.trimStart}
+                    trimEnd={activeTrack.trimEnd}
+                    offset={activeTrack.offset}
+                    playhead={playhead}
+                    onSeek={t => seekToPlayhead(t)}
+                  />
+                ) : (
+                  <div className="flex h-full items-center rounded-[12px] bg-[#08080a]/75 px-4 text-[12px] text-white/45">
+                    Select a track with audio to see its waveform up close.
                   </div>
-                ))}
+                )}
               </div>
             )}
-          </div>
-        </aside>
-      </div>
 
-      {/* 4. PINNED FULL-WIDTH REAPER BOTTOM HARDWARE TRANSPORT BAR */}
-      <footer className="flex h-[56px] shrink-0 items-center justify-between gap-3 overflow-x-auto border-t border-white/[0.12] bg-gradient-to-b from-[#17171d] to-[#0f0f14] px-3">
-        {/* Left Hardware Transport Buttons */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => { if (playing) seekToPlayhead(0); else setPlayhead(0); }}
-            title="Return to start (Home)"
-            aria-label="Return to start"
-            className="inline-flex h-[32px] w-[32px] items-center justify-center rounded-[6px] border border-white/[0.10] bg-white/[0.05] text-[#e4e4e7] hover:bg-white/[0.12] cursor-pointer"
-          >
-            <SkipBack className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleToggleMicRecording()}
-            title={recordingMic ? "Stop Recording" : "Record"}
-            aria-label={recordingMic ? "Stop Recording" : "Record"}
-            className={`inline-flex h-[38px] w-[38px] items-center justify-center rounded-full border transition cursor-pointer ${
-              recordingMic
-                ? "border-[#ff8a98] bg-[#e11d48] text-white shadow-[0_0_16px_rgba(225,29,72,0.85)]"
-                : "border-[#ff4d63]/55 bg-[#2a1218] text-[#ff4d63] hover:bg-[#e11d48] hover:text-white"
-            }`}
-          >
-            <span className={`h-3.5 w-3.5 rounded-full ${recordingMic ? "animate-pulse bg-white" : "bg-current"}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleTogglePlay()}
-            disabled={tracks.length === 0}
-            title={playing ? "Pause (Space)" : "Play (Space)"}
-            aria-label={playing ? "Pause" : "Play"}
-            className={`inline-flex h-[40px] w-[40px] items-center justify-center rounded-full border transition disabled:opacity-40 cursor-pointer ${
-              playing
-                ? "border-[#6ee7a0]/65 bg-[#15803d] text-white shadow-[0_0_14px_rgba(34,197,94,0.55)]"
-                : "border-white/[0.22] bg-gradient-to-b from-[#3f3f46] to-[#27272a] text-white hover:brightness-115"
-            }`}
-          >
-            {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setLoopEnabled(v => !v)}
-            title="Toggle Loop (L)"
-            aria-label="Toggle Loop"
-            className={`inline-flex h-[32px] w-[32px] items-center justify-center rounded-[6px] border cursor-pointer ${
-              loopEnabled ? "border-[#ff4d63]/50 bg-[#d11a2a]/25 text-[#ff6b7d]" : "border-white/[0.10] bg-white/[0.05] text-[#a1a1aa] hover:text-white"
-            }`}
-          >
-            <Repeat className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => { stopPlayback(); setPlayhead(0); }}
-            title="Stop & return to 0:00.000"
-            aria-label="Stop"
-            className="inline-flex h-[32px] w-[32px] items-center justify-center rounded-[6px] border border-white/[0.10] bg-white/[0.05] text-[#e4e4e7] hover:bg-white/[0.12] cursor-pointer"
-          >
-            <Square className="h-3 w-3" />
-          </button>
-        </div>
-
-        {/* Big Bold Bar.Beat.Tick / M:SS.mmm Readout */}
-        <div className="flex shrink-0 items-center gap-3 rounded-[7px] border border-white/[0.12] bg-[#060609] px-3 py-1 shadow-inner">
-          <div className="font-mono text-[20px] font-bold leading-none tracking-[-0.02em] text-white tabular-nums">
-            {formatBarsBeats(playhead, bpm)}
-            <span className="mx-1.5 font-normal text-[#71717a]">/</span>
-            <span className="text-[#e4e4e7]">{formatTimeMs(playhead)}</span>
-          </div>
-        </div>
-
-        {/* Status Pill */}
-        <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-semibold">
-          <span
-            className={`rounded-[5px] border px-2.5 py-1 ${
-              recordingMic
-                ? "border-[#ff4d63]/50 bg-[#d11a2a]/25 text-[#ff8a98]"
-                : playing
-                  ? "border-[#6ee7a0]/45 bg-[#15803d]/25 text-[#6ee7a0]"
-                  : "border-white/[0.10] bg-black/50 text-[#d4d4d8]"
-            }`}
-          >
-            [{recordingMic ? `REC ${formatDuration(recSeconds)}` : reaperStatusLabel}]
-          </span>
-        </div>
-
-        {/* Center/Right Compact Metering & Selection */}
-        <div className="hidden shrink-0 items-center gap-3 rounded-[7px] border border-white/[0.09] bg-black/45 px-2.5 py-1 font-mono text-[10px] tabular-nums xl:flex">
-          <span className="text-[#a1a1aa]">LUFS <b className="text-white">{liveMetrics.lufs.toFixed(1)}</b></span>
-          <span className="text-[#a1a1aa]">TP <b className={liveMetrics.truePeakDb >= -1 ? "text-[#ff4d63]" : "text-white"}>{liveMetrics.truePeakDb.toFixed(1)}</b></span>
-          <span className="text-[#a1a1aa]">GR <b className="text-white">-{liveMetrics.grDb.toFixed(1)}</b></span>
-          <span className="text-[#a1a1aa]">CORR <b className={liveMetrics.phase < 0 ? "text-[#ff4d63]" : "text-[#6ee7a0]"}>{playing ? liveMetrics.phase.toFixed(2) : "—"}</b></span>
-        </div>
-
-        {/* Time Sig / BPM / Click / Master Fader / Output */}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <span className="rounded-[5px] border border-white/[0.10] bg-black/45 px-2 py-1 font-mono text-[10.5px] font-semibold text-[#e4e4e7]">
-            4/4
-          </span>
-          <div className="flex items-center gap-1 rounded-[5px] border border-white/[0.10] bg-black/45 px-2 py-0.5">
-            <button
-              type="button"
-              onClick={() => setMetronomeOn(v => !v)}
-              title="Toggle Metronome Click"
-              className={`font-mono text-[9.5px] font-semibold cursor-pointer ${metronomeOn ? "text-[#ff4d63]" : "text-[#a1a1aa] hover:text-white"}`}
-            >
-              ♩=
-            </button>
-            <input
-              type="number"
-              min={40}
-              max={220}
-              value={bpm}
-              onChange={e => setBpm(Math.max(40, Math.min(220, Number(e.target.value) || 120)))}
-              aria-label="BPM"
-              className="w-10 border-0 bg-transparent text-right font-mono text-[11px] font-bold text-white tabular-nums focus:outline-none"
-            />
-          </div>
-
-          <label className="hidden items-center gap-1.5 rounded-[5px] border border-white/[0.10] bg-black/45 px-2 py-1 lg:flex">
-            <span className="font-mono text-[9.5px] font-semibold text-[#ff6b7d]">MST</span>
-            <input
-              type="range"
-              aria-label="Master gain"
-              min={-12}
-              max={12}
-              step={0.1}
-              value={mastering.masterGainDb}
-              onChange={e => setMastering(m => ({ ...m, masterGainDb: Number(e.target.value) }))}
-              className="studio-slider w-16"
-            />
-            <span className="w-9 text-right font-mono text-[9.5px] text-white tabular-nums">
-              {mastering.masterGainDb > 0 ? `+${mastering.masterGainDb.toFixed(1)}` : mastering.masterGainDb.toFixed(1)}
-            </span>
-          </label>
-
-          <div className="relative hidden md:block">
-            <select
-              aria-label="Audio Studio output device"
-              value={selectedAudioOutputId}
-              onChange={event => void handleAudioOutputChange(event.target.value)}
-              disabled={!supportsAudioOutputSelection}
-              className="h-[28px] max-w-[140px] appearance-none rounded-[5px] border border-white/[0.10] bg-black/55 pl-2 pr-6 text-[10px] text-[#e4e4e7] disabled:opacity-50"
-            >
-              <option value="default">Out: Default</option>
-              {audioOutputDevices.map((device, index) => (
-                <option key={device.deviceId || index} value={device.deviceId}>{device.label || `Audio Output ${index + 1}`}</option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#a1a1aa]" />
-          </div>
-        </div>
-      </footer>
-
-      {/* 3. FLOATING / DOCKED FL STUDIO TOOL WINDOW (opens on any FX Slot / Browser click) */}
-      <section className={drawerOpen
-        ? "fixed inset-4 z-50 flex flex-col overflow-hidden rounded-[14px] border border-white/[0.18] bg-[rgba(12,12,16,0.96)] shadow-[0_24px_90px_rgba(0,0,0,0.8)] backdrop-blur-md"
-        : "hidden"
-      } aria-label="Audio Studio tool window">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.10] bg-[rgba(18,18,24,0.9)] px-3 py-2">
-          <div className="inline-flex flex-wrap items-center gap-[2px] rounded-[9px] border border-white/[0.09] bg-[rgba(255,255,255,0.04)] p-[2px]" role="tablist" aria-label="Tool window tab">
-            {([
-              ["mixer", "Mixer & DJ", AudioLines, activeWorkspace === "mixing", () => setActiveWorkspace("mixing")],
-              ["eq", "EQ & RTA", Sliders, activeWorkspace === "processing" && rackTab === "eq", () => { setActiveWorkspace("processing"); setRackTab("eq"); }],
-              ["dynamics", "Dynamics", Activity, activeWorkspace === "processing" && rackTab === "dynamics", () => { setActiveWorkspace("processing"); setRackTab("dynamics"); }],
-              ["pitch", "Auto-Tune", AudioLines, activeWorkspace === "processing" && rackTab === "pitch", () => { setActiveWorkspace("processing"); setRackTab("pitch"); }],
-              ["fx", "FX Rack", Compass, activeWorkspace === "processing" && rackTab === "fx", () => { setActiveWorkspace("processing"); setRackTab("fx"); }],
-              ["plugins", "Plugins (50)", Layers, activeWorkspace === "plugins", () => setActiveWorkspace("plugins")],
-              ["master", "Master", Disc, activeWorkspace === "mastering" || (activeWorkspace === "processing" && rackTab === "master"), () => { setActiveWorkspace("mastering"); setRackTab("master"); }],
-              ["editing", "Comp & Edit", Scissors, activeWorkspace === "editing", () => setActiveWorkspace("editing")],
-              ["recording", "Capture", Mic, activeWorkspace === "recording", () => setActiveWorkspace("recording")],
-              ["analysis", "Analysis", Activity, activeWorkspace === "analysis", () => setActiveWorkspace("analysis")]
-            ] as const).map(([id, label, Icon, isActive, onSelect]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={onSelect}
-                className={`inline-flex h-[26px] items-center gap-1 rounded-[6px] px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                  isActive
-                    ? "bg-gradient-to-b from-[#ff3b5c] to-[#c70f2d] text-white shadow-[0_2px_10px_rgba(209,26,42,0.4)]"
-                    : "text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white"
-                }`}
-              >
-                <Icon className="h-3 w-3" />
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(false)}
-            className="studio-keycap inline-flex h-[28px] items-center gap-1 rounded-[7px] px-2.5 text-[11px] font-semibold text-white cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" /> Close
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+            <div className={dockView === "tool" ? "min-h-0 flex-1 space-y-4 overflow-y-auto p-3" : "hidden"}>
       <div data-audio-workspaces="editing" className={activeWorkspace === "editing" ? "space-y-4" : "hidden"}>
       <section className="studio-panel overflow-hidden rounded-md border border-white/[0.13]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.13] px-4 py-3">
@@ -5458,9 +5135,183 @@ export function AudioStudioClient({
         })()}
       </section>
       </div>
+            </div>
+          </section>
         </div>
-      </section>
 
+        {/* Right Apple Glass LED VU Meters Rack */}
+        {showInspector && (
+          <StudioMetersRack
+            playing={playing}
+            lufs={liveMetrics.lufs}
+            truePeakDb={liveMetrics.truePeakDb}
+            phase={liveMetrics.phase}
+            leftDb={masterLeftDb}
+            rightDb={masterRightDb}
+            trackName={activeTrack?.name ?? "Track 1"}
+            chainItems={chainItems}
+            spectrumCanvasRef={sessionSpectrumCanvasRef}
+          />
+        )}
+      </div>
+
+      {/* 4. STATUS & ZOOM STRIP */}
+      <div className="flex h-[24px] shrink-0 items-center gap-2 border-t border-white/[0.09] bg-white/[0.025] px-2.5 font-mono text-[10.5px] text-[#a1a1a8]">
+        <span className="truncate">
+          {activeTrack
+            ? `${activeTrack.name} · ${activeTrack.group} · ${activeTrack.mono ? "Mono" : "Stereo"} · ${formatDuration(activeTrack.trimEnd - activeTrack.trimStart)}`
+            : "Track 1 · Ready · Vocals"}
+        </span>
+        <select
+          aria-label="Audio Studio output device"
+          value={selectedAudioOutputId}
+          onChange={event => void handleAudioOutputChange(event.target.value)}
+          disabled={!supportsAudioOutputSelection}
+          className="ml-auto hidden h-[18px] max-w-[160px] rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-1.5 text-[9.5px] text-[#d4d4d8] outline-none sm:block disabled:opacity-50"
+        >
+          <option value="default" className="bg-[#1c1a1d]">Out: Default</option>
+          {audioOutputDevices.map((device, index) => (
+            <option key={device.deviceId || index} value={device.deviceId} className="bg-[#1c1a1d]">{device.label || `Audio Output ${index + 1}`}</option>
+          ))}
+        </select>
+        <span>zoom</span>
+        <input
+          type="range"
+          aria-label="Timeline zoom"
+          min={100}
+          max={320}
+          step={10}
+          value={timelineZoom}
+          onChange={e => setTimelineZoom(Number(e.target.value))}
+          className="studio-slider w-[110px]"
+        />
+        <button
+          type="button"
+          onClick={() => setTimelineZoom(100)}
+          className="h-[18px] rounded-[5px] border border-white/[0.10] bg-white/[0.06] px-2 text-[10px] text-[#f5f5f7] hover:bg-white/[0.14] cursor-pointer"
+        >
+          fit
+        </button>
+      </div>
+
+      {/* 5. PINNED FULL-WIDTH HARDWARE TRANSPORT BAR */}
+      <footer className="flex h-[48px] shrink-0 items-center gap-2 overflow-x-auto border-t border-white/[0.09] bg-white/[0.03] px-2.5 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={() => { if (playing) seekToPlayhead(0); else setPlayhead(0); }}
+          title="Back to start"
+          aria-label="Back to start"
+          className="grid h-[32px] w-[38px] shrink-0 place-items-center rounded-[8px] border border-white/[0.10] bg-white/[0.07] text-[#f5f5f7] hover:bg-white/[0.14] cursor-pointer"
+        >
+          <SkipBack className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => { stopPlayback(); setPlayhead(0); }}
+          title="Stop"
+          aria-label="Stop"
+          className="grid h-[32px] w-[38px] shrink-0 place-items-center rounded-[8px] border border-white/[0.10] bg-white/[0.07] text-[#f5f5f7] hover:bg-white/[0.14] cursor-pointer"
+        >
+          <Square className="h-3 w-3 fill-current" />
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleTogglePlay()}
+          disabled={tracks.length === 0}
+          title={playing ? "Pause (Space)" : "Play (Space)"}
+          aria-label={playing ? "Pause" : "Play"}
+          className={`grid h-[32px] w-[52px] shrink-0 place-items-center rounded-[8px] border transition disabled:opacity-40 cursor-pointer ${
+            playing
+              ? "border-[#30d158]/45 bg-[#30d158]/20 text-[#63e884]"
+              : "border-white/[0.14] bg-white/[0.10] text-white hover:bg-white/[0.18]"
+          }`}
+        >
+          {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleToggleMicRecording()}
+          title="Record"
+          aria-label="Record"
+          className={`grid h-[32px] w-[38px] shrink-0 place-items-center rounded-[8px] border transition cursor-pointer ${
+            recordingMic
+              ? "border-[#ff453a] bg-[#ff453a] text-white"
+              : "border-white/[0.10] bg-white/[0.07] text-[#ff453a] hover:bg-white/[0.14]"
+          }`}
+        >
+          <span className="h-3 w-3 rounded-full bg-current" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setLoopEnabled(v => !v)}
+          title="Loop (L)"
+          aria-label="Loop"
+          className={`grid h-[32px] w-[38px] shrink-0 place-items-center rounded-[8px] border cursor-pointer ${
+            loopEnabled
+              ? "border-[#ff375f]/50 bg-[#ff375f]/25 text-[#ffd5dd]"
+              : "border-white/[0.10] bg-white/[0.07] text-[#f5f5f7] hover:bg-white/[0.14]"
+          }`}
+        >
+          <Repeat className="h-3.5 w-3.5" />
+        </button>
+
+        <div className="shrink-0 rounded-[8px] border border-white/[0.08] bg-black/55 px-3 py-1 font-mono text-[17px] leading-none tabular-nums">
+          <b className="text-white">{formatBarsBeats(playhead, bpm)}</b>
+          <span className="mx-1.5 text-[#a1a1a8]">/</span>
+          <span className="text-[#f5f5f7]">{formatTimeMs(playhead)}</span>
+        </div>
+
+        <span
+          className={`shrink-0 rounded-[8px] border px-2.5 py-1 font-mono text-[11px] ${
+            recordingMic
+              ? "border-[#ff375f]/50 bg-[#ff375f]/25 text-[#ffd5dd]"
+              : playing
+                ? "border-[#30d158]/40 bg-[#30d158]/15 text-[#63e884]"
+                : "border-white/[0.08] bg-black/55 text-[#f5f5f7]"
+          }`}
+        >
+          [{recordingMic ? `Rec ${formatDuration(recSeconds)}` : reaperStatusLabel}]
+        </span>
+
+        <div className="hidden shrink-0 items-center gap-3 rounded-[8px] border border-white/[0.08] bg-black/55 px-3 py-1.5 font-mono text-[11px] text-[#f5f5f7] tabular-nums xl:flex">
+          <span>LUFS {fmtMeter(liveMetrics.lufs)}</span>
+          <span>TP {fmtMeter(liveMetrics.truePeakDb)}</span>
+          <span>GR {playing ? (-liveMetrics.grDb).toFixed(1) : "0.0"}</span>
+          <span>CORR {playing ? liveMetrics.phase.toFixed(2) : "0.00"}</span>
+        </div>
+
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <span className="rounded-[8px] border border-white/[0.08] bg-black/55 px-2.5 py-1.5 font-mono text-[11px] text-[#f5f5f7]">4/4</span>
+          <label className="inline-flex items-center gap-1 rounded-[8px] border border-white/[0.08] bg-black/55 px-2 py-1 font-mono text-[11px] text-[#f5f5f7]">
+            <span>♩</span>
+            <input
+              type="number"
+              min={40}
+              max={240}
+              value={bpm}
+              onChange={e => setBpm(Math.max(40, Math.min(240, Number(e.target.value) || 120)))}
+              aria-label="BPM"
+              className="w-11 border-0 bg-transparent text-right font-mono text-[11px] text-white focus:outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setMetronomeOn(v => !v)}
+            className={`h-[30px] rounded-[8px] border px-2.5 text-[11px] font-medium cursor-pointer ${
+              metronomeOn ? "border-[#ff375f]/50 bg-[#ff375f]/25 text-[#ffd5dd]" : "border-white/[0.10] bg-white/[0.07] text-[#f5f5f7]"
+            }`}
+          >
+            MET
+          </button>
+          <button
+            type="button"
+            onClick={() => setArrangementMarkers(v => [...v, { id: crypto.randomUUID(), name: markerName.trim() || `M${v.length + 1}`, time: playhead }].sort((a, b) => a.time - b.time))}
+            className="inline-flex h-[30px] items-center gap-1 rounded-[8px] border border-white/[0.10] bg-white/[0.07] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:bg-white/[0.14] cursor-pointer"
+          >
+            <Flag className="h-3 w-3" /> Marker
+          </button>
+        </div>
+      </footer>
     </div>
   );
 }
