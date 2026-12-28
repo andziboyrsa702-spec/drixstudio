@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { AudioLines, Copy, Film, LayoutGrid, List, Mic2, Play, Plus, Scissors, Search, Trash2, Upload, X } from "lucide-react";
 import { createProject, deleteProject, duplicateProject, updateProjectStatus } from "@/app/auth/actions";
@@ -65,6 +65,19 @@ function statusPillClass(status: ProjectSummary["status"]): string {
   return "text-[#a1a1aa]";
 }
 
+export function NewProjectHeaderButton() {
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event("drix:new-project"))}
+      className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-gradient-to-b from-[#ff3b5c] to-[#c30e2c] px-3 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(224,24,60,0.4)] transition hover:brightness-110 cursor-pointer"
+    >
+      <Plus className="h-3.5 w-3.5" />
+      New project
+    </button>
+  );
+}
+
 export function ProjectsClient({
   projects,
   initialShowCreate = false,
@@ -85,6 +98,15 @@ export function ProjectsClient({
   const [selectedType, setSelectedType] = useState<ProjectType>("video");
   const [aspectRatio, setAspectRatio] = useState(initialPreferences.defaultAspect);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+
+  useEffect(() => {
+    const onOpenCreate = () => {
+      setShowCreate(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("drix:new-project", onOpenCreate);
+    return () => window.removeEventListener("drix:new-project", onOpenCreate);
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -252,7 +274,7 @@ export function ProjectsClient({
       {heroProject && (() => {
         const { summary, specs } = parseProjectDescription(heroProject.description);
         return (
-          <section className="studio-card grid grid-cols-1 overflow-hidden rounded-[18px] border border-white/[0.10] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.18),0_18px_44px_rgba(0,0,0,0.45)] lg:h-[292px] lg:grid-cols-[minmax(0,600px)_1fr]">
+          <section className="grid grid-cols-1 overflow-hidden rounded-[18px] border border-white/[0.06] bg-[#1a1316] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.18),0_18px_44px_rgba(0,0,0,0.53)] lg:h-[292px] lg:grid-cols-[minmax(0,600px)_1fr]">
             <div className="relative min-h-[220px] overflow-hidden bg-[var(--canvas)] lg:min-h-0">
               {heroProject.thumbnailUrl && heroProject.thumbnailType === "image" ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -294,7 +316,7 @@ export function ProjectsClient({
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 bg-gradient-to-br from-[rgba(42,18,25,0.62)] via-[rgba(22,16,20,0.72)] to-[rgba(14,14,18,0.82)] px-6 py-6 lg:px-7">
+            <div className="flex flex-col gap-3 bg-[linear-gradient(120deg,#2a1219,#161012_70%)] px-[30px] py-[26px]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#ff7a8c]">Continue editing</span>
                 <form action={updateProjectStatus} className="shrink-0">
@@ -382,7 +404,7 @@ export function ProjectsClient({
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <label className="flex h-9 w-[280px] items-center gap-2 rounded-[11px] border border-white/[0.11] bg-[rgba(10,10,14,0.75)] px-3 focus-within:border-white/[0.22]">
+          <label className="flex h-9 w-full max-w-[300px] items-center gap-2 rounded-[11px] bg-[#0b0809] px-3 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.11)] focus-within:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.25)]">
             <Search className="h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
             <input
               type="search"
@@ -454,16 +476,6 @@ export function ProjectsClient({
               <List className="h-3.5 w-3.5" />
             </button>
           </div>
-          {!showCreate && (
-            <button
-              type="button"
-              onClick={() => setShowCreate(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-gradient-to-b from-[#ff3b5c] to-[#c30e2c] px-3.5 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(224,24,60,0.4)] hover:brightness-110 cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New project
-            </button>
-          )}
         </div>
       </div>
 
@@ -476,45 +488,52 @@ export function ProjectsClient({
             return (
               <article
                 key={project.id}
-                className="studio-card group flex flex-col overflow-hidden rounded-[18px] border border-white/[0.10] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.16),0_18px_44px_rgba(0,0,0,0.42)] transition-colors hover:border-white/[0.18]"
+                className="group flex flex-col overflow-hidden rounded-[18px] border border-white/[0.06] bg-[#1a1316] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.18),0_18px_44px_rgba(0,0,0,0.53)] transition-colors hover:border-white/[0.18]"
               >
-                <Link
-                  href={`/editor/${project.id}`}
-                  className="relative flex h-[166px] items-center justify-center overflow-hidden bg-[var(--canvas)]"
-                >
+                <div className="relative flex h-[166px] items-center justify-center overflow-hidden bg-[#0a0708]">
                   {project.thumbnailUrl && project.thumbnailType === "image" ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={project.thumbnailUrl}
-                      alt={project.name}
-                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-                    />
+                    <Link href={`/editor/${project.id}`} className="block h-full w-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={project.thumbnailUrl}
+                        alt={project.name}
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                      />
+                    </Link>
                   ) : project.thumbnailUrl && project.thumbnailType === "video" ? (
-                    <video
-                      src={project.thumbnailUrl}
-                      muted
-                      playsInline
-                      preload="metadata"
-                      className="h-full w-full object-cover"
-                    />
+                    <Link href={`/editor/${project.id}`} className="block h-full w-full">
+                      <video
+                        src={project.thumbnailUrl}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full object-cover"
+                      />
+                    </Link>
                   ) : (
                     <div
-                      className="flex h-full w-full flex-col items-center justify-center gap-2"
-                      style={{ background: "radial-gradient(circle, rgba(58,22,32,0.72), #0a0708 72%)" }}
+                      className="flex h-full w-full flex-col items-center justify-center gap-2.5"
+                      style={{ background: "radial-gradient(circle, #3a1620, #0a0708 70%)" }}
                     >
-                      <Film className="h-7 w-7 text-[#a1a1aa]" />
-                      <span className="text-[11.5px] text-[#a1a1aa]">No media yet</span>
+                      <Film className="h-[30px] w-[30px] text-[#f6f2f3]" />
+                      <span className="text-[12px] text-[#aea1a5]">No media yet</span>
+                      <Link
+                        href={`/media?project=${project.id}`}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-white/[0.06] px-3 text-[12px] font-medium text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] transition hover:bg-white/[0.12]"
+                      >
+                        <Upload className="h-3.5 w-3.5" /> Import media
+                      </Link>
                     </div>
                   )}
                   <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between">
-                    <span className="rounded-[7px] bg-black/65 px-2 py-1 font-mono text-[10px] font-semibold text-white backdrop-blur-sm">
+                    <span className="rounded-[7px] bg-black/65 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-sm">
                       {specs.aspectRatio}
                     </span>
-                    <span className="rounded-[7px] bg-black/65 px-2 py-1 font-mono text-[10px] font-semibold text-white backdrop-blur-sm">
+                    <span className="rounded-[7px] bg-black/65 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-sm">
                       {specs.resolution.toUpperCase()} · {specs.fps}p
                     </span>
                   </div>
-                </Link>
+                </div>
 
                 <div className="flex flex-1 flex-col gap-2.5 p-3.5">
                   <div className="flex items-center justify-between gap-2">

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Upload } from "lucide-react";
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
-import { ProjectsClient, type ProjectSummary } from "./projects-client";
+import { ProjectsClient, NewProjectHeaderButton, type ProjectSummary } from "./projects-client";
 
 type Props = { searchParams: Promise<{ error?: string; created?: string; new?: string }> };
 
@@ -76,15 +76,18 @@ export default async function ProjectsPage({ searchParams }: Props) {
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Projects"
-      sectionSubtitle="Manage productions, sequence specs, real media previews, and version copies"
+      sectionSubtitle="Manage productions, sequence specs, real media previews and version copies"
       actions={
-        <Link
-          href="/media"
-          className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-medium text-[#f5f5f7] hover:text-white"
-        >
-          <Upload className="h-3.5 w-3.5 text-[#a1a1aa]" />
-          Import media
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/media"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-white/[0.15] bg-white/[0.06] px-3 text-[12px] font-medium text-[#f6f2f3] transition hover:bg-white/[0.10]"
+          >
+            <Upload className="h-3.5 w-3.5 text-[#aea1a5]" />
+            Import media
+          </Link>
+          <NewProjectHeaderButton />
+        </div>
       }
     >
       <ProjectsClient
