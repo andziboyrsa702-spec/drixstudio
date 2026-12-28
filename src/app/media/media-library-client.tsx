@@ -2,26 +2,31 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AudioLines,
   Check,
+  Copy,
+  Download,
   Edit3,
-  ExternalLink,
   Film,
   Folder,
-  Grid2x2,
+  FolderPlus,
   HardDrive,
   Image as ImageIcon,
+  LayoutGrid,
   List,
+  Mic2,
+  Play,
+  Plus,
   RefreshCw,
+  Scissors,
   Search,
   Trash2,
-  UploadCloud,
-  X
+  Upload
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { formatBytes, formatRelativeDate } from "@/lib/timecode";
+import { formatBytes } from "@/lib/timecode";
 import { uploadResumableTus } from "@/lib/tus-upload";
 
 export type LibraryAsset = {
@@ -40,8 +45,8 @@ export type LibraryAsset = {
 
 type ProjectOption = { id: string; name: string };
 
-const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB via TUS resumable
-const RESUMABLE_THRESHOLD_BYTES = 18 * 1024 * 1024; // >18 MB automatically uses TUS chunked upload
+const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024;
+const RESUMABLE_THRESHOLD_BYTES = 18 * 1024 * 1024;
 const ACCEPTED_MIME_TYPES = new Set([
   "video/mp4",
   "video/quicktime",
@@ -63,7 +68,7 @@ const ACCEPTED_MIME_TYPES = new Set([
   "image/svg+xml"
 ]);
 
-const DEFAULT_FOLDERS = ["General", "A-Roll", "B-Roll", "Audio & Music", "Graphics & Logos"];
+const DEFAULT_FOLDERS = ["General", "Extracted Audio"];
 
 function safeFilename(name: string) {
   const cleaned = name
@@ -81,6 +86,54 @@ function detectMediaType(mime: string): "video" | "audio" | "image" | "other" {
   return "other";
 }
 
+function formatShortMonthDay(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function formatFullDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function fileBadgeLabel(asset: LibraryAsset): string {
+  const dot = asset.original_filename.lastIndexOf(".");
+  if (dot > -1 && dot < asset.original_filename.length - 1) {
+    return asset.original_filename.slice(dot + 1).toUpperCase().slice(0, 5);
+  }
+  return asset.media_type.toUpperCase();
+}
+
+function fileTypeLabel(asset: LibraryAsset): string {
+  const ext = fileBadgeLabel(asset);
+  if (asset.media_type === "video") return `${ext} video`;
+  if (asset.media_type === "audio") return `${ext} audio`;
+  if (asset.media_type === "image") return `${ext} image`;
+  return asset.mime_type || "File";
+}
+
+function buildSeededWaveformPath(seed: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const parts: string[] = [];
+  for (let x = 4; x < 298; x += 4) {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    const norm = ((h >>> 0) % 1000) / 1000;
+    const amp = 4 + norm * 28;
+    const y1 = (40 - amp).toFixed(1);
+    const y2 = (40 + amp).toFixed(1);
+    parts.push(`M${x} ${y1}V${y2}`);
+  }
+  return parts.join("");
+}
+
 type UploadQueueItem = {
   id: string;
   name: string;
@@ -90,6 +143,19 @@ type UploadQueueItem = {
   status: "queued" | "uploading" | "done" | "error" | "cancelled";
   error?: string;
 };
+
+export function MediaUploadHeaderButton() {
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event("drix:media-upload"))}
+      className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-gradient-to-b from-[#ff3b5c] to-[#c30e2c] px-3 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(224,24,60,0.4)] transition hover:brightness-110 cursor-pointer"
+    >
+      <Upload className="h-3.5 w-3.5" />
+      Upload
+    </button>
+  );
+}
 
 export function MediaLibraryClient({
   projects,
@@ -103,9 +169,11 @@ export function MediaLibraryClient({
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
+  const moveSelectRef = useRef<HTMLSelectElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const [assets, setAssets] = useState<LibraryAsset[]>(initialAssets);
+  const [customFolders, setCustomFolders] = useState<string[]>([]);
   const [targetProjectId, setTargetProjectId] = useState(projects[0]?.id ?? "");
   const [targetFolder, setTargetFolder] = useState("General");
   const [dragging, setDragging] = useState(false);
@@ -120,16 +188,27 @@ export function MediaLibraryClient({
   const [typeFilter, setTypeFilter] = useState<"all" | "video" | "audio" | "image">("all");
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [folderFilter, setFolderFilter] = useState<string>("all");
-  const [selectedAsset, setSelectedAsset] = useState<LibraryAsset | null>(null);
-  const [editingName, setEditingName] = useState("");
+  const [selectedAsset, setSelectedAsset] = useState<LibraryAsset | null>(initialAssets[0] ?? null);
+  const [checkedIds, setCheckedIds] = useState<string[]>(initialAssets[0] ? [initialAssets[0].id] : []);
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
+  const [editingName, setEditingName] = useState(initialAssets[0]?.original_filename ?? "");
   const [renaming, setRenaming] = useState(false);
+  const [copiedName, setCopiedName] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [showLimit, setShowLimit] = useState(9);
+
+  useEffect(() => {
+    const onUpload = () => inputRef.current?.click();
+    window.addEventListener("drix:media-upload", onUpload);
+    return () => window.removeEventListener("drix:media-upload", onUpload);
+  }, []);
 
   const allFolders = useMemo(() => {
-    const set = new Set(DEFAULT_FOLDERS);
+    const set = new Set<string>([...DEFAULT_FOLDERS, ...customFolders]);
     for (const a of assets) if (a.folder) set.add(a.folder);
     return Array.from(set);
-  }, [assets]);
+  }, [assets, customFolders]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -146,6 +225,9 @@ export function MediaLibraryClient({
       );
     });
   }, [assets, search, typeFilter, projectFilter, folderFilter]);
+
+  const visibleGridItems = filtered.slice(0, showLimit);
+  const remainingCount = Math.max(0, filtered.length - visibleGridItems.length);
 
   async function readMediaDurationMs(file: File): Promise<number | null> {
     if (!file.type.startsWith("audio/") && !file.type.startsWith("video/")) return null;
@@ -229,7 +311,6 @@ export function MediaLibraryClient({
         notices.push(`"${file.name}" exceeds the 2 GB file limit.`);
         continue;
       }
-      // Duplicate detection within destination project
       const dup = assets.find(
         a =>
           a.project_id === targetProjectId &&
@@ -327,6 +408,8 @@ export function MediaLibraryClient({
         };
 
         setAssets(prev => [nextAsset, ...prev]);
+        setSelectedAsset(nextAsset);
+        setCheckedIds([nextAsset.id]);
         setUploadQueue(prev =>
           prev.map(item => (item.id === qItem.id ? { ...item, status: "done", progress: 100 } : item))
         );
@@ -382,7 +465,6 @@ export function MediaLibraryClient({
         throw new Error(dbError.message);
       }
 
-      // Remove old object cleanly without breaking timeline references to asset.id
       await supabase.storage.from("project-media").remove([asset.object_path]);
       const { data: signed } = await supabase.storage
         .from("project-media")
@@ -420,6 +502,61 @@ export function MediaLibraryClient({
     }
     setAssets(prev => prev.map(a => (a.id === asset.id ? { ...a, folder: nextFolder } : a)));
     setSelectedAsset(prev => (prev && prev.id === asset.id ? { ...prev, folder: nextFolder } : prev));
+    setBannerMessage(`Moved "${asset.original_filename}" to ${nextFolder}.`);
+  }
+
+  async function handleBulkMove(nextFolder: string) {
+    if (!checkedIds.length) return;
+    setBulkMoveOpen(false);
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("media_assets")
+      .update({ metadata: { folder: nextFolder } })
+      .in("id", checkedIds);
+    if (error) {
+      setBannerError(`Move failed: ${error.message}`);
+      return;
+    }
+    const idSet = new Set(checkedIds);
+    setAssets(prev => prev.map(a => (idSet.has(a.id) ? { ...a, folder: nextFolder } : a)));
+    setSelectedAsset(prev => (prev && idSet.has(prev.id) ? { ...prev, folder: nextFolder } : prev));
+    setBannerMessage(`Moved ${checkedIds.length} item${checkedIds.length === 1 ? "" : "s"} to "${nextFolder}".`);
+  }
+
+  function handleBulkDownload() {
+    const targets = assets.filter(a => checkedIds.includes(a.id) && a.signedUrl);
+    for (const item of targets) {
+      if (!item.signedUrl) continue;
+      const a = document.createElement("a");
+      a.href = item.signedUrl;
+      a.download = item.original_filename;
+      a.target = "_blank";
+      a.rel = "noreferrer";
+      a.click();
+    }
+  }
+
+  async function handleBulkDelete() {
+    const targets = assets.filter(a => checkedIds.includes(a.id));
+    if (!targets.length) return;
+    if (!confirm(`Permanently delete ${targets.length} selected file${targets.length === 1 ? "" : "s"}?`)) return;
+    const supabase = createClient();
+    const ids = targets.map(t => t.id);
+    const { error } = await supabase.from("media_assets").delete().in("id", ids);
+    if (error) {
+      setBannerError(`Delete failed: ${error.message}`);
+      return;
+    }
+    await supabase.storage.from("project-media").remove(targets.map(t => t.object_path));
+    const idSet = new Set(ids);
+    const remaining = assets.filter(a => !idSet.has(a.id));
+    setAssets(remaining);
+    setCheckedIds([]);
+    if (selectedAsset && idSet.has(selectedAsset.id)) {
+      setSelectedAsset(remaining[0] ?? null);
+    }
+    setBannerMessage(`Deleted ${targets.length} file${targets.length === 1 ? "" : "s"}.`);
+    router.refresh();
   }
 
   async function handleRename(asset: LibraryAsset) {
@@ -459,159 +596,175 @@ export function MediaLibraryClient({
       return;
     }
     await supabase.storage.from("project-media").remove([asset.object_path]);
-    setAssets(prev => prev.filter(item => item.id !== asset.id));
-    if (selectedAsset?.id === asset.id) setSelectedAsset(null);
+    const remaining = assets.filter(item => item.id !== asset.id);
+    setAssets(remaining);
+    setCheckedIds(prev => prev.filter(id => id !== asset.id));
+    if (selectedAsset?.id === asset.id) setSelectedAsset(remaining[0] ?? null);
     setDeletingId(null);
     setBannerMessage(`Deleted "${asset.original_filename}".`);
     router.refresh();
+  }
+
+  function handleCreateFolder() {
+    const raw = window.prompt("New folder name:");
+    const name = raw?.trim();
+    if (!name) return;
+    if (!allFolders.includes(name)) {
+      setCustomFolders(prev => [...prev, name]);
+    }
+    setTargetFolder(name);
+    setFolderFilter(name);
+    setBannerMessage(`Created folder "${name}". Upload or move files into it anytime.`);
   }
 
   function openInspector(asset: LibraryAsset) {
     setSelectedAsset(asset);
     setEditingName(asset.original_filename);
     setRenaming(false);
+    setPreviewPlaying(false);
+    setCheckedIds([asset.id]);
   }
 
-  const totalBytes = assets.reduce((sum, a) => sum + (a.size_bytes ?? 0), 0);
+  function toggleChecked(id: string) {
+    setCheckedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  }
 
   return (
-    <div className="mx-auto max-w-[1380px] space-y-6">
-      {/* Resumable Ingest Dropzone */}
-      <section className="studio-panel rounded-md border border-white/[0.09] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[14px] font-medium text-white">Upload media</h2>
-            <p className="text-[12px] text-[#71717a]">
-              MP4, MOV, MKV, WebM, WAV, MP3, AAC, FLAC, PNG/SVG logos — automatic TUS resumable
-              chunked uploads for large files up to 2 GB
-            </p>
+    <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+      {/* Left Main Content Column */}
+      <div className="min-w-0 space-y-4">
+        {/* Compact Horizontal Upload Strip */}
+        <section
+          aria-label="Upload media"
+          onDragOver={e => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={e => {
+            e.preventDefault();
+            setDragging(false);
+            void processFiles(Array.from(e.dataTransfer.files));
+          }}
+          className={`flex flex-wrap items-center gap-3.5 rounded-[16px] border-[1.5px] border-dashed px-[18px] py-[14px] transition ${
+            dragging ? "border-[#ff4d63] bg-[#3a1620]/60" : "border-[#7a3c4a]"
+          }`}
+          style={{ background: dragging ? undefined : "linear-gradient(100deg, rgba(58,22,32,0.4), rgba(21,16,18,0))" }}
+        >
+          <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[12px] bg-[#3a1a22] text-[#ff7a8c]">
+            <Upload className="h-5 w-5" />
+          </span>
+
+          <div className="min-w-[200px] flex-1">
+            <b className="block text-[14px] font-semibold text-white">
+              Drag and drop footage, audio or transparent logos
+            </b>
+            <span className="text-[12px] text-[#aea1a5]">
+              MP4, MOV, MKV, WebM, WAV, MP3, AAC, FLAC, PNG, SVG · resumable uploads up to 2 GB
+            </span>
           </div>
+
           <div className="flex flex-wrap items-center gap-2.5">
-            <label className="flex items-center gap-2 text-[12px] text-[#a1a1aa]">
+            <label className="inline-flex items-center gap-1.5 text-[12px] text-[#aea1a5]">
               <span>Project</span>
               <select
                 value={targetProjectId}
                 onChange={e => setTargetProjectId(e.target.value)}
                 disabled={!projects.length || uploading}
-                className="h-8 rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12.5px] text-white"
+                className="h-7 rounded-full border-0 bg-white/[0.06] px-2.5 text-[12px] text-white focus:outline-none cursor-pointer"
               >
                 {projects.length ? (
                   projects.map(p => (
-                    <option key={p.id} value={p.id}>
+                    <option key={p.id} value={p.id} className="text-black">
                       {p.name}
                     </option>
                   ))
                 ) : (
-                  <option value="">No projects</option>
+                  <option value="" className="text-black">No projects</option>
                 )}
               </select>
             </label>
-            <label className="flex items-center gap-2 text-[12px] text-[#a1a1aa]">
+
+            <label className="inline-flex items-center gap-1.5 text-[12px] text-[#aea1a5]">
               <span>Folder</span>
               <select
                 value={targetFolder}
                 onChange={e => setTargetFolder(e.target.value)}
                 disabled={uploading}
-                className="h-8 rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12.5px] text-white"
+                className="h-7 rounded-full border-0 bg-white/[0.06] px-2.5 text-[12px] text-white focus:outline-none cursor-pointer"
               >
                 {allFolders.map(f => (
-                  <option key={f} value={f}>
+                  <option key={f} value={f} className="text-black">
                     {f}
                   </option>
                 ))}
               </select>
             </label>
-          </div>
-        </div>
 
-        {!projects.length ? (
-          <div className="mt-4 rounded-lg border border-dashed border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-6 text-center">
-            <p className="text-[13px] text-[#a1a1aa]">
-              Create a project first to store uploaded files privately.
-            </p>
-            <Link
-              href="/projects?new=1"
-              className="mt-3 inline-flex h-8 items-center rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a]"
-            >
-              Create project
-            </Link>
-          </div>
-        ) : (
-          <div
-            onDragOver={e => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={e => {
-              e.preventDefault();
-              setDragging(false);
-              void processFiles(Array.from(e.dataTransfer.files));
-            }}
-            className={`mt-4 flex flex-col items-center justify-center rounded-lg border border-dashed px-6 py-7 text-center transition-colors ${
-              dragging
-                ? "border-white/50 bg-[rgba(255,255,255,0.07)]"
-                : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] hover:border-white/[0.13]"
-            }`}
-          >
-            <UploadCloud className="h-5 w-5 text-[#a1a1aa]" />
-            <p className="mt-2 text-[13px] font-medium text-[#f5f5f7]">
-              Drag and drop footage, audio or transparent logos here
-            </p>
-            <div className="mt-3.5 flex items-center gap-2.5">
+            {projects.length ? (
               <button
                 type="button"
                 disabled={uploading}
                 onClick={() => inputRef.current?.click()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer"
+                className="inline-flex h-8 items-center rounded-[9px] bg-gradient-to-b from-[#ff3b5c] to-[#c30e2c] px-3.5 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(224,24,60,0.4)] hover:brightness-110 disabled:opacity-50 cursor-pointer"
               >
                 {uploading ? "Uploading…" : "Browse files"}
               </button>
-              {uploading && (
-                <button
-                  type="button"
-                  onClick={() => abortRef.current?.abort()}
-                  className="inline-flex h-8 items-center rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[12px] text-[#ff453a] cursor-pointer"
-                >
-                  Cancel upload
-                </button>
-              )}
-            </div>
-            <input
-              ref={inputRef}
-              type="file"
-              multiple
-              accept={[...ACCEPTED_MIME_TYPES].join(",")}
-              className="hidden"
-              onChange={e => {
-                const list = Array.from(e.target.files ?? []);
-                e.target.value = "";
-                void processFiles(list);
-              }}
-            />
-          </div>
-        )}
+            ) : (
+              <Link
+                href="/projects?new=1"
+                className="inline-flex h-8 items-center rounded-[9px] bg-gradient-to-b from-[#ff3b5c] to-[#c30e2c] px-3.5 text-[12px] font-bold text-white"
+              >
+                Create project
+              </Link>
+            )}
 
+            {uploading && (
+              <button
+                type="button"
+                onClick={() => abortRef.current?.abort()}
+                className="inline-flex h-8 items-center rounded-[9px] border border-white/[0.12] bg-white/[0.05] px-3 text-[12px] text-[#ff4d63] cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+
+          <input
+            ref={inputRef}
+            type="file"
+            multiple
+            accept={[...ACCEPTED_MIME_TYPES].join(",")}
+            className="hidden"
+            onChange={e => {
+              const list = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              void processFiles(list);
+            }}
+          />
+        </section>
+
+        {/* Active Upload Queue & Status Banners */}
         {uploadQueue.length > 0 && (
-          <div className="mt-3 divide-y divide-white/[0.08] rounded-lg border border-white/[0.09] bg-[rgba(18,18,24,0.58)]">
+          <div className="divide-y divide-white/[0.08] rounded-[12px] border border-white/[0.09] bg-[#1a1316]">
             {uploadQueue.map(item => (
               <div key={item.id} className="space-y-1.5 px-3.5 py-2.5 text-[12px]">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="truncate text-[#f5f5f7]">
-                    {item.name}{" "}
+                  <span className="truncate text-[#f6f2f3]">
+                    {item.name}
                     {item.mode === "resumable" && (
-                      <span className="ml-1 font-mono text-[10px] text-[#71717a]">TUS</span>
+                      <span className="ml-1.5 font-mono text-[10px] text-[#aea1a5]">TUS</span>
                     )}
                   </span>
                   <div className="flex shrink-0 items-center gap-3 font-mono text-[11px]">
-                    <span className="text-[#71717a]">{formatBytes(item.size)}</span>
+                    <span className="text-[#aea1a5]">{formatBytes(item.size)}</span>
                     <span
                       className={
                         item.status === "done"
-                          ? "text-[#30d158]"
+                          ? "text-[#6ee7a0]"
                           : item.status === "error"
-                            ? "text-[#ff453a]"
-                            : "text-[#a1a1aa]"
+                            ? "text-[#ff4d63]"
+                            : "text-[#aea1a5]"
                       }
                     >
                       {item.status === "uploading" ? `${item.progress}%` : item.status}
@@ -619,61 +772,54 @@ export function MediaLibraryClient({
                   </div>
                 </div>
                 {item.status === "uploading" && (
-                  <div className="h-1 w-full overflow-hidden rounded-full bg-[rgba(18,18,24,0.58)]">
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
                     <div
-                      className="h-full bg-white transition-all"
+                      className="h-full bg-[#ff3b5c] transition-all"
                       style={{ width: `${Math.max(4, item.progress)}%` }}
                     />
                   </div>
                 )}
-                {item.error && <p className="text-[11px] text-[#ff453a]">{item.error}</p>}
+                {item.error && <p className="text-[11px] text-[#ff4d63]">{item.error}</p>}
               </div>
             ))}
           </div>
         )}
 
         {bannerError && (
-          <div
-            role="alert"
-            className="mt-3 rounded-lg border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3.5 py-2 text-[12.5px] text-[#ff453a]"
-          >
+          <div role="alert" className="rounded-[10px] border border-[#ff4d63]/35 bg-[#1a1316] px-3.5 py-2 text-[12px] text-[#ff6b7d]">
             {bannerError}
           </div>
         )}
         {bannerMessage && (
-          <div
-            role="status"
-            className="mt-3 rounded-lg border border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] px-3.5 py-2 text-[12.5px] text-[#30d158]"
-          >
+          <div role="status" className="rounded-[10px] border border-[#6ee7a0]/35 bg-[rgba(48,209,88,0.12)] px-3.5 py-2 text-[12px] text-[#6ee7a0]">
             {bannerMessage}
           </div>
         )}
-      </section>
 
-      {/* Filter & Folder Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]" />
+        {/* Filter Bar */}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex h-9 w-[200px] items-center gap-2 rounded-[11px] bg-[#0b0809] px-3 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.11)] focus-within:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.25)]">
+            <Search className="h-3.5 w-3.5 shrink-0 text-[#aea1a5]" />
             <input
               type="search"
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search media"
-              className="h-9 w-52 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] pl-8.5 pr-3 text-[13px] text-white placeholder:text-[#71717a] focus:border-white/[0.13] focus:outline-none"
+              aria-label="Search media"
+              className="w-full border-0 bg-transparent text-[12px] text-white placeholder:text-[#aea1a5]/70 focus:outline-none"
             />
-          </div>
+          </label>
 
-          <div className="flex items-center rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] p-0.5 text-[12px]">
+          <div className="inline-flex items-center gap-[2px] rounded-[11px] bg-white/[0.04] p-[3px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.11)]">
             {(["all", "video", "audio", "image"] as const).map(t => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setTypeFilter(t)}
-                className={`rounded px-2.5 py-1 capitalize cursor-pointer ${
+                className={`h-7 rounded-[8px] px-3 text-[12px] capitalize cursor-pointer ${
                   typeFilter === t
-                    ? "bg-[rgba(255,255,255,0.11)] font-medium text-white"
-                    : "text-[#71717a] hover:text-[#f5f5f7]"
+                    ? "bg-white/[0.10] font-medium text-white shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.18)]"
+                    : "text-[#aea1a5] hover:text-white"
                 }`}
               >
                 {t}
@@ -684,364 +830,537 @@ export function MediaLibraryClient({
           <select
             value={projectFilter}
             onChange={e => setProjectFilter(e.target.value)}
-            aria-label="Filter by project"
-            className="h-9 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[12px] text-[#a1a1aa]"
+            aria-label="Project filter"
+            className="h-9 rounded-full border-0 bg-white/[0.06] px-3 text-[12px] text-[#f6f2f3] focus:outline-none cursor-pointer"
           >
-            <option value="all">All projects</option>
+            <option value="all" className="text-black">All projects</option>
             {projects.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
+              <option key={p.id} value={p.id} className="text-black">{p.name}</option>
             ))}
           </select>
 
           <select
             value={folderFilter}
             onChange={e => setFolderFilter(e.target.value)}
-            aria-label="Filter by folder"
-            className="h-9 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[12px] text-[#a1a1aa]"
+            aria-label="Folder filter"
+            className="h-9 rounded-full border-0 bg-white/[0.06] px-3 text-[12px] text-[#f6f2f3] focus:outline-none cursor-pointer"
           >
-            <option value="all">All folders</option>
+            <option value="all" className="text-black">All folders</option>
             {allFolders.map(f => (
-              <option key={f} value={f}>
-                {f}
-              </option>
+              <option key={f} value={f} className="text-black">{f}</option>
             ))}
           </select>
-        </div>
 
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-[11.5px] text-[#71717a]">
-            {filtered.length} files · {formatBytes(totalBytes)}
-          </span>
-          <div className="flex items-center rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] p-0.5">
+          <div className="ml-auto inline-flex items-center gap-[2px] rounded-[11px] bg-white/[0.04] p-[3px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.11)]">
             <button
               type="button"
               onClick={() => setViewMode("grid")}
+              title="Grid view"
               aria-label="Grid view"
-              className={`rounded p-1.5 cursor-pointer ${
-                viewMode === "grid" ? "bg-[rgba(255,255,255,0.11)] text-white" : "text-[#71717a]"
+              className={`flex h-7 w-[30px] items-center justify-center rounded-[8px] cursor-pointer ${
+                viewMode === "grid" ? "bg-white/[0.12] text-white" : "text-[#aea1a5] hover:text-white"
               }`}
             >
-              <Grid2x2 className="h-3.5 w-3.5" />
+              <LayoutGrid className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setViewMode("list")}
+              title="List view"
               aria-label="List view"
-              className={`rounded p-1.5 cursor-pointer ${
-                viewMode === "list" ? "bg-[rgba(255,255,255,0.11)] text-white" : "text-[#71717a]"
+              className={`flex h-7 w-[30px] items-center justify-center rounded-[8px] cursor-pointer ${
+                viewMode === "list" ? "bg-white/[0.12] text-white" : "text-[#aea1a5] hover:text-white"
               }`}
             >
               <List className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Media Grid / Table + Inspector */}
-      <div className={`grid gap-6 ${selectedAsset ? "xl:grid-cols-[1fr_360px]" : ""}`}>
-        <div>
-          {filtered.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-6 py-14 text-center">
-              <HardDrive className="mx-auto h-6 w-6 text-[#71717a]" />
-              <p className="mt-3 text-[14px] font-medium text-white">No media assets</p>
-              <p className="mt-1 text-[12.5px] text-[#71717a]">
-                Upload files above or clear your active folder/type filters.
-              </p>
-            </div>
-          ) : viewMode === "grid" ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {filtered.map(asset => {
-                const active = selectedAsset?.id === asset.id;
-                return (
-                  <article
-                    key={asset.id}
-                    onClick={() => openInspector(asset)}
-                    className={`group cursor-pointer overflow-hidden rounded-lg border bg-[rgba(18,18,24,0.58)] transition-colors ${
-                      active ? "border-[#ff3746]/50" : "border-white/[0.09] hover:border-white/[0.13]"
-                    }`}
-                  >
-                    <div
-                      className={`relative flex aspect-video items-center justify-center overflow-hidden border-b border-white/[0.09] ${
-                        asset.media_type === "image" ? "checkerboard" : "bg-[var(--well)]"
-                      }`}
-                    >
-                      {asset.media_type === "image" && asset.signedUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={asset.signedUrl}
-                          alt={asset.original_filename}
-                          className="h-full w-full object-contain p-2.5"
-                        />
-                      ) : asset.media_type === "video" && asset.signedUrl ? (
-                        <video
-                          src={asset.signedUrl}
-                          muted
-                          preload="metadata"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : asset.media_type === "audio" ? (
-                        <AudioLines className="h-6 w-6 text-[#71717a]" />
-                      ) : (
-                        <Film className="h-6 w-6 text-[#71717a]" />
-                      )}
-                      <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-[#a1a1aa]">
-                        <Folder className="h-2.5 w-2.5" /> {asset.folder}
-                      </span>
-                      <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-[#a1a1aa]">
-                        {formatBytes(asset.size_bytes)}
-                      </span>
-                    </div>
-                    <div className="p-3">
-                      <div
-                        className="truncate text-[13px] font-medium text-[#f5f5f7]"
-                        title={asset.original_filename}
+        {/* Folders & Bulk Selection Row */}
+        <div className="flex flex-wrap items-center gap-2">
+          <b className="text-[12px] font-semibold text-white">Folders</b>
+          {allFolders.slice(0, 5).map(folder => {
+            const active = folderFilter === folder;
+            return (
+              <button
+                key={folder}
+                type="button"
+                onClick={() => setFolderFilter(active ? "all" : folder)}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-[9px] px-3 text-[12px] font-medium transition cursor-pointer ${
+                  active
+                    ? "bg-white/[0.14] text-white shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.28)]"
+                    : "bg-white/[0.06] text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-white/[0.10]"
+                }`}
+              >
+                <Folder className="h-3.5 w-3.5 text-[#aea1a5]" />
+                {folder}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={handleCreateFolder}
+            className="inline-flex h-8 items-center gap-1.5 rounded-[9px] px-2.5 text-[12px] font-medium text-[#aea1a5] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New folder
+          </button>
+
+          {checkedIds.length > 0 && (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <span className="text-[12px] text-[#aea1a5] tabular-nums">{checkedIds.length} selected</span>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setBulkMoveOpen(v => !v)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-white/[0.06] px-3 text-[12px] font-medium text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-white/[0.10] cursor-pointer"
+                >
+                  <Folder className="h-3.5 w-3.5" /> Move
+                </button>
+                {bulkMoveOpen && (
+                  <div className="absolute right-0 top-9 z-30 min-w-[160px] rounded-[10px] border border-white/[0.14] bg-[#1a1316] p-1 shadow-xl">
+                    {allFolders.map(folder => (
+                      <button
+                        key={folder}
+                        type="button"
+                        onClick={() => void handleBulkMove(folder)}
+                        className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-left text-[12px] text-[#f6f2f3] hover:bg-[#ff3b5c]/80 hover:text-white cursor-pointer"
                       >
-                        {asset.original_filename}
-                      </div>
-                      <div className="mt-1 flex items-center justify-between text-[11px] text-[#71717a]">
-                        <span className="truncate">{asset.projectName}</span>
-                        <span>{formatRelativeDate(asset.created_at)}</span>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-white/[0.09] bg-[rgba(18,18,24,0.58)]">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-white/[0.09] text-[11.5px] text-[#71717a]">
-                    <th className="px-4 py-3 font-medium">Name</th>
-                    <th className="px-3 py-3 font-medium">Folder</th>
-                    <th className="px-3 py-3 font-medium">Project</th>
-                    <th className="px-3 py-3 font-medium">Size</th>
-                    <th className="px-4 py-3 text-right font-medium">Added</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.08] text-[13px]">
-                  {filtered.map(asset => (
-                    <tr
-                      key={asset.id}
-                      onClick={() => openInspector(asset)}
-                      className={`cursor-pointer ${
-                        selectedAsset?.id === asset.id ? "bg-[rgba(255,255,255,0.07)]" : "hover:bg-[rgba(255,255,255,0.07)]"
-                      }`}
-                    >
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2.5">
-                          {asset.media_type === "video" ? (
-                            <Film className="h-4 w-4 shrink-0 text-[#a1a1aa]" />
-                          ) : asset.media_type === "audio" ? (
-                            <AudioLines className="h-4 w-4 shrink-0 text-[#a1a1aa]" />
-                          ) : (
-                            <ImageIcon className="h-4 w-4 shrink-0 text-[#a1a1aa]" />
-                          )}
-                          <span className="max-w-[260px] truncate font-medium text-[#f5f5f7]">
-                            {asset.original_filename}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 text-[12px] text-[#a1a1aa]">{asset.folder}</td>
-                      <td className="px-3 py-3 text-[#a1a1aa]">{asset.projectName}</td>
-                      <td className="px-3 py-3 font-mono text-[11.5px] text-[#a1a1aa]">
-                        {formatBytes(asset.size_bytes)}
-                      </td>
-                      <td className="px-4 py-3 text-right text-[12px] text-[#71717a]">
-                        {formatRelativeDate(asset.created_at)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        <Folder className="h-3.5 w-3.5 opacity-75" /> {folder}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleBulkDownload}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-white/[0.06] px-3 text-[12px] font-medium text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-white/[0.10] cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" /> Download
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkDelete()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-white/[0.06] px-3 text-[12px] font-medium text-[#ff6b7d] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-[#d11a2a]/25 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </button>
             </div>
           )}
         </div>
 
-        {/* Media Inspector */}
-        {selectedAsset && (
-          <aside className="h-fit rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)]">
-            <div className="flex items-center justify-between border-b border-white/[0.09] px-4 py-3">
-              <span className="text-[12.5px] font-medium text-[#f5f5f7]">Inspector</span>
+        {/* Media 3-Column Card Grid or List View */}
+        {filtered.length === 0 ? (
+          <div className="rounded-[18px] border-[1.5px] border-dashed border-[#6a3a45] px-6 py-14 text-center" style={{ background: "radial-gradient(circle, rgba(58,22,32,0.33), transparent 70%)" }}>
+            <HardDrive className="mx-auto h-7 w-7 text-[#aea1a5]" />
+            <p className="mt-3 text-[14px] font-semibold text-white">No media assets</p>
+            <p className="mt-1 text-[12px] text-[#aea1a5]">
+              Upload files above or clear your active folder and type filters.
+            </p>
+          </div>
+        ) : viewMode === "grid" ? (
+          <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2 lg:grid-cols-3">
+            {visibleGridItems.map(asset => {
+              const isSelected = selectedAsset?.id === asset.id;
+              const isChecked = checkedIds.includes(asset.id);
+              return (
+                <article
+                  key={asset.id}
+                  tabIndex={0}
+                  onClick={() => openInspector(asset)}
+                  onKeyDown={e => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openInspector(asset);
+                    }
+                  }}
+                  className={`group flex cursor-pointer flex-col overflow-hidden rounded-[18px] border bg-[#1a1316] transition ${
+                    isSelected
+                      ? "border-[#ff3b5c] shadow-[0_0_0_2px_rgba(255,59,92,0.4),0_18px_44px_rgba(0,0,0,0.53)]"
+                      : "border-white/[0.06] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.18),0_18px_44px_rgba(0,0,0,0.53)] hover:border-white/[0.18]"
+                  }`}
+                >
+                  <div className="relative h-[148px] overflow-hidden bg-[#0a0809]">
+                    {asset.media_type === "image" && asset.signedUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={asset.signedUrl}
+                        alt={asset.original_filename}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : asset.media_type === "video" && asset.signedUrl ? (
+                      <video
+                        src={asset.signedUrl}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : asset.media_type === "audio" ? (
+                      <div
+                        className="flex h-full items-center px-4"
+                        style={{ background: "radial-gradient(circle, #10332f, #0a0809 75%)" }}
+                      >
+                        <svg viewBox="0 0 300 80" preserveAspectRatio="none" aria-label="Audio waveform" role="img" className="h-[70px] w-full">
+                          <path d={buildSeededWaveformPath(asset.id)} stroke="#4fe0cc" strokeWidth="2" />
+                        </svg>
+                      </div>
+                    ) : (
+                      <div
+                        className="flex h-full flex-col items-center justify-center gap-2"
+                        style={{ background: "radial-gradient(circle, #3a2414, #0a0809 75%)" }}
+                      >
+                        <span className="flex h-11 w-11 items-center justify-center rounded-full border border-white/30">
+                          <Play className="ml-0.5 h-4 w-4 text-white" />
+                        </span>
+                        <span className="text-[10px] text-[#aea1a5]">Thumbnail preview</span>
+                      </div>
+                    )}
+
+                    <span className="absolute left-2.5 top-2.5 rounded-[7px] bg-black/65 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-sm">
+                      {asset.folder}
+                    </span>
+                    <span className="absolute bottom-2.5 right-2.5 rounded-[7px] bg-black/65 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-sm">
+                      {formatBytes(asset.size_bytes)}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      aria-label={`Select ${asset.original_filename}`}
+                      onClick={e => e.stopPropagation()}
+                      onChange={() => toggleChecked(asset.id)}
+                      className="absolute right-2.5 top-2.5 h-[17px] w-[17px] cursor-pointer accent-[#ff3b5c]"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 px-3.5 py-3">
+                    <b className="truncate text-[13px] font-semibold text-white" title={asset.original_filename}>
+                      {asset.original_filename}
+                    </b>
+                    <div className="flex items-center gap-2 text-[11.5px] text-[#aea1a5]">
+                      <span className="rounded-[7px] bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white">
+                        {asset.media_type === "audio" ? "AUDIO" : fileBadgeLabel(asset)}
+                      </span>
+                      <span className="truncate">{asset.projectName}</span>
+                      <span className="ml-auto shrink-0">{formatShortMonthDay(asset.created_at)}</span>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+
+            {remainingCount > 0 && (
               <button
                 type="button"
-                onClick={() => setSelectedAsset(null)}
-                className="rounded p-1 text-[#71717a] hover:bg-[rgba(255,255,255,0.07)] hover:text-white cursor-pointer"
-                aria-label="Close"
+                onClick={() => setShowLimit(n => n + 12)}
+                className="flex min-h-[214px] flex-col items-center justify-center gap-2.5 rounded-[18px] border-[1.5px] border-dashed border-[#6a3a45] p-6 text-center transition hover:border-[#ff4d63]/70 cursor-pointer"
+                style={{
+                  gridColumn: remainingCount > 0 && visibleGridItems.length % 3 === 1 ? "span 2 / span 2" : undefined,
+                  background: "radial-gradient(circle, rgba(58,22,32,0.34), transparent 70%)"
+                }}
               >
-                <X className="h-4 w-4" />
+                <FolderPlus className="h-7 w-7 text-white" />
+                <b className="text-[14px] font-semibold text-white">{remainingCount} more file{remainingCount === 1 ? "" : "s"}</b>
+                <span className="text-[12px] text-[#aea1a5]">Click to load the rest of your library</span>
               </button>
-            </div>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-[16px] border border-white/[0.08] bg-[#1a1316]">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.06em] text-[#aea1a5]">
+                  <th className="w-9 px-3 py-3" />
+                  <th className="px-3 py-3">Name</th>
+                  <th className="px-3 py-3">Folder</th>
+                  <th className="px-3 py-3">Project</th>
+                  <th className="px-3 py-3">Size</th>
+                  <th className="px-4 py-3 text-right">Added</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-[12.5px]">
+                {filtered.map(asset => {
+                  const isSelected = selectedAsset?.id === asset.id;
+                  return (
+                    <tr
+                      key={asset.id}
+                      onClick={() => openInspector(asset)}
+                      className={`cursor-pointer ${isSelected ? "bg-[#3a1a22]/55" : "hover:bg-white/[0.04]"}`}
+                    >
+                      <td className="px-3 py-3" onClick={e => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={checkedIds.includes(asset.id)}
+                          aria-label={`Select ${asset.original_filename}`}
+                          onChange={() => toggleChecked(asset.id)}
+                          className="h-4 w-4 cursor-pointer accent-[#ff3b5c]"
+                        />
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2.5">
+                          {asset.media_type === "video" ? (
+                            <Film className="h-4 w-4 shrink-0 text-[#aea1a5]" />
+                          ) : asset.media_type === "audio" ? (
+                            <AudioLines className="h-4 w-4 shrink-0 text-[#4fe0cc]" />
+                          ) : (
+                            <ImageIcon className="h-4 w-4 shrink-0 text-[#aea1a5]" />
+                          )}
+                          <span className="max-w-[260px] truncate font-medium text-white">
+                            {asset.original_filename}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 text-[#aea1a5]">{asset.folder}</td>
+                      <td className="px-3 py-3 text-[#aea1a5]">{asset.projectName}</td>
+                      <td className="px-3 py-3 font-mono text-[11.5px] text-[#aea1a5]">
+                        {formatBytes(asset.size_bytes)}
+                      </td>
+                      <td className="px-4 py-3 text-right text-[11.5px] text-[#aea1a5]">
+                        {formatShortMonthDay(asset.created_at)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
-            <div className="space-y-4 p-4">
-              <div
-                className={`overflow-hidden rounded-lg border border-white/[0.09] ${
-                  selectedAsset.media_type === "image" ? "checkerboard" : "bg-black"
-                }`}
-              >
-                {selectedAsset.media_type === "video" && selectedAsset.signedUrl ? (
+      {/* Right Sticky File Details Inspector */}
+      <aside
+        aria-label="File details"
+        className="flex h-fit flex-col gap-3 rounded-[18px] border border-white/[0.06] bg-[#150e11]/90 p-[18px] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.12),0_18px_44px_rgba(0,0,0,0.45)] xl:sticky xl:top-4"
+      >
+        <div className="flex items-center justify-between">
+          <b className="text-[13px] font-semibold text-white">File details</b>
+          {selectedAsset && (
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(selectedAsset.original_filename);
+                setCopiedName(true);
+                setTimeout(() => setCopiedName(false), 1500);
+              }}
+              aria-label="Copy file name"
+              title="Copy file name"
+              className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[8px] text-[#aea1a5] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+            >
+              {copiedName ? <Check className="h-3.5 w-3.5 text-[#6ee7a0]" /> : <Copy className="h-3.5 w-3.5" />}
+            </button>
+          )}
+        </div>
+
+        {selectedAsset ? (
+          <>
+            <div className="relative overflow-hidden rounded-[14px] bg-[#0a0809]">
+              {selectedAsset.media_type === "video" && selectedAsset.signedUrl ? (
+                previewPlaying ? (
                   <video
                     key={selectedAsset.id}
                     src={selectedAsset.signedUrl}
                     controls
-                    className="aspect-video w-full bg-black"
+                    autoPlay
+                    className="h-[156px] w-full bg-black object-cover"
                   />
-                ) : selectedAsset.media_type === "audio" && selectedAsset.signedUrl ? (
-                  <div className="p-5 text-center">
-                    <AudioLines className="mx-auto h-7 w-7 text-[#a1a1aa]" />
-                    <audio
+                ) : (
+                  <>
+                    <video
                       key={selectedAsset.id}
                       src={selectedAsset.signedUrl}
-                      controls
-                      className="mt-4 w-full"
-                    />
-                  </div>
-                ) : selectedAsset.media_type === "image" && selectedAsset.signedUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={selectedAsset.signedUrl}
-                    alt={selectedAsset.original_filename}
-                    className="max-h-56 w-full object-contain p-3"
-                  />
-                ) : (
-                  <div className="p-8 text-center text-[12.5px] text-[#71717a]">
-                    Preview unavailable
-                  </div>
-                )}
-              </div>
-
-              <div>
-                {renaming ? (
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      value={editingName}
-                      onChange={e => setEditingName(e.target.value)}
-                      className="h-8 flex-1 rounded-md border border-[var(--hairline-strong)] bg-[var(--canvas)] px-2.5 text-[12.5px] text-white focus:outline-none"
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-[156px] w-full object-cover"
                     />
                     <button
                       type="button"
-                      onClick={() => void handleRename(selectedAsset)}
-                      className="flex h-8 w-8 items-center justify-center rounded-md bg-[#d11a2a] text-white hover:bg-[#d11a2a] cursor-pointer"
-                      aria-label="Save name"
+                      onClick={() => setPreviewPlaying(true)}
+                      aria-label="Preview video"
+                      className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-black/55 text-white hover:bg-black/75 cursor-pointer"
                     >
-                      <Check className="h-3.5 w-3.5" />
+                      <Play className="ml-0.5 h-4 w-4 fill-current" />
                     </button>
-                  </div>
-                ) : (
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="break-all text-[13.5px] font-medium text-white">
-                      {selectedAsset.original_filename}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setRenaming(true)}
-                      className="rounded p-1 text-[#71717a] hover:bg-[rgba(255,255,255,0.07)] hover:text-white cursor-pointer"
-                      title="Rename"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <label className="block space-y-1">
-                <span className="text-[11.5px] text-[#71717a]">Folder / Collection</span>
-                <select
-                  value={selectedAsset.folder}
-                  onChange={e => void handleFolderChange(selectedAsset, e.target.value)}
-                  className="h-8 w-full rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white"
-                >
-                  {allFolders.map(f => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <dl className="grid grid-cols-2 gap-3 border-t border-white/[0.09] pt-3.5 text-[12px]">
-                <div>
-                  <dt className="text-[#71717a]">Project</dt>
-                  <dd className="mt-0.5 text-[#f5f5f7]">{selectedAsset.projectName}</dd>
+                  </>
+                )
+              ) : selectedAsset.media_type === "audio" && selectedAsset.signedUrl ? (
+                <div className="p-3.5" style={{ background: "radial-gradient(circle, #10332f, #0a0809 75%)" }}>
+                  <svg viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true" className="h-[64px] w-full">
+                    <path d={buildSeededWaveformPath(selectedAsset.id)} stroke="#4fe0cc" strokeWidth="2" />
+                  </svg>
+                  <audio key={selectedAsset.id} src={selectedAsset.signedUrl} controls className="mt-2 w-full" />
                 </div>
-                <div>
-                  <dt className="text-[#71717a]">Format</dt>
-                  <dd className="mt-0.5 font-mono text-[11.5px] text-[#f5f5f7]">
-                    {selectedAsset.mime_type || selectedAsset.media_type}
-                  </dd>
+              ) : selectedAsset.media_type === "image" && selectedAsset.signedUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={selectedAsset.signedUrl}
+                  alt={selectedAsset.original_filename}
+                  className="max-h-[168px] w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-[148px] items-center justify-center text-[12px] text-[#aea1a5]">
+                  Preview unavailable
                 </div>
-                <div>
-                  <dt className="text-[#71717a]">Size</dt>
-                  <dd className="mt-0.5 font-mono text-[11.5px] text-[#f5f5f7]">
-                    {formatBytes(selectedAsset.size_bytes)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[#71717a]">Uploaded</dt>
-                  <dd className="mt-0.5 text-[#f5f5f7]">
-                    {formatRelativeDate(selectedAsset.created_at)}
-                  </dd>
-                </div>
-              </dl>
+              )}
+            </div>
 
-              <div className="space-y-2 border-t border-white/[0.09] pt-3.5">
-                <Link
-                  href={`/editor/${selectedAsset.project_id}`}
-                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-[#d11a2a] text-[12.5px] font-medium text-white hover:bg-[#d11a2a]"
-                >
-                  Open in Video Editor
-                </Link>
-
+            {renaming ? (
+              <div className="flex items-center gap-1.5">
+                <input
+                  value={editingName}
+                  onChange={e => setEditingName(e.target.value)}
+                  className="h-8 flex-1 rounded-[8px] border border-white/[0.18] bg-[#0b0809] px-2.5 text-[12px] text-white focus:outline-none"
+                />
                 <button
                   type="button"
-                  disabled={replacing}
-                  onClick={() => replaceInputRef.current?.click()}
-                  className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[12px] text-[#f5f5f7] hover:border-white/[0.13] hover:text-white disabled:opacity-45 cursor-pointer"
+                  onClick={() => void handleRename(selectedAsset)}
+                  aria-label="Save name"
+                  className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#d11a2a] text-white cursor-pointer"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  {replacing ? "Replacing…" : "Replace media file"}
+                  <Check className="h-3.5 w-3.5" />
                 </button>
-                <input
-                  ref={replaceInputRef}
-                  type="file"
-                  accept={[...ACCEPTED_MIME_TYPES].join(",")}
-                  className="hidden"
-                  onChange={e => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (f && selectedAsset) void handleReplaceFile(selectedAsset, f);
+              </div>
+            ) : (
+              <div className="flex items-start justify-between gap-2">
+                <b className="text-[14px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">
+                  {selectedAsset.original_filename}
+                </b>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingName(selectedAsset.original_filename);
+                    setRenaming(true);
                   }}
-                />
+                  title="Rename"
+                  aria-label="Rename file"
+                  className="shrink-0 rounded p-1 text-[#aea1a5] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
 
-                <div className="grid grid-cols-2 gap-2">
-                  {selectedAsset.signedUrl && (
-                    <a
-                      href={selectedAsset.signedUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[12px] text-[#f5f5f7] hover:text-white"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      Open file
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    disabled={deletingId === selectedAsset.id}
-                    onClick={() => void handleDelete(selectedAsset)}
-                    className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[12px] text-[#ff453a] hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-50 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete
-                  </button>
-                </div>
+            <div className="flex flex-col text-[12px]">
+              <div className="flex items-center justify-between border-b border-white/[0.06] py-[7px]">
+                <span className="text-[#aea1a5]">Type</span>
+                <span className="text-[#f6f2f3]">{fileTypeLabel(selectedAsset)}</span>
+              </div>
+              <div className="flex items-center justify-between border-b border-white/[0.06] py-[7px]">
+                <span className="text-[#aea1a5]">Size</span>
+                <span className="text-[#f6f2f3] tabular-nums">{formatBytes(selectedAsset.size_bytes)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] py-[7px]">
+                <span className="text-[#aea1a5]">Project</span>
+                <span className="truncate text-[#f6f2f3]">{selectedAsset.projectName}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] py-[7px]">
+                <span className="text-[#aea1a5]">Folder</span>
+                <select
+                  ref={moveSelectRef}
+                  aria-label="Move to folder"
+                  value={selectedAsset.folder}
+                  onChange={e => void handleFolderChange(selectedAsset, e.target.value)}
+                  className="rounded-md border-0 bg-transparent text-right text-[12px] text-[#f6f2f3] focus:outline-none cursor-pointer"
+                >
+                  {allFolders.map(f => (
+                    <option key={f} value={f} className="text-black">{f}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center justify-between border-b border-white/[0.06] py-[7px]">
+                <span className="text-[#aea1a5]">Added</span>
+                <span className="text-[#f6f2f3]">{formatFullDate(selectedAsset.created_at)}</span>
               </div>
             </div>
-          </aside>
+
+            <Link
+              href={`/editor/${selectedAsset.project_id}`}
+              className="flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-gradient-to-b from-[#ff3b5c] to-[#c30e2c] text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(224,24,60,0.4)] hover:brightness-110"
+            >
+              <Film className="h-3.5 w-3.5" /> Open in Video Editor
+            </Link>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <Link
+                href={`/shorts?project=${selectedAsset.project_id}`}
+                className="flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-white/[0.06] text-[12px] font-medium text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-white/[0.10]"
+              >
+                <Scissors className="h-3.5 w-3.5" /> Shorts
+              </Link>
+              <Link
+                href={`/audio?project=${selectedAsset.project_id}`}
+                className="flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-white/[0.06] text-[12px] font-medium text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-white/[0.10]"
+              >
+                <AudioLines className="h-3.5 w-3.5" /> Audio
+              </Link>
+              <Link
+                href={`/podcast?project=${selectedAsset.project_id}`}
+                className="flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-white/[0.06] text-[12px] font-medium text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-white/[0.10]"
+              >
+                <Mic2 className="h-3.5 w-3.5" /> Podcast
+              </Link>
+              {selectedAsset.signedUrl ? (
+                <a
+                  href={selectedAsset.signedUrl}
+                  download={selectedAsset.original_filename}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-white/[0.06] text-[12px] font-medium text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-white/[0.10]"
+                >
+                  <Download className="h-3.5 w-3.5" /> Download
+                </a>
+              ) : (
+                <button type="button" disabled className="flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-white/[0.04] text-[12px] text-[#aea1a5] opacity-40">
+                  <Download className="h-3.5 w-3.5" /> Download
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => moveSelectRef.current?.showPicker?.() ?? moveSelectRef.current?.focus()}
+                className="flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-white/[0.06] text-[12px] font-medium text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-white/[0.10] cursor-pointer"
+              >
+                <Folder className="h-3.5 w-3.5" /> Move
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === selectedAsset.id}
+                onClick={() => void handleDelete(selectedAsset)}
+                className="flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-white/[0.06] text-[12px] font-medium text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-[#d11a2a]/25 hover:text-[#ff6b7d] disabled:opacity-45 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </button>
+            </div>
+
+            <button
+              type="button"
+              disabled={replacing}
+              onClick={() => replaceInputRef.current?.click()}
+              className="flex h-8 items-center justify-center gap-1.5 rounded-[9px] border border-white/[0.10] bg-transparent text-[11.5px] font-medium text-[#aea1a5] hover:bg-white/[0.06] hover:text-white disabled:opacity-45 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {replacing ? "Replacing…" : "Replace media file"}
+            </button>
+            <input
+              ref={replaceInputRef}
+              type="file"
+              accept={[...ACCEPTED_MIME_TYPES].join(",")}
+              className="hidden"
+              onChange={e => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f && selectedAsset) void handleReplaceFile(selectedAsset, f);
+              }}
+            />
+          </>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-[12px] text-[#aea1a5]">
+            <HardDrive className="h-6 w-6 opacity-60" />
+            <span>Select a file to inspect its details, preview playback, or send to a studio.</span>
+          </div>
         )}
-      </div>
+      </aside>
     </div>
   );
 }

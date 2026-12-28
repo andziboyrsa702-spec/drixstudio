@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
-import { MediaLibraryClient, type LibraryAsset } from "./media-library-client";
+import { formatBytes } from "@/lib/timecode";
+import { MediaLibraryClient, MediaUploadHeaderButton, type LibraryAsset } from "./media-library-client";
 
 export default async function MediaPage() {
   const { supabase, user, displayName } = await requireStudioUser();
@@ -50,19 +51,25 @@ export default async function MediaPage() {
     };
   });
 
+  const totalBytes = hydrated.reduce((sum, a) => sum + (a.size_bytes ?? 0), 0);
+
   return (
     <StudioShell
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Media Library"
+      sectionSubtitle={`${hydrated.length} file${hydrated.length === 1 ? "" : "s"} · ${formatBytes(totalBytes)} across your projects`}
       actions={
-        <Link
-          href="/projects?new=1"
-          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3 text-[12.5px] font-medium text-white hover:bg-[#d11a2a]"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New project
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/projects?new=1"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-white/[0.15] bg-white/[0.06] px-3 text-[12px] font-medium text-[#f6f2f3] transition hover:bg-white/[0.10]"
+          >
+            <Plus className="h-3.5 w-3.5 text-[#aea1a5]" />
+            New project
+          </Link>
+          <MediaUploadHeaderButton />
+        </div>
       }
     >
       <MediaLibraryClient projects={projectList} initialAssets={hydrated} userId={user.id} />
