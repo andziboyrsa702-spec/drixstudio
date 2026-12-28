@@ -73,6 +73,7 @@ import {
 import { INTRO_H, INTRO_W, renderDrixIntroFrame } from "@/lib/drix-intros-renderer";
 import { ReplayBufferPanel } from "@/components/live/replay-buffer-panel";
 import { BroadcastAudioProcessingPanel } from "@/components/live/broadcast-audio-processing-panel";
+import { QrCodeSvg } from "@/components/live/qr-code-svg";
 
 type ProjectOption = { id: string; name: string };
 
@@ -7414,13 +7415,34 @@ export function LiveStudioClient({
               </button>
             </div>
 
-            <div className="space-y-2 rounded-xl border border-white/[0.09] bg-white/[0.035] p-4 text-center">
+            <div className="space-y-3 rounded-xl border border-white/[0.09] bg-white/[0.035] p-4 text-center">
               <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#a1a1aa]">
-                One-Time Pairing Code (Expires in 10 min)
+                Scan QR on Phone or Enter Code (Expires in 10 min)
               </div>
+              {!remoteCodeConsumed && (remoteUrl || remoteOriginUrl) ? (
+                <div className="mx-auto w-fit overflow-hidden rounded-xl bg-white p-1.5 shadow-lg">
+                  <QrCodeSvg value={remoteUrl || remoteOriginUrl} size={172} />
+                </div>
+              ) : (
+                <div className="mx-auto flex h-[172px] w-[172px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.14] bg-black/40 px-3 text-[11px] text-[#a1a1aa]">
+                  <span>{remoteCodeConsumed ? "Code already used" : "Preparing QR…"}</span>
+                  {remoteCodeConsumed && (
+                    <button
+                      type="button"
+                      onClick={() => void rotateRemoteCode()}
+                      className="rounded bg-[#d11a2a] px-2.5 py-1 text-[10px] font-semibold text-white cursor-pointer"
+                    >
+                      New QR &amp; Code
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="font-mono text-2xl font-extrabold tracking-[0.22em] text-white">
                 {remoteCodeConsumed ? "USED" : remoteCode ? `${remoteCode.slice(0, 4)}-${remoteCode.slice(4)}` : "--------"}
               </div>
+              <p className="text-[10.5px] text-[#a1a1aa]">
+                Scanning fills the code automatically — then tap <strong className="text-white">Request Host Approval</strong>.
+              </p>
               <div className="flex items-center justify-center gap-2">
                 <div className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${remoteMobileConnected ? "bg-[rgba(48,209,88,0.16)] text-[#30d158]" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}>
                   <span className={`h-1.5 w-1.5 rounded-full ${remoteMobileConnected ? "bg-[#30d158]" : "bg-[#71717a]"}`} />

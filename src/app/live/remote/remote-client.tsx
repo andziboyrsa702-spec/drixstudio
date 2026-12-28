@@ -130,6 +130,7 @@ function saveSession(session: StoredSession | null) {
 
 export function MobileRemoteClient() {
   const [inputCode, setInputCode] = useState("");
+  const [codeFromQr, setCodeFromQr] = useState(false);
   const [deviceLabel, setDeviceLabel] = useState("Mobile Controller");
   const [session, setSession] = useState<StoredSession | null>(null);
   const [approvalStatus, setApprovalStatus] = useState<ApprovalStatus | null>(null);
@@ -155,6 +156,7 @@ export function MobileRemoteClient() {
     const codeParam = cleanPairingCode(params.get("code") || "");
     if (codeParam) {
       setInputCode(codeParam);
+      setCodeFromQr(true);
     }
 
     try {
@@ -377,10 +379,18 @@ export function MobileRemoteClient() {
                 spellCheck={false}
                 maxLength={9}
                 value={inputCode}
-                onChange={e => setInputCode(cleanPairingCode(e.target.value))}
+                onChange={e => {
+                  setInputCode(cleanPairingCode(e.target.value));
+                  setCodeFromQr(false);
+                }}
                 placeholder="ABCDEFGH"
                 className="h-14 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--canvas)] text-center font-mono text-2xl font-bold tracking-[0.2em] text-white placeholder:text-[#71717a] focus:border-[var(--accent)] focus:outline-none"
               />
+              {codeFromQr && inputCode.length === 8 && (
+                <p className="text-center text-[11px] font-medium text-[#6ee7a0]">
+                  Code filled from QR scan — tap Request Host Approval below.
+                </p>
+              )}
             </label>
 
             <label className="block space-y-1.5">
