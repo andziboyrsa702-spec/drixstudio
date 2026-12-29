@@ -27,6 +27,7 @@ import { pushExactOverlayToLiveStudio, rasterizeExactHtmlToPngDataUrl } from "@/
 
 const EVENT_POSTER_FONTS = [
   "Anton",
+  "Bodoni Moda",
   "Playfair Display",
   "Bebas Neue",
   "DM Serif Display",

@@ -21,7 +21,7 @@ export type EventPosterItem = {
 };
 
 export const EVENT_POSTERS_GOOGLE_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:ital,wght@0,600;1,600&family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=Syne:wght@800&family=Italiana&family=Caveat&family=Archivo+Black&family=Archivo:wght@400;800&family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap";
+  "https://fonts.googleapis.com/css2?family=Anton&family=Bodoni+Moda:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@400;700&family=Playfair+Display:ital,wght@0,600;1,600&family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=Syne:wght@800&family=Italiana&family=Caveat&family=Archivo+Black&family=Archivo:wght@400;800&family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap";
 
 export const EVENT_POSTERS_20: EventPosterItem[] = [
   {
@@ -817,6 +817,26 @@ export const EVENT_POSTERS_20: EventPosterItem[] = [
 <div style="position:absolute;left:90px;top:1100px;width:900px;font-family:'Syne',sans-serif;font-size:170px;line-height:1.05;color:#fff;text-align:left;font-weight:800">Tonight<br>at 20:00</div>
 <div style="position:absolute;left:90px;top:1520px;width:900px;font-family:'Archivo',sans-serif;font-size:48px;line-height:1.05;color:#19e3c2;text-align:left;font-weight:800">[Show name] with [host]</div>
 <div style="position:absolute;left:90px;top:1620px;width:900px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#fff;text-align:left;">Set a reminder · [platform]</div>`
+  },
+  {
+    id: "ep-41-muse-birthday",
+    code: "41",
+    name: "MUSE Birthday Issue",
+    fullLabel: "41. MUSE Birthday Issue",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#e9e2d6",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0px;top:18px;width:800px;font-family:'Bodoni Moda',serif;font-size:300px;line-height:1;letter-spacing:-4px;text-align:center;color:#8c1c13;">MUSE</div>
+<div data-picture-slot style="position:absolute;left:0px;top:110px;width:800px;height:800px;background:#b9aa9a;display:flex;align-items:center;justify-content:center;font:24px 'Montserrat',sans-serif;color:#fff;letter-spacing:2px;">Portrait of the guest of honour</div>
+<div style="position:absolute;left:0px;top:850px;width:800px;height:150px;box-sizing:border-box;background:#e9e2d6"></div>
+<div style="position:absolute;left:34px;top:715px;width:240px;font-family:'Montserrat',sans-serif;font-size:24px;line-height:1.4;letter-spacing:3px;text-align:left;color:#fff;text-shadow:0 2px 10px #000;">THE<br><b>BIRTHDAY</b><br>ISSUE</div>
+<div style="position:absolute;left:580px;top:715px;width:190px;font-family:'Bodoni Moda',serif;font-size:30px;line-height:1.15;letter-spacing:0px;text-align:right;color:#fff;text-shadow:0 2px 10px #000;"><i>30 things<br>we love<br>about her</i></div>
+<div style="position:absolute;left:34px;top:862px;width:500px;font-family:'Bodoni Moda',serif;font-size:54px;line-height:1;letter-spacing:0px;text-align:left;color:#17110f;font-style:italic;">Happy Birthday,</div>
+<div style="position:absolute;left:34px;top:915px;width:520px;font-family:'Bodoni Moda',serif;font-size:74px;line-height:1;letter-spacing:12px;text-align:left;color:#8c1c13;">AMBER</div>
+<div style="position:absolute;left:640px;top:880px;width:130px;height:70px;box-sizing:border-box;background:repeating-linear-gradient(90deg,#111 0 3px,transparent 3px 6px,#111 6px 7px,transparent 7px 11px)"></div>`
   }
 ];
 
