@@ -37,10 +37,12 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
 import { ClipWaveformEditor } from "@/components/audio/clip-waveform-editor";
+import { OverviewWaveformCanvas, TimelineClipCanvas } from "@/components/audio/timeline-clip-canvas";
 import { StudioMetersRack } from "@/components/audio/studio-meters-rack";
 import { RotaryKnob } from "@/components/audio/rotary-knob";
 import { CompressorCurveCanvas, DraggableEqNodeStrip } from "@/components/audio/pro-dock-visuals";
 import { createSynthesizedDemoStems } from "@/lib/audio-demo-session";
+import { removeSilenceFromBuffer, reverseAudioBuffer } from "@/lib/audio-waveform-cache";
 import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
 import { RecordingSuite } from "@/components/audio/recording-suite";
@@ -272,26 +274,6 @@ function formatBarsBeats(seconds: number, bpm: number): string {
   return `${bar}.${beat}.${String(hundredths).padStart(2, "0")}`;
 }
 
-function buildMirroredWaveformPath(peaks: number[], width: number, height: number): string {
-  if (!peaks.length) return "";
-  const mid = height / 2;
-  const maxAmp = mid - 3;
-  const step = width / Math.max(1, peaks.length - 1);
-  let upper = "";
-  let lower = "";
-  for (let i = 0; i < peaks.length; i++) {
-    const x = (i * step).toFixed(1);
-    const amp = Math.max(1.2, Math.min(1, peaks[i] || 0) * maxAmp);
-    upper += `${i === 0 ? "M" : "L"}${x},${(mid - amp).toFixed(1)} `;
-  }
-  for (let i = peaks.length - 1; i >= 0; i--) {
-    const x = (i * step).toFixed(1);
-    const amp = Math.max(1.2, Math.min(1, peaks[i] || 0) * maxAmp);
-    lower += `L${x},${(mid + amp).toFixed(1)} `;
-  }
-  return `${upper}${lower}Z`;
-}
-
 function openLocalAudioDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(LOCAL_AUDIO_DB_NAME, 1);
@@ -443,7 +425,8 @@ export function AudioStudioClient({
   const [gridSnap, setGridSnap] = useState(true);
   const [undoStack, setUndoStack] = useState<DawTrack[][]>([]);
   const [redoStack, setRedoStack] = useState<DawTrack[][]>([]);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; trackId: string } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; trackId: string | null; timeSec?: number } | null>(null);
+  const [clipClipboard, setClipClipboard] = useState<DawTrack | null>(null);
   const [loopRange, setLoopRange] = useState<{ start: number; end: number } | null>(null);
   const [deliveryPreset, setDeliveryPreset] = useState<string>("-14");
   const rulerDragRef = useRef<{ startSec: number; startX: number; dragging: boolean } | null>(null);
@@ -675,28 +658,19 @@ export function AudioStudioClient({
     );
   }, [tracks]);
 
-  const overviewPeaks = useMemo(() => {
-    const bins = 240;
-    if (tracks.length === 0 || totalDuration <= 0) return new Array<number>(bins).fill(0);
-    const out = new Array<number>(bins).fill(0);
-    for (const track of tracks) {
-      if (track.muted) continue;
-      const clipStart = track.offset;
-      const clipLen = Math.max(0.1, track.trimEnd - track.trimStart);
-      const srcLen = Math.max(0.1, track.buffer.duration);
-      const n = track.peaks.length;
-      if (!n) continue;
-      for (let i = 0; i < bins; i++) {
-        const t = (i / (bins - 1)) * totalDuration;
-        if (t < clipStart || t > clipStart + clipLen) continue;
-        const srcTime = track.trimStart + (t - clipStart);
-        const idx = Math.max(0, Math.min(n - 1, Math.floor((srcTime / srcLen) * (n - 1))));
-        const val = (track.peaks[idx] ?? 0) * Math.min(1.5, Math.max(0.15, track.volume));
-        if (val > out[i]) out[i] = val;
-      }
-    }
-    return out;
-  }, [tracks, totalDuration]);
+  const overviewTracks = useMemo(
+    () =>
+      tracks.map((track, idx) => ({
+        buffer: track.buffer,
+        offset: track.offset,
+        trimStart: track.trimStart,
+        trimEnd: track.trimEnd,
+        muted: track.muted,
+        color: TRACK_WAVE_COLORS[idx % TRACK_WAVE_COLORS.length],
+        clipGainDb: track.clipGainDb
+      })),
+    [tracks]
+  );
 
   const activeTrackIndex = activeTrack ? tracks.findIndex(t => t.id === activeTrack.id) : -1;
   const barDurationSec = (60 / Math.max(40, Math.min(220, bpm))) * 4;
@@ -2129,6 +2103,31 @@ export function AudioStudioClient({
         }
         return;
       }
+      if (mod && key === "c") {
+        const cur = tracks.find(t => t.id === activeTrackId);
+        if (cur) {
+          e.preventDefault();
+          handleCopyTrack(cur);
+        }
+        return;
+      }
+      if (mod && key === "v") {
+        if (clipClipboard) {
+          e.preventDefault();
+          handlePasteTrack();
+        }
+        return;
+      }
+      if ((e.key === "Delete" || e.key === "Backspace") && !mod) {
+        const cur = tracks.find(t => t.id === activeTrackId);
+        if (cur) {
+          e.preventDefault();
+          pushTrackHistory();
+          setTracks(prev => prev.filter(t => t.id !== cur.id));
+          setStatus(`Deleted "${cur.name}"`);
+        }
+        return;
+      }
       if (e.code === "Space") {
         e.preventDefault();
         void handleTogglePlay();
@@ -2675,6 +2674,60 @@ export function AudioStudioClient({
     setStatus(`Normalized "${track.name}" to −1 dBFS peak (${clamped >= 0 ? "+" : ""}${clamped} dB)`);
   }
 
+  function handleCopyTrack(track: DawTrack) {
+    setClipClipboard({ ...track });
+    setStatus(`Copied "${track.name}" to clipboard`);
+  }
+
+  function handlePasteTrack(atTimeSec?: number) {
+    if (!clipClipboard) {
+      setStatus("Clipboard is empty — copy a clip first (Ctrl+C).");
+      return;
+    }
+    const pasted: DawTrack = {
+      ...clipClipboard,
+      id: crypto.randomUUID(),
+      name: `${clipClipboard.name} (Paste)`,
+      offset: Math.max(0, atTimeSec ?? playhead)
+    };
+    if (channelProcessing[clipClipboard.id]) setChannelProcessing(p => ({ ...p, [pasted.id]: { ...p[clipClipboard.id] } }));
+    if (channelFxRacks[clipClipboard.id]) setChannelFxRacks(p => ({ ...p, [pasted.id]: p[clipClipboard.id].map(s => ({ ...s })) }));
+    if (channelSends[clipClipboard.id]) setChannelSends(p => ({ ...p, [pasted.id]: { ...p[clipClipboard.id] } }));
+    if (trackRouting[clipClipboard.id]) setTrackRouting(p => ({ ...p, [pasted.id]: p[clipClipboard.id] }));
+    if (trackAutomation[clipClipboard.id]) setTrackAutomation(p => ({ ...p, [pasted.id]: { volume: [...p[clipClipboard.id].volume], pan: [...p[clipClipboard.id].pan] } }));
+    pushTrackHistory();
+    setTracks(prev => [...prev, pasted]);
+    setActiveTrackId(pasted.id);
+    setStatus(`Pasted "${clipClipboard.name}" at ${formatTimeMs(pasted.offset)}`);
+  }
+
+  function handleReverseTrack(track: DawTrack) {
+    const ctx = getAudioContext();
+    const reversed = reverseAudioBuffer(ctx, track.buffer);
+    pushTrackHistory();
+    updateTrack(track.id, { buffer: reversed, peaks: computePeaks(reversed) });
+    setStatus(`Reversed "${track.name}"`);
+  }
+
+  function handleRemoveSilenceTrack(track: DawTrack) {
+    const ctx = getAudioContext();
+    const trimmed = removeSilenceFromBuffer(ctx, track.buffer, -40, 0.25, 0.04);
+    if (!trimmed) {
+      setStatus(`No removable silence found in "${track.name}".`);
+      return;
+    }
+    pushTrackHistory();
+    updateTrack(track.id, {
+      buffer: trimmed,
+      peaks: computePeaks(trimmed),
+      trimStart: 0,
+      trimEnd: trimmed.duration,
+      fadeInSec: Math.min(track.fadeInSec, trimmed.duration * 0.45),
+      fadeOutSec: Math.min(track.fadeOutSec, trimmed.duration * 0.45)
+    });
+    setStatus(`Removed silence from "${track.name}" (${formatTimeMs(track.buffer.duration)} → ${formatTimeMs(trimmed.duration)})`);
+  }
+
   function handleApplyDeliveryPreset(targetValue: string) {
     setDeliveryPreset(targetValue);
     const targetLufs = Number(targetValue);
@@ -3092,12 +3145,7 @@ export function AudioStudioClient({
                     title="Click to seek session overview"
                     className="relative h-[24px] flex-1 cursor-ew-resize overflow-hidden rounded-[5px] border border-white/[0.10] bg-[#09080a]"
                   >
-                    <svg viewBox="0 0 900 24" preserveAspectRatio="none" aria-hidden="true" className="block h-full w-full">
-                      <line x1="0" y1="12" x2="900" y2="12" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
-                      {tracks.length > 0 && (
-                        <path d={buildMirroredWaveformPath(overviewPeaks, 900, 24)} fill="#ff6b81" fillOpacity="0.45" stroke="#ff6b81" strokeWidth="0.6" />
-                      )}
-                    </svg>
+                    <OverviewWaveformCanvas tracks={overviewTracks} duration={timelineDuration} />
                     <span className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#4fd1c5]" style={{ left: `${playheadPct}%` }} />
                   </div>
                   <button
@@ -3441,6 +3489,14 @@ export function AudioStudioClient({
                           pendingSeekTimeRef.current = null;
                           if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
                         }}
+                        onContextMenu={e => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+                          if (track) setActiveTrackId(track.id);
+                          setContextMenu({ x: e.clientX, y: e.clientY, trackId: null, timeSec: frac * timelineDuration });
+                        }}
                         data-lane="1"
                         className={`relative h-full w-full touch-none overflow-hidden ${track ? "cursor-ew-resize" : "cursor-pointer"}`}
                         style={{
@@ -3541,22 +3597,16 @@ export function AudioStudioClient({
                               >
                                 <span className="truncate">{track.name}{track.clipGainDb !== 0 ? `  ${track.clipGainDb > 0 ? "+" : ""}${track.clipGainDb.toFixed(1)} dB` : ""}</span>
                               </div>
-                              <svg viewBox="0 0 900 84" preserveAspectRatio="none" aria-hidden="true" className="pointer-events-none block h-[calc(100%-15px)] w-full">
-                                <line x1="0" y1="42" x2="900" y2="42" stroke="rgba(255,255,255,0.15)" strokeWidth="1" />
-                                <path
-                                  d={buildMirroredWaveformPath(track.peaks, 900, 84)}
-                                  fill={track.muted ? "#52525b" : waveCol}
-                                  fillOpacity={track.muted ? 0.25 : 0.78}
-                                />
-                                {(track.fadeInSec > 0 || track.fadeOutSec > 0) && (
-                                  <path
-                                    d={`M0,84 Q${(fadeInPct * 2.7).toFixed(1)},0 ${(fadeInPct * 9).toFixed(1)},0 L${(900 - fadeOutPct * 9).toFixed(1)},0 Q${(900 - fadeOutPct * 2.7).toFixed(1)},0 900,84`}
-                                    fill="none"
-                                    stroke="#ffffff"
-                                    strokeWidth="2"
-                                  />
-                                )}
-                              </svg>
+                              <TimelineClipCanvas
+                                buffer={track.buffer}
+                                waveColor={waveCol}
+                                trimStart={track.trimStart}
+                                trimEnd={track.trimEnd}
+                                fadeInSec={track.fadeInSec}
+                                fadeOutSec={track.fadeOutSec}
+                                clipGainDb={track.clipGainDb}
+                                muted={track.muted}
+                              />
                               {/* Left / Right trim handles */}
                               <div onPointerDown={e => beginClipDrag("trimL", e)} onPointerMove={onClipMove} onPointerUp={endClipDrag} title="Drag to trim clip start" className="absolute inset-y-0 left-0 w-[6px] cursor-ew-resize" />
                               <div onPointerDown={e => beginClipDrag("trimR", e)} onPointerMove={onClipMove} onPointerUp={endClipDrag} title="Drag to trim clip end" className="absolute inset-y-0 right-0 w-[6px] cursor-ew-resize" />
@@ -3646,13 +3696,14 @@ export function AudioStudioClient({
                 {activeTrack ? (
                   <ClipWaveformEditor
                     name={activeTrack.name}
-                    peaks={activeTrack.peaks}
+                    buffer={activeTrack.buffer}
                     color={TRACK_WAVE_COLORS[Math.max(0, activeTrackIndex) % TRACK_WAVE_COLORS.length]}
-                    channels={activeTrack.buffer.numberOfChannels}
-                    sampleRate={activeTrack.buffer.sampleRate}
                     trimStart={activeTrack.trimStart}
                     trimEnd={activeTrack.trimEnd}
                     offset={activeTrack.offset}
+                    clipGainDb={activeTrack.clipGainDb}
+                    fadeInSec={activeTrack.fadeInSec}
+                    fadeOutSec={activeTrack.fadeOutSec}
                     playhead={playhead}
                     onSeek={t => seekToPlayhead(t)}
                   />
@@ -5722,19 +5773,27 @@ export function AudioStudioClient({
         </div>
       </footer>
 
-      {/* Right-click Clip Context Menu */}
+      {/* Right-click Context Menu (Clip & Empty Lane — exact prototype EDIT actions) */}
       {contextMenu && (() => {
-        const target = tracks.find(t => t.id === contextMenu.trackId);
-        if (!target) return null;
-        const menuItems: Array<[string, string, () => void]> = [
-          ["Split at playhead", "S", () => { pushTrackHistory(); handleSplitActiveTrack(); }],
-          ["Duplicate clip", "Ctrl D", () => { pushTrackHistory(); handleDuplicateTrack(target); }],
-          ["Normalize to −1 dB", "", () => handleNormalizeTrack(target)],
-          ["Freeze with effects", "", () => void handleFreezeTrack(target)],
-          ["Add marker here", "M", () => setArrangementMarkers(v => [...v, { id: crypto.randomUUID(), name: `M${v.length + 1}`, time: playhead }].sort((a, b) => a.time - b.time))],
-          ["Export clip as WAV", "", () => void handleExportWav(target)],
-          ["Delete clip", "Del", () => { pushTrackHistory(); setTracks(prev => prev.filter(t => t.id !== target.id)); }]
-        ];
+        const target = contextMenu.trackId ? tracks.find(t => t.id === contextMenu.trackId) ?? null : null;
+        const menuItems: Array<[string, string, () => void, boolean?]> = target
+          ? [
+              ["Split at playhead", "S", () => { pushTrackHistory(); handleSplitActiveTrack(); }],
+              ["Copy", "Ctrl C", () => handleCopyTrack(target)],
+              ["Paste", "Ctrl V", () => handlePasteTrack(), !clipClipboard],
+              ["Duplicate", "Ctrl D", () => { pushTrackHistory(); handleDuplicateTrack(target); }],
+              ["Normalise to −1 dB", "", () => handleNormalizeTrack(target)],
+              ["Reverse", "", () => handleReverseTrack(target)],
+              ["Remove silence", "", () => handleRemoveSilenceTrack(target)],
+              ["Freeze with effects", "", () => void handleFreezeTrack(target)],
+              ["Export clip as WAV", "", () => void handleExportWav(target)],
+              ["Delete clip", "Del", () => { pushTrackHistory(); setTracks(prev => prev.filter(t => t.id !== target.id)); setStatus(`Deleted "${target.name}"`); }]
+            ]
+          : [
+              ["Import audio here", "", () => fileInputRef.current?.click()],
+              ["Paste", "Ctrl V", () => handlePasteTrack(contextMenu.timeSec), !clipClipboard],
+              ["Add marker", "M", () => setArrangementMarkers(v => [...v, { id: crypto.randomUUID(), name: `M${v.length + 1}`, time: contextMenu.timeSec ?? playhead }].sort((a, b) => a.time - b.time))]
+            ];
         return (
           <div
             className="fixed inset-0 z-50"
@@ -5745,16 +5804,17 @@ export function AudioStudioClient({
               onClick={e => e.stopPropagation()}
               style={{
                 left: Math.min(contextMenu.x, typeof window !== "undefined" ? window.innerWidth - 220 : contextMenu.x),
-                top: Math.min(contextMenu.y, typeof window !== "undefined" ? window.innerHeight - 250 : contextMenu.y)
+                top: Math.min(contextMenu.y, typeof window !== "undefined" ? window.innerHeight - (menuItems.length * 30 + 20) : contextMenu.y)
               }}
               className="fixed min-w-[210px] rounded-[11px] border border-white/[0.16] bg-[#1e1b20]/95 p-1 shadow-[0_18px_40px_rgba(0,0,0,0.75)] backdrop-blur-md"
             >
-              {menuItems.map(([label, hint, action]) => (
+              {menuItems.map(([label, hint, action, disabled]) => (
                 <button
                   key={label}
                   type="button"
-                  onClick={() => { setContextMenu(null); action(); }}
-                  className="flex w-full items-center justify-between gap-4 rounded-[7px] px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-[#3a101b] hover:text-white cursor-pointer"
+                  disabled={disabled}
+                  onClick={() => { if (disabled) return; setContextMenu(null); action(); }}
+                  className="flex w-full items-center justify-between gap-4 rounded-[7px] px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-[#3a101b] hover:text-white disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer disabled:cursor-not-allowed"
                 >
                   <span>{label}</span>
                   {hint && <small className="font-mono text-[9.5px] text-[#a1a1a8]">{hint}</small>}
