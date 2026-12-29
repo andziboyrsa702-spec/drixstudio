@@ -116,6 +116,7 @@ type DawTrack = {
   clipGainDb: number;
   fadeInSec: number;
   fadeOutSec: number;
+  laneKey?: string;
 };
 
 type AutomationPoint = { time: number; value: number };
@@ -423,6 +424,9 @@ export function AudioStudioClient({
   const [armedTrackIds, setArmedTrackIds] = useState<Record<string, boolean>>({});
   const [monitoredTrackIds, setMonitoredTrackIds] = useState<Record<string, boolean>>({});
   const [gridSnap, setGridSnap] = useState(true);
+  const [timelineTool, setTimelineTool] = useState<"select" | "cut">("select");
+  const [cutPreview, setCutPreview] = useState<{ clipId: string; pct: number; timeSec: number } | null>(null);
+  const [dragHint, setDragHint] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<DawTrack[][]>([]);
   const [redoStack, setRedoStack] = useState<DawTrack[][]>([]);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; trackId: string | null; timeSec?: number } | null>(null);
@@ -435,6 +439,7 @@ export function AudioStudioClient({
     mode: "move" | "trimL" | "trimR" | "fadeIn" | "fadeOut";
     startX: number;
     laneWidth: number;
+    origTimelineDuration: number;
     origOffset: number;
     origTrimStart: number;
     origTrimEnd: number;
@@ -674,7 +679,11 @@ export function AudioStudioClient({
 
   const activeTrackIndex = activeTrack ? tracks.findIndex(t => t.id === activeTrack.id) : -1;
   const barDurationSec = (60 / Math.max(40, Math.min(220, bpm))) * 4;
-  const timelineDuration = Math.max(totalDuration > 0 ? totalDuration : barDurationSec * 8, barDurationSec * 8);
+  // Add right-side headroom so clips can always be grabbed and dragged freely to the right
+  const timelineDuration = Math.max(
+    totalDuration > 0 ? totalDuration + barDurationSec * 2 : barDurationSec * 8,
+    barDurationSec * 8
+  );
   const totalBars = Math.max(8, Math.ceil(timelineDuration / barDurationSec));
   const barLabelStep = totalBars <= 12 ? 2 : totalBars <= 28 ? 4 : totalBars <= 64 ? 8 : 16;
   const barTicks = useMemo(() => {
@@ -2137,6 +2146,17 @@ export function AudioStudioClient({
         setBypassAll(v => !v);
       } else if (key === "n" && !mod) {
         setGridSnap(v => !v);
+      } else if (key === "v" && !mod) {
+        setTimelineTool("select");
+        setCutPreview(null);
+        setStatus("Select / Move tool (drag clips, edges to trim, corner dots to fade)");
+      } else if (key === "c" && !mod) {
+        setTimelineTool(t => {
+          const next = t === "cut" ? "select" : "cut";
+          if (next === "select") setCutPreview(null);
+          setStatus(next === "cut" ? "Cut / Blade tool active — click anywhere on a clip to slice it" : "Select / Move tool active");
+          return next;
+        });
       } else if (key === "f" && !mod) {
         setTimelineZoom(100);
       } else if (key === "r" && !mod) {
@@ -2278,31 +2298,44 @@ export function AudioStudioClient({
     setStatus(`Duplicated track "${track.name}"`);
   }
 
-  function handleSplitActiveTrack() {
-    if (!activeTrack) return;
-    const localSplit = playhead - activeTrack.offset + activeTrack.trimStart;
-    if (localSplit <= activeTrack.trimStart + 0.1 || localSplit >= activeTrack.trimEnd - 0.1) {
-      setStatus("Move playhead inside the active region to split.");
+  function handleSplitTrackAtTime(target: DawTrack, splitTimeSec: number) {
+    const clipLen = Math.max(0.05, target.trimEnd - target.trimStart);
+    const localDelta = splitTimeSec - target.offset;
+    if (localDelta <= 0.05 || localDelta >= clipLen - 0.05) {
+      setStatus("Click or move the playhead inside the clip to split it.");
       return;
     }
+    const localSplit = target.trimStart + localDelta;
+    const sharedLaneKey = target.laneKey ?? target.id;
     const rightRegion: DawTrack = {
-      ...activeTrack,
+      ...target,
       id: crypto.randomUUID(),
-      name: `${activeTrack.name} (Part 2)`,
+      laneKey: sharedLaneKey,
+      name: `${target.name.replace(/ \(Part \d+\)$/, "")} (Part 2)`,
       trimStart: localSplit,
-      offset: playhead
+      offset: splitTimeSec,
+      fadeInSec: 0
     };
-    if (channelProcessing[activeTrack.id]) setChannelProcessing(previous => ({ ...previous, [rightRegion.id]: { ...previous[activeTrack.id] } }));
-    if (channelFxRacks[activeTrack.id]) setChannelFxRacks(previous => ({ ...previous, [rightRegion.id]: previous[activeTrack.id].map(slot => ({ ...slot })) }));
-    if (channelSends[activeTrack.id]) setChannelSends(previous => ({ ...previous, [rightRegion.id]: { ...previous[activeTrack.id] } }));
-    if (trackRouting[activeTrack.id]) setTrackRouting(previous => ({ ...previous, [rightRegion.id]: previous[activeTrack.id] }));
-    if (trackAutomation[activeTrack.id]) setTrackAutomation(previous => ({ ...previous, [rightRegion.id]: { volume: [...previous[activeTrack.id].volume], pan: [...previous[activeTrack.id].pan] } }));
+    if (channelProcessing[target.id]) setChannelProcessing(previous => ({ ...previous, [rightRegion.id]: { ...previous[target.id] } }));
+    if (channelFxRacks[target.id]) setChannelFxRacks(previous => ({ ...previous, [rightRegion.id]: previous[target.id].map(slot => ({ ...slot })) }));
+    if (channelSends[target.id]) setChannelSends(previous => ({ ...previous, [rightRegion.id]: { ...previous[target.id] } }));
+    if (trackRouting[target.id]) setTrackRouting(previous => ({ ...previous, [rightRegion.id]: previous[target.id] }));
+    if (trackAutomation[target.id]) setTrackAutomation(previous => ({ ...previous, [rightRegion.id]: { volume: [...previous[target.id].volume], pan: [...previous[target.id].pan] } }));
+    pushTrackHistory();
     setTracks(prev =>
       prev.flatMap(t =>
-        t.id === activeTrack.id ? [{ ...t, trimEnd: localSplit }, rightRegion] : [t]
+        t.id === target.id
+          ? [{ ...t, laneKey: sharedLaneKey, trimEnd: localSplit, fadeOutSec: 0 }, rightRegion]
+          : [t]
       )
     );
-    setStatus(`Split "${activeTrack.name}" at ${formatDuration(playhead)}`);
+    setActiveTrackId(rightRegion.id);
+    setStatus(`Split "${target.name}" at ${formatTimeMs(splitTimeSec)} (kept on same lane)`);
+  }
+
+  function handleSplitActiveTrack() {
+    if (!activeTrack) return;
+    handleSplitTrackAtTime(activeTrack, playhead);
   }
 
   // Render full multitrack mix or single track offline at chosen Sample Rate & Bit Depth
@@ -2613,7 +2646,19 @@ export function AudioStudioClient({
     if (commit) seekToPlayhead(target);
   };
 
-  const displayRowCount = Math.max(8, tracks.length);
+  // Group split clips that share a laneKey onto the same visual timeline row (just like REAPER / Logic)
+  const laneGroups = useMemo(() => {
+    const map = new Map<string, DawTrack[]>();
+    for (const t of tracks) {
+      const k = t.laneKey ?? t.id;
+      const list = map.get(k);
+      if (list) list.push(t);
+      else map.set(k, [t]);
+    }
+    return Array.from(map.entries()).map(([key, clips]) => ({ key, clips }));
+  }, [tracks]);
+
+  const displayRowCount = Math.max(8, laneGroups.length);
   const barPct = totalBars > 0 ? 100 / totalBars : 12.5;
   const beatPct = barPct / 4;
   const reaperStatusLabel = recordingMic ? "Recording" : playing ? "Playing" : "Stopped";
@@ -3049,7 +3094,31 @@ export function AudioStudioClient({
 
         {/* Edit Tools */}
         <div className="inline-flex shrink-0 items-center gap-[2px] rounded-[10px] border border-white/[0.08] bg-black/25 p-[2px]">
-          <button type="button" onClick={handleSplitActiveTrack} disabled={!activeTrack} title="Split at playhead" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Scissors className="h-3.5 w-3.5" /></button>
+          <button
+            type="button"
+            onClick={() => {
+              setTimelineTool(t => (t === "cut" ? "select" : "cut"));
+              setCutPreview(null);
+            }}
+            title={timelineTool === "cut" ? "Cut / Blade tool active (press V for Move)" : "Cut / Blade tool — click any clip to slice (C)"}
+            className={`inline-flex h-[26px] items-center gap-1 rounded-[7px] px-2 text-[10px] font-semibold cursor-pointer ${
+              timelineTool === "cut"
+                ? "border border-[#ff375f]/60 bg-[#ff375f]/30 text-white"
+                : "text-[#e4e4e7] hover:bg-white/[0.12]"
+            }`}
+          >
+            <Scissors className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{timelineTool === "cut" ? "CUT" : "Cut"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleSplitActiveTrack}
+            disabled={!activeTrack}
+            title="Split selected clip at playhead (S)"
+            className="inline-flex h-[26px] items-center rounded-[7px] px-1.5 font-mono text-[9.5px] font-semibold text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"
+          >
+            S
+          </button>
           <button type="button" onClick={() => activeTrack && handleDuplicateTrack(activeTrack)} disabled={!activeTrack} title="Duplicate track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Copy className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => activeTrack && void handleFreezeTrack(activeTrack)} disabled={!activeTrack} title="Freeze track with FX" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Snowflake className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => activeTrack && setTracks(prev => prev.filter(t => t.id !== activeTrack.id))} disabled={!activeTrack} title="Delete track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#a1a1a8] hover:bg-white/[0.12] hover:text-[#ff453a] disabled:opacity-35 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -3241,24 +3310,25 @@ export function AudioStudioClient({
                 </div>
               </div>
 
-              {/* Track Rows (min 8 rows matching prototype 372px TCP + glass lanes) */}
+              {/* Track Rows (grouped by laneKey so split clips stay side-by-side on the SAME row) */}
               <div className="relative">
                 {Array.from({ length: displayRowCount }, (_, idx) => {
-                  const track = tracks[idx];
+                  const laneGroup = laneGroups[idx];
+                  const laneClips = laneGroup ? laneGroup.clips : [];
+                  const track = laneClips.find(c => c.id === activeTrack?.id) ?? laneClips[0];
                   const col = TRACK_ACCENT_COLORS[idx % TRACK_ACCENT_COLORS.length];
                   const waveCol = TRACK_WAVE_COLORS[idx % TRACK_WAVE_COLORS.length];
-                  const isSelected = track ? track.id === activeTrack?.id : idx === 0 && tracks.length === 0;
+                  const isSelected = laneClips.length > 0
+                    ? laneClips.some(c => c.id === activeTrack?.id)
+                    : idx === 0 && tracks.length === 0;
                   const isArmed = Boolean(track && armedTrackIds[track.id]);
                   const isMonitored = Boolean(track && monitoredTrackIds[track.id]);
                   const levels = track ? (trackLevels[track.id] ?? { left: 0, right: 0 }) : { left: 0, right: 0 };
-                  const clipLen = track ? Math.max(0.1, track.trimEnd - track.trimStart) : 0;
-                  const startPct = track && timelineDuration > 0 ? Math.max(0, Math.min(100, (track.offset / timelineDuration) * 100)) : 0;
-                  const widthPct = track && timelineDuration > 0 ? Math.max(1, Math.min(100 - startPct, (clipLen / timelineDuration) * 100)) : 0;
                   const gainDb = track ? (track.volume > 0 ? `${(20 * Math.log10(track.volume)).toFixed(1)}` : "-∞") : "0.0";
 
                   return (
                     <div
-                      key={track ? track.id : `slot-${idx}`}
+                      key={laneGroup ? laneGroup.key : `slot-${idx}`}
                       className={`grid grid-cols-[372px_minmax(0,1fr)] border-b border-black/50 ${isSelected || isArmed ? "h-[78px]" : "h-[54px]"}`}
                     >
                       {/* LEFT: Glass Track Header */}
@@ -3468,11 +3538,11 @@ export function AudioStudioClient({
                       {/* RIGHT: Glass Arrange Lane */}
                       <div
                         onClick={() => {
-                          if (track) setActiveTrackId(track.id);
-                          else fileInputRef.current?.click();
+                          if (!track) fileInputRef.current?.click();
                         }}
                         onPointerDown={e => {
                           if (!track) return;
+                          if ((e.target as HTMLElement).closest("[data-clip]")) return;
                           setActiveTrackId(track.id);
                           e.currentTarget.setPointerCapture(e.pointerId);
                           seekFromPointer(e.clientX, e.currentTarget.getBoundingClientRect(), false);
@@ -3498,7 +3568,7 @@ export function AudioStudioClient({
                           setContextMenu({ x: e.clientX, y: e.clientY, trackId: null, timeSec: frac * timelineDuration });
                         }}
                         data-lane="1"
-                        className={`relative h-full w-full touch-none overflow-hidden ${track ? "cursor-ew-resize" : "cursor-pointer"}`}
+                        className={`relative h-full w-full touch-none select-none overflow-visible ${track ? (timelineTool === "cut" ? "cursor-crosshair" : "cursor-ew-resize") : "cursor-pointer"}`}
                         style={{
                           backgroundColor: isSelected ? "rgba(255,55,95,0.08)" : idx % 2 === 1 ? "rgba(255,255,255,0.02)" : "rgba(255,255,255,0.04)",
                           backgroundImage: `repeating-linear-gradient(90deg, rgba(255,255,255,0.11) 0 1px, transparent 1px ${barPct}%), repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 1px, transparent 1px ${beatPct}%)`
@@ -3513,56 +3583,99 @@ export function AudioStudioClient({
                             }}
                           />
                         )}
-                        {track ? (() => {
-                          const fadeInPct = Math.min(48, (track.fadeInSec / clipLen) * 100);
-                          const fadeOutPct = Math.min(48, (track.fadeOutSec / clipLen) * 100);
+                        {laneClips.length > 0 ? laneClips.map(clip => {
+                          const clipLen = Math.max(0.05, clip.trimEnd - clip.trimStart);
+                          const startPct = timelineDuration > 0 ? Math.max(0, Math.min(99.5, (clip.offset / timelineDuration) * 100)) : 0;
+                          const widthPct = timelineDuration > 0 ? Math.max(0.8, Math.min(100 - startPct, (clipLen / timelineDuration) * 100)) : 1;
+                          const fadeInPct = Math.min(48, (clip.fadeInSec / clipLen) * 100);
+                          const fadeOutPct = Math.min(48, (clip.fadeOutSec / clipLen) * 100);
+                          const clipSelected = clip.id === activeTrack?.id;
+                          const isDraggingThis = clipDragRef.current?.id === clip.id;
+
                           const beginClipDrag = (
                             mode: "move" | "trimL" | "trimR" | "fadeIn" | "fadeOut",
                             e: React.PointerEvent<HTMLElement>
                           ) => {
+                            if (e.button !== 0) return;
                             e.stopPropagation();
-                            setActiveTrackId(track.id);
-                            const lane = (e.currentTarget.closest("[data-lane]") as HTMLElement | null);
+                            e.preventDefault();
+                            setActiveTrackId(clip.id);
+
+                            if (timelineTool === "cut" && mode === "move") {
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+                              let splitAt = clip.offset + frac * clipLen;
+                              if (gridSnap) {
+                                const snapUnit = barDurationSec / 8;
+                                const snapped = Math.round(splitAt / snapUnit) * snapUnit;
+                                if (snapped > clip.offset + 0.05 && snapped < clip.offset + clipLen - 0.05) splitAt = snapped;
+                              }
+                              handleSplitTrackAtTime(clip, splitAt);
+                              setCutPreview(null);
+                              return;
+                            }
+
+                            const lane = e.currentTarget.closest("[data-lane]") as HTMLElement | null;
                             const laneWidth = lane?.getBoundingClientRect().width || 800;
                             clipDragRef.current = {
-                              id: track.id,
+                              id: clip.id,
                               mode,
                               startX: e.clientX,
                               laneWidth,
-                              origOffset: track.offset,
-                              origTrimStart: track.trimStart,
-                              origTrimEnd: track.trimEnd,
-                              origFadeIn: track.fadeInSec,
-                              origFadeOut: track.fadeOutSec,
+                              origTimelineDuration: timelineDuration,
+                              origOffset: clip.offset,
+                              origTrimStart: clip.trimStart,
+                              origTrimEnd: clip.trimEnd,
+                              origFadeIn: clip.fadeInSec,
+                              origFadeOut: clip.fadeOutSec,
                               beforeTracks: tracks,
                               moved: false
                             };
                             e.currentTarget.setPointerCapture(e.pointerId);
                           };
+
                           const onClipMove = (e: React.PointerEvent<HTMLElement>) => {
                             const d = clipDragRef.current;
-                            if (!d || d.id !== track.id) return;
+                            if (!d || d.id !== clip.id) {
+                              if (timelineTool === "cut") {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+                                setCutPreview({ clipId: clip.id, pct: frac * 100, timeSec: clip.offset + frac * clipLen });
+                              }
+                              return;
+                            }
                             const dx = e.clientX - d.startX;
                             if (Math.abs(dx) > 2) d.moved = true;
                             if (!d.moved) return;
-                            const dt = (dx / Math.max(1, d.laneWidth)) * timelineDuration;
+                            const dt = (dx / Math.max(1, d.laneWidth)) * d.origTimelineDuration;
                             const beatSnap = barDurationSec / 16;
                             const snapFn = (v: number) => (gridSnap ? Math.round(v / beatSnap) * beatSnap : v);
                             if (d.mode === "move") {
-                              updateTrack(track.id, { offset: Math.max(0, snapFn(d.origOffset + dt)) });
+                              const nextOffset = Math.max(0, snapFn(d.origOffset + dt));
+                              updateTrack(clip.id, { offset: nextOffset });
+                              setDragHint(`Move · ${formatTimeMs(nextOffset)}`);
                             } else if (d.mode === "trimL") {
                               const maxShift = d.origTrimEnd - d.origTrimStart - 0.1;
                               const shift = Math.max(-Math.min(d.origTrimStart, d.origOffset), Math.min(maxShift, snapFn(dt)));
-                              updateTrack(track.id, { offset: d.origOffset + shift, trimStart: d.origTrimStart + shift });
+                              const nextOffset = d.origOffset + shift;
+                              const nextStart = d.origTrimStart + shift;
+                              updateTrack(clip.id, { offset: nextOffset, trimStart: nextStart });
+                              setDragHint(`Trim L · ${formatTimeMs(nextOffset)}`);
                             } else if (d.mode === "trimR") {
-                              const nextEnd = Math.max(d.origTrimStart + 0.1, Math.min(track.buffer.duration, snapFn(d.origTrimEnd + dt)));
-                              updateTrack(track.id, { trimEnd: nextEnd });
+                              const nextEnd = Math.max(d.origTrimStart + 0.1, Math.min(clip.buffer.duration, snapFn(d.origTrimEnd + dt)));
+                              updateTrack(clip.id, { trimEnd: nextEnd });
+                              setDragHint(`Length · ${formatTimeMs(nextEnd - clip.trimStart)}`);
                             } else if (d.mode === "fadeIn") {
-                              updateTrack(track.id, { fadeInSec: Math.max(0, Math.min(clipLen - d.origFadeOut, d.origFadeIn + dt)) });
+                              const nextFade = Math.max(0, Math.min(clipLen - d.origFadeOut, d.origFadeIn + dt));
+                              updateTrack(clip.id, { fadeInSec: nextFade });
+                              setDragHint(`Fade In · ${nextFade.toFixed(2)}s`);
                             } else if (d.mode === "fadeOut") {
-                              updateTrack(track.id, { fadeOutSec: Math.max(0, Math.min(clipLen - d.origFadeIn, d.origFadeOut - dt)) });
+                              const nextFade = Math.max(0, Math.min(clipLen - d.origFadeIn, d.origFadeOut - dt));
+                              updateTrack(clip.id, { fadeOutSec: nextFade });
+                              setDragHint(`Fade Out · ${nextFade.toFixed(2)}s`);
                             }
                           };
+
                           const endClipDrag = (e: React.PointerEvent<HTMLElement>) => {
                             const d = clipDragRef.current;
                             if (d && d.moved) {
@@ -3570,56 +3683,132 @@ export function AudioStudioClient({
                               setRedoStack([]);
                             }
                             clipDragRef.current = null;
+                            setDragHint(null);
                             if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
                           };
+
                           return (
                             <div
+                              key={clip.id}
+                              data-clip="1"
+                              onDragStart={e => e.preventDefault()}
+                              onDoubleClick={e => {
+                                e.stopPropagation();
+                                setActiveTrackId(clip.id);
+                                setDockView("editor");
+                                setDrawerOpen(true);
+                              }}
                               onPointerDown={e => beginClipDrag("move", e)}
                               onPointerMove={onClipMove}
                               onPointerUp={endClipDrag}
+                              onPointerCancel={endClipDrag}
+                              onPointerLeave={() => {
+                                if (cutPreview?.clipId === clip.id) setCutPreview(null);
+                              }}
                               onContextMenu={e => {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                setActiveTrackId(track.id);
-                                setContextMenu({ x: e.clientX, y: e.clientY, trackId: track.id });
+                                setActiveTrackId(clip.id);
+                                setContextMenu({ x: e.clientX, y: e.clientY, trackId: clip.id });
                               }}
-                              className="absolute inset-y-[3px] cursor-grab overflow-hidden rounded-[7px] border active:cursor-grabbing"
-                              style={{
-                                left: `${startPct}%`,
-                                width: `${widthPct}%`,
-                                borderColor: track.id === activeTrack?.id ? "#ffffff" : `${waveCol}aa`,
-                                background: `linear-gradient(180deg, ${col}8c 0%, ${col}4d 100%)`
-                              }}
+                              className={`group/clip absolute inset-y-[3px] select-none touch-none ${
+                                timelineTool === "cut" ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"
+                              } ${clipSelected ? "z-[5]" : "z-[2]"}`}
+                              style={{ left: `${startPct}%`, width: `${widthPct}%` }}
                             >
+                              {/* Inner rounded clipped waveform surface */}
                               <div
-                                style={{ backgroundColor: `${col}e6` }}
-                                className="pointer-events-none flex h-[15px] items-center justify-between border-t border-white/20 px-1.5 font-sans text-[10px] font-semibold text-white"
+                                className="h-full w-full overflow-hidden rounded-[7px] border"
+                                style={{
+                                  borderColor: clipSelected ? "#ffffff" : `${waveCol}aa`,
+                                  background: `linear-gradient(180deg, ${col}8c 0%, ${col}4d 100%)`
+                                }}
                               >
-                                <span className="truncate">{track.name}{track.clipGainDb !== 0 ? `  ${track.clipGainDb > 0 ? "+" : ""}${track.clipGainDb.toFixed(1)} dB` : ""}</span>
+                                <div
+                                  style={{ backgroundColor: `${col}e6` }}
+                                  className="pointer-events-none flex h-[15px] items-center justify-between border-t border-white/20 px-1.5 font-sans text-[10px] font-semibold text-white"
+                                >
+                                  <span className="truncate">{clip.name}{clip.clipGainDb !== 0 ? `  ${clip.clipGainDb > 0 ? "+" : ""}${clip.clipGainDb.toFixed(1)} dB` : ""}</span>
+                                </div>
+                                <TimelineClipCanvas
+                                  buffer={clip.buffer}
+                                  waveColor={waveCol}
+                                  trimStart={clip.trimStart}
+                                  trimEnd={clip.trimEnd}
+                                  fadeInSec={clip.fadeInSec}
+                                  fadeOutSec={clip.fadeOutSec}
+                                  clipGainDb={clip.clipGainDb}
+                                  muted={clip.muted}
+                                />
                               </div>
-                              <TimelineClipCanvas
-                                buffer={track.buffer}
-                                waveColor={waveCol}
-                                trimStart={track.trimStart}
-                                trimEnd={track.trimEnd}
-                                fadeInSec={track.fadeInSec}
-                                fadeOutSec={track.fadeOutSec}
-                                clipGainDb={track.clipGainDb}
-                                muted={track.muted}
-                              />
-                              {/* Left / Right trim handles */}
-                              <div onPointerDown={e => beginClipDrag("trimL", e)} onPointerMove={onClipMove} onPointerUp={endClipDrag} title="Drag to trim clip start" className="absolute inset-y-0 left-0 w-[6px] cursor-ew-resize" />
-                              <div onPointerDown={e => beginClipDrag("trimR", e)} onPointerMove={onClipMove} onPointerUp={endClipDrag} title="Drag to trim clip end" className="absolute inset-y-0 right-0 w-[6px] cursor-ew-resize" />
-                              {/* Draggable white fade corner dots on selected clip */}
-                              {track.id === activeTrack?.id && (
-                                <>
-                                  <button type="button" aria-label="Drag fade in" onPointerDown={e => beginClipDrag("fadeIn", e)} onPointerMove={onClipMove} onPointerUp={endClipDrag} style={{ left: `calc(${fadeInPct}% + 4px)` }} className="absolute top-[13px] h-[9px] w-[9px] -translate-x-1/2 rounded-full bg-white shadow cursor-ew-resize" />
-                                  <button type="button" aria-label="Drag fade out" onPointerDown={e => beginClipDrag("fadeOut", e)} onPointerMove={onClipMove} onPointerUp={endClipDrag} style={{ right: `calc(${fadeOutPct}% + 4px)` }} className="absolute top-[13px] h-[9px] w-[9px] translate-x-1/2 rounded-full bg-white shadow cursor-ew-resize" />
-                                </>
+
+                              {/* Blade / Cut hover preview line */}
+                              {timelineTool === "cut" && cutPreview?.clipId === clip.id && (
+                                <span
+                                  className="pointer-events-none absolute inset-y-0 z-30 w-[2px] -translate-x-1/2 bg-[#ff375f] shadow-[0_0_8px_#ff375f]"
+                                  style={{ left: `${cutPreview.pct}%` }}
+                                >
+                                  <span className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-[#ff375f] px-1 font-mono text-[8.5px] font-bold text-white">
+                                    {formatTimeMs(cutPreview.timeSec)}
+                                  </span>
+                                </span>
                               )}
+
+                              {/* Live floating drag hint pill */}
+                              {isDraggingThis && dragHint && (
+                                <span className="pointer-events-none absolute -top-5 left-1 z-40 whitespace-nowrap rounded bg-black/85 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white shadow ring-1 ring-white/20">
+                                  {dragHint}
+                                </span>
+                              )}
+
+                              {/* Easy-to-grab Left / Right trim handles (10px wide, visible hover glow) */}
+                              <div
+                                onPointerDown={e => beginClipDrag("trimL", e)}
+                                onPointerMove={onClipMove}
+                                onPointerUp={endClipDrag}
+                                onPointerCancel={endClipDrag}
+                                title="Drag to trim clip start"
+                                className="absolute inset-y-0 left-0 z-20 w-[10px] rounded-l-[7px] bg-transparent transition group-hover/clip:bg-white/10 hover:!bg-white/40 cursor-ew-resize"
+                              />
+                              <div
+                                onPointerDown={e => beginClipDrag("trimR", e)}
+                                onPointerMove={onClipMove}
+                                onPointerUp={endClipDrag}
+                                onPointerCancel={endClipDrag}
+                                title="Drag to trim clip end"
+                                className="absolute inset-y-0 right-0 z-20 w-[10px] rounded-r-[7px] bg-transparent transition group-hover/clip:bg-white/10 hover:!bg-white/40 cursor-ew-resize"
+                              />
+
+                              {/* Unclipped draggable white fade corner dots (selected or hovered) */}
+                              <button
+                                type="button"
+                                aria-label="Drag fade in"
+                                title="Drag to adjust fade in"
+                                onPointerDown={e => beginClipDrag("fadeIn", e)}
+                                onPointerMove={onClipMove}
+                                onPointerUp={endClipDrag}
+                                onPointerCancel={endClipDrag}
+                                style={{ left: `calc(${fadeInPct}% + 5px)` }}
+                                className={`absolute top-[13px] z-30 h-[12px] w-[12px] -translate-x-1/2 rounded-full border-2 border-[#161518] bg-white shadow transition hover:scale-125 hover:border-[#ff375f] cursor-ew-resize ${
+                                  clipSelected ? "opacity-100" : "opacity-0 group-hover/clip:opacity-100"
+                                }`}
+                              />
+                              <button
+                                type="button"
+                                aria-label="Drag fade out"
+                                title="Drag to adjust fade out"
+                                onPointerDown={e => beginClipDrag("fadeOut", e)}
+                                onPointerMove={onClipMove}
+                                onPointerUp={endClipDrag}
+                                onPointerCancel={endClipDrag}
+                                style={{ right: `calc(${fadeOutPct}% + 5px)` }}
+                                className={`absolute top-[13px] z-30 h-[12px] w-[12px] translate-x-1/2 rounded-full border-2 border-[#161518] bg-white shadow transition hover:scale-125 hover:border-[#ff375f] cursor-ew-resize ${
+                                  clipSelected ? "opacity-100" : "opacity-0 group-hover/clip:opacity-100"
+                                }`}
+                              />
                             </div>
                           );
-                        })() : (
+                        }) : (
                           <div className="pointer-events-none flex h-full items-center gap-3 px-3 text-[12px] text-white/[0.28]">
                             <span>Click to import audio onto Track {idx + 1}, or press record</span>
                             {idx === 0 && tracks.length === 0 && (
