@@ -837,6 +837,306 @@ export const EVENT_POSTERS_20: EventPosterItem[] = [
 <div style="position:absolute;left:34px;top:862px;width:500px;font-family:'Bodoni Moda',serif;font-size:54px;line-height:1;letter-spacing:0px;text-align:left;color:#17110f;font-style:italic;">Happy Birthday,</div>
 <div style="position:absolute;left:34px;top:915px;width:520px;font-family:'Bodoni Moda',serif;font-size:74px;line-height:1;letter-spacing:12px;text-align:left;color:#8c1c13;">AMBER</div>
 <div style="position:absolute;left:640px;top:880px;width:130px;height:70px;box-sizing:border-box;background:repeating-linear-gradient(90deg,#111 0 3px,transparent 3px 6px,#111 6px 7px,transparent 7px 11px)"></div>`
+  },
+  {
+    id: "ep-61-welcome-conference",
+    code: "61",
+    name: "Welcome: Conference",
+    fullLabel: "61. Welcome: Conference",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#f7f5f0",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:0px;top:0px;width:24px;height:1080px;box-sizing:border-box;background:#a4441f;"></div>
+<div class="z" style="position:absolute;left:140px;top:100px;width:1640px;height:360px;display:flex;flex-direction:column;justify-content:flex-start;gap:36px">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:32px;line-height:1.15;color:#a4441f;letter-spacing:6px;">WELCOME TO</div>
+<div class="x" style="font-family:'Playfair Display',serif;font-size:112px;line-height:1.15;color:#161616;">Annual Leadership<br>Conference</div>
+</div>
+<div class="z" style="position:absolute;left:140px;top:520px;width:1640px;height:490px;display:flex;flex-direction:column;justify-content:space-between">
+<div style="display:flex;gap:40px;border-top:2px solid #161616;padding-top:28px">
+<div style="width:280px"><div class="x" style="font-family:'Playfair Display',serif;font-size:52px;line-height:1.15;color:#a4441f;">09:00</div></div>
+<div style="width:900px"><div class="x" style="font-family:'Archivo',sans-serif;font-size:46px;line-height:1.15;color:#161616;">Opening address</div></div>
+<div style="flex:1"><div class="x" style="font-family:'Archivo',sans-serif;font-size:40px;line-height:1.15;color:#161616;text-align:right">Main hall</div></div>
+</div>
+<div style="display:flex;gap:40px;border-top:2px solid #161616;padding-top:28px">
+<div style="width:280px"><div class="x" style="font-family:'Playfair Display',serif;font-size:52px;line-height:1.15;color:#a4441f;">10:30</div></div>
+<div style="width:900px"><div class="x" style="font-family:'Archivo',sans-serif;font-size:46px;line-height:1.15;color:#161616;">Panel discussion</div></div>
+<div style="flex:1"><div class="x" style="font-family:'Archivo',sans-serif;font-size:40px;line-height:1.15;color:#161616;text-align:right">Room A</div></div>
+</div>
+<div style="display:flex;gap:40px;border-top:2px solid #161616;padding-top:28px">
+<div style="width:280px"><div class="x" style="font-family:'Playfair Display',serif;font-size:52px;line-height:1.15;color:#a4441f;">13:00</div></div>
+<div style="width:900px"><div class="x" style="font-family:'Archivo',sans-serif;font-size:46px;line-height:1.15;color:#161616;">Lunch and networking</div></div>
+<div style="flex:1"><div class="x" style="font-family:'Archivo',sans-serif;font-size:40px;line-height:1.15;color:#161616;text-align:right">Terrace</div></div>
+</div>
+</div>`
+  },
+  {
+    id: "ep-62-welcome-church",
+    code: "62",
+    name: "Welcome: Church Programme",
+    fullLabel: "62. Welcome: Church Programme",
+    category: "Community & Faith",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#14182b",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:0px;top:0px;width:24px;height:1080px;box-sizing:border-box;background:#d4ac55;"></div>
+<div class="z" style="position:absolute;left:140px;top:100px;width:1640px;height:360px;display:flex;flex-direction:column;justify-content:flex-start;gap:36px">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:32px;line-height:1.15;color:#d4ac55;letter-spacing:6px;">WELCOME TO</div>
+<div class="x" style="font-family:'Playfair Display',serif;font-size:112px;line-height:1.15;color:#f4efe2;">Sunday Thanksgiving<br>Service</div>
+</div>
+<div class="z" style="position:absolute;left:140px;top:520px;width:1640px;height:490px;display:flex;flex-direction:column;justify-content:space-between">
+<div style="display:flex;gap:40px;border-top:2px solid #f4efe2;padding-top:28px">
+<div style="width:280px"><div class="x" style="font-family:'Playfair Display',serif;font-size:52px;line-height:1.15;color:#d4ac55;">09:00</div></div>
+<div style="width:900px"><div class="x" style="font-family:'Archivo',sans-serif;font-size:46px;line-height:1.15;color:#f4efe2;">Praise and worship</div></div>
+<div style="flex:1"><div class="x" style="font-family:'Archivo',sans-serif;font-size:40px;line-height:1.15;color:#f4efe2;text-align:right">Choir</div></div>
+</div>
+<div style="display:flex;gap:40px;border-top:2px solid #f4efe2;padding-top:28px">
+<div style="width:280px"><div class="x" style="font-family:'Playfair Display',serif;font-size:52px;line-height:1.15;color:#d4ac55;">10:00</div></div>
+<div style="width:900px"><div class="x" style="font-family:'Archivo',sans-serif;font-size:46px;line-height:1.15;color:#f4efe2;">The sermon</div></div>
+<div style="flex:1"><div class="x" style="font-family:'Archivo',sans-serif;font-size:40px;line-height:1.15;color:#f4efe2;text-align:right">Pastor</div></div>
+</div>
+<div style="display:flex;gap:40px;border-top:2px solid #f4efe2;padding-top:28px">
+<div style="width:280px"><div class="x" style="font-family:'Playfair Display',serif;font-size:52px;line-height:1.15;color:#d4ac55;">11:30</div></div>
+<div style="width:900px"><div class="x" style="font-family:'Archivo',sans-serif;font-size:46px;line-height:1.15;color:#f4efe2;">Offering and prayer</div></div>
+<div style="flex:1"><div class="x" style="font-family:'Archivo',sans-serif;font-size:40px;line-height:1.15;color:#f4efe2;text-align:right">Elders</div></div>
+</div>
+</div>`
+  },
+  {
+    id: "ep-63-welcome-prize-giving",
+    code: "63",
+    name: "Welcome: Prize Giving",
+    fullLabel: "63. Welcome: Prize Giving",
+    category: "Community & Faith",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#eef2ee",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:0px;top:0px;width:24px;height:1080px;box-sizing:border-box;background:#1d7a4c;"></div>
+<div class="z" style="position:absolute;left:140px;top:100px;width:1640px;height:360px;display:flex;flex-direction:column;justify-content:flex-start;gap:36px">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:32px;line-height:1.15;color:#1d7a4c;letter-spacing:6px;">WELCOME TO</div>
+<div class="x" style="font-family:'Playfair Display',serif;font-size:112px;line-height:1.15;color:#10281c;">Annual School<br>Prize Giving</div>
+</div>
+<div class="z" style="position:absolute;left:140px;top:520px;width:1640px;height:490px;display:flex;flex-direction:column;justify-content:space-between">
+<div style="display:flex;gap:40px;border-top:2px solid #10281c;padding-top:28px">
+<div style="width:280px"><div class="x" style="font-family:'Playfair Display',serif;font-size:52px;line-height:1.15;color:#1d7a4c;">17:00</div></div>
+<div style="width:900px"><div class="x" style="font-family:'Archivo',sans-serif;font-size:46px;line-height:1.15;color:#10281c;">Arrival of guests</div></div>
+<div style="flex:1"><div class="x" style="font-family:'Archivo',sans-serif;font-size:40px;line-height:1.15;color:#10281c;text-align:right">Foyer</div></div>
+</div>
+<div style="display:flex;gap:40px;border-top:2px solid #10281c;padding-top:28px">
+<div style="width:280px"><div class="x" style="font-family:'Playfair Display',serif;font-size:52px;line-height:1.15;color:#1d7a4c;">17:30</div></div>
+<div style="width:900px"><div class="x" style="font-family:'Archivo',sans-serif;font-size:46px;line-height:1.15;color:#10281c;">Principal’s report</div></div>
+<div style="flex:1"><div class="x" style="font-family:'Archivo',sans-serif;font-size:40px;line-height:1.15;color:#10281c;text-align:right">Hall</div></div>
+</div>
+<div style="display:flex;gap:40px;border-top:2px solid #10281c;padding-top:28px">
+<div style="width:280px"><div class="x" style="font-family:'Playfair Display',serif;font-size:52px;line-height:1.15;color:#1d7a4c;">18:15</div></div>
+<div style="width:900px"><div class="x" style="font-family:'Archivo',sans-serif;font-size:46px;line-height:1.15;color:#10281c;">Awards ceremony</div></div>
+<div style="flex:1"><div class="x" style="font-family:'Archivo',sans-serif;font-size:40px;line-height:1.15;color:#10281c;text-align:right">Hall</div></div>
+</div>
+</div>`
+  },
+  {
+    id: "ep-64-cert-appreciation",
+    code: "64",
+    name: "Certificate: Appreciation",
+    fullLabel: "64. Certificate: Appreciation",
+    category: "Celebrations",
+    formatLabel: "A3",
+    width: 1754,
+    height: 1240,
+    background: "#fbf8f0",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:50px;top:50px;width:1654px;height:1140px;box-sizing:border-box;background:transparent;border:14px solid #13294b"></div>
+<div style="position:absolute;left:86px;top:86px;width:1582px;height:1068px;box-sizing:border-box;background:transparent;border:2px solid #b8933f"></div>
+<div class="z" style="position:absolute;left:227px;top:170px;width:1300px;height:720px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center">
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:86px;line-height:1.15;color:#13294b;">Certificate of Appreciation</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#8a6f2c;letter-spacing:6px;">PRESENTED TO</div>
+<div class="x" style="font-family:'Playfair Display',serif;font-size:120px;line-height:1.15;color:#13294b;font-style:italic">[Recipient Name]</div>
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:42px;line-height:1.15;color:#13294b;">in recognition of valued service to [organisation]</div>
+</div>
+<div class="z" style="position:absolute;left:280px;top:970px;width:360px;height:90px;display:flex;flex-direction:column;border-top:2px solid #13294b;align-items:center;padding-top:14px">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:28px;line-height:1.15;color:#13294b;">Signature</div>
+</div>
+<div class="z" style="position:absolute;left:1114px;top:970px;width:360px;height:90px;display:flex;flex-direction:column;border-top:2px solid #13294b;align-items:center;padding-top:14px">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:28px;line-height:1.15;color:#13294b;">Date</div>
+</div>`
+  },
+  {
+    id: "ep-65-cert-completion",
+    code: "65",
+    name: "Certificate: Completion",
+    fullLabel: "65. Certificate: Completion",
+    category: "Business & Sports",
+    formatLabel: "A3",
+    width: 1754,
+    height: 1240,
+    background: "#ffffff",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:0px;top:0px;width:1754px;height:60px;box-sizing:border-box;background:#9b1c31;"></div>
+<div style="position:absolute;left:0px;top:1180px;width:1754px;height:60px;box-sizing:border-box;background:#9b1c31;"></div>
+<div style="position:absolute;left:80px;top:60px;width:90px;height:230px;box-sizing:border-box;background:#c9a44c;"></div>
+<div class="z" style="position:absolute;left:227px;top:170px;width:1300px;height:720px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center">
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:86px;line-height:1.15;color:#1c1c1c;">Certificate of Completion</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#9b1c31;letter-spacing:6px;">PRESENTED TO</div>
+<div class="x" style="font-family:'Playfair Display',serif;font-size:120px;line-height:1.15;color:#1c1c1c;font-style:italic">[Recipient Name]</div>
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:42px;line-height:1.15;color:#1c1c1c;">for successfully completing [course name]</div>
+</div>
+<div class="z" style="position:absolute;left:280px;top:970px;width:360px;height:90px;display:flex;flex-direction:column;border-top:2px solid #1c1c1c;align-items:center;padding-top:14px">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:28px;line-height:1.15;color:#1c1c1c;">Signature</div>
+</div>
+<div class="z" style="position:absolute;left:1114px;top:970px;width:360px;height:90px;display:flex;flex-direction:column;border-top:2px solid #1c1c1c;align-items:center;padding-top:14px">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:28px;line-height:1.15;color:#1c1c1c;">Date</div>
+</div>`
+  },
+  {
+    id: "ep-66-cert-sports-award",
+    code: "66",
+    name: "Certificate: Sports Award",
+    fullLabel: "66. Certificate: Sports Award",
+    category: "Business & Sports",
+    formatLabel: "A3",
+    width: 1754,
+    height: 1240,
+    background: "#0f2a20",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:60px;top:60px;width:1634px;height:1120px;box-sizing:border-box;background:transparent;border:12px double #d8b257;"></div>
+<div class="z" style="position:absolute;left:227px;top:170px;width:1300px;height:720px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center">
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:86px;line-height:1.15;color:#f4eedc;">Sporting Excellence Award</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#d8b257;letter-spacing:6px;">PRESENTED TO</div>
+<div class="x" style="font-family:'Playfair Display',serif;font-size:120px;line-height:1.15;color:#f4eedc;font-style:italic">[Recipient Name]</div>
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:42px;line-height:1.15;color:#f4eedc;">Player of the season · [team] · [year]</div>
+</div>
+<div class="z" style="position:absolute;left:280px;top:970px;width:360px;height:90px;display:flex;flex-direction:column;border-top:2px solid #f4eedc;align-items:center;padding-top:14px">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:28px;line-height:1.15;color:#f4eedc;">Signature</div>
+</div>
+<div class="z" style="position:absolute;left:1114px;top:970px;width:360px;height:90px;display:flex;flex-direction:column;border-top:2px solid #f4eedc;align-items:center;padding-top:14px">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:28px;line-height:1.15;color:#f4eedc;">Date</div>
+</div>`
+  },
+  {
+    id: "ep-67-wine-evening",
+    code: "67",
+    name: "Wine Evening",
+    fullLabel: "67. Wine Evening",
+    category: "Celebrations",
+    formatLabel: "A3",
+    width: 1754,
+    height: 1240,
+    background: "#3a0f1f",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:760px;height:1240px;background:#6b5a58;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:860px;top:140px;width:800px;height:960px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#d8b98a;letter-spacing:6px;">AN EVENING OF</div>
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:150px;line-height:1;color:#f6ead9;">Wine &amp;<br>Cheese</div>
+<div style="width:160px;height:3px;background:#d8b98a"></div>
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:46px;line-height:1.15;color:#f6ead9;font-style:italic">Six wines, paired courses<br>and live strings</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:34px;line-height:1.6;color:#d8b98a;">16 October · 18:30<br>[Estate] · R[000]</div>
+</div>`
+  },
+  {
+    id: "ep-68-jazz-supper",
+    code: "68",
+    name: "Jazz Supper",
+    fullLabel: "68. Jazz Supper",
+    category: "Music & Nightlife",
+    formatLabel: "A3",
+    width: 1754,
+    height: 1240,
+    background: "#0f2233",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:994px;top:0px;width:760px;height:1240px;background:#6b5a58;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:100px;top:140px;width:800px;height:960px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#e0a458;letter-spacing:6px;">AN EVENING OF</div>
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:150px;line-height:1;color:#eef0e8;">Jazz &amp;<br>Supper</div>
+<div style="width:160px;height:3px;background:#e0a458"></div>
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:46px;line-height:1.15;color:#eef0e8;font-style:italic">Three courses and<br>a live quartet</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:34px;line-height:1.6;color:#e0a458;">6 November · 19:00<br>[Venue] · R[000]</div>
+</div>`
+  },
+  {
+    id: "ep-69-chefs-table",
+    code: "69",
+    name: "Chef’s Table",
+    fullLabel: "69. Chef’s Table",
+    category: "Celebrations",
+    formatLabel: "A3",
+    width: 1754,
+    height: 1240,
+    background: "#ece5d8",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:760px;height:1240px;background:#6b5a58;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:860px;top:140px;width:800px;height:960px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#8a4b22;letter-spacing:6px;">YOU ARE INVITED TO</div>
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:150px;line-height:1;color:#23271f;">The Chef’s<br>Table</div>
+<div style="width:160px;height:3px;background:#8a4b22"></div>
+<div class="x" style="font-family:'Cormorant Garamond',serif;font-size:46px;line-height:1.15;color:#23271f;font-style:italic">Five courses for<br>twenty guests</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:34px;line-height:1.6;color:#8a4b22;">20 November · 18:00<br>[Restaurant] · R[000]</div>
+</div>`
+  },
+  {
+    id: "ep-70-soccer-showdown",
+    code: "70",
+    name: "Soccer Showdown",
+    fullLabel: "70. Soccer Showdown",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#0a2472",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1220px;top:0px;width:300px;height:1080px;box-sizing:border-box;background:#ffd000;clip-path:polygon(40% 0,100% 0,60% 100%,0 100%)"></div>
+<div data-picture-slot style="position:absolute;left:1400px;top:120px;width:440px;height:840px;background:#56657f;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:100px;top:100px;width:1040px;height:880px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#ffd000;letter-spacing:6px;">[ORGANISER] PRESENTS</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:190px;line-height:1.1;color:#ffffff;">SOCCER<br>SHOWDOWN</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:52px;line-height:1.15;color:#ffd000;font-weight:800">16 teams · Prize R[00 000]</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.6;color:#ffffff;">30 October · [Sports ground]<br>Entry R[000] per team</div>
+</div>`
+  },
+  {
+    id: "ep-71-netball-challenge",
+    code: "71",
+    name: "Netball Challenge",
+    fullLabel: "71. Netball Challenge",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#4a0d3f",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1220px;top:0px;width:300px;height:1080px;box-sizing:border-box;background:#ff7ab6;clip-path:polygon(40% 0,100% 0,60% 100%,0 100%)"></div>
+<div data-picture-slot style="position:absolute;left:1400px;top:120px;width:440px;height:840px;background:#56657f;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:100px;top:100px;width:1040px;height:880px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#ff7ab6;letter-spacing:6px;">[ORGANISER] PRESENTS</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:190px;line-height:1.1;color:#ffffff;">NETBALL<br>CHALLENGE</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:52px;line-height:1.15;color:#ff7ab6;font-weight:800">12 teams · Trophy and medals</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.6;color:#ffffff;">13 November · [Courts]<br>Entry R[000] per team</div>
+</div>`
+  },
+  {
+    id: "ep-72-athletics-meet",
+    code: "72",
+    name: "Athletics Meet",
+    fullLabel: "72. Athletics Meet",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#10151c",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1220px;top:0px;width:300px;height:1080px;box-sizing:border-box;background:#b6f23a;clip-path:polygon(40% 0,100% 0,60% 100%,0 100%)"></div>
+<div data-picture-slot style="position:absolute;left:1400px;top:120px;width:440px;height:840px;background:#56657f;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:100px;top:100px;width:1040px;height:880px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#b6f23a;letter-spacing:6px;">[ORGANISER] PRESENTS</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:190px;line-height:1.1;color:#ffffff;">ATHLETICS<br>MEET</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:52px;line-height:1.15;color:#b6f23a;font-weight:800">Track and field · All ages</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.6;color:#ffffff;">27 November · [Stadium]<br>Spectators R[00]</div>
+</div>`
   }
 ];
 
