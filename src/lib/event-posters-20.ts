@@ -21,7 +21,7 @@ export type EventPosterItem = {
 };
 
 export const EVENT_POSTERS_GOOGLE_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Anton&family=Bodoni+Moda:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@400;700&family=Playfair+Display:ital,wght@0,600;1,600&family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=Syne:wght@800&family=Italiana&family=Caveat&family=Archivo+Black&family=Archivo:wght@400;800&family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap";
+  "https://fonts.googleapis.com/css2?family=Anton&family=Bodoni+Moda:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@400;700&family=Playfair+Display:ital,wght@0,600;1,600&family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=Syne:wght@400;800&family=Italiana&family=Caveat&family=Archivo+Black&family=Archivo:wght@400;800&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,500&family=Space+Mono&family=Cinzel&family=Shrikhand&family=Monoton&family=Bangers&family=Pinyon+Script&family=Marcellus&family=Great+Vibes&family=Monsieur+La+Doulaise&family=Tenor+Sans&family=Unbounded:wght@400;700;900&family=Fraunces:ital,wght@0,300;0,400;1,400&display=swap";
 
 export const EVENT_POSTERS_20: EventPosterItem[] = [
   {
@@ -1712,6 +1712,369 @@ export const EVENT_POSTERS_20: EventPosterItem[] = [
 <div class="z" style="position:absolute;left:80px;top:1760px;width:920px;height:150px;display:flex;flex-direction:column;justify-content:center">
 <div class="x" style="font-family:'Archivo',sans-serif;font-size:36px;line-height:1.45;color:#ffffff;font-weight:800">13 November · 07:00<br>[Start point] · R[00]</div>
 </div>`
+  },
+  {
+    id: "ep-109-hbd-yellow-25",
+    code: "109",
+    name: "HBD Yellow Poster",
+    fullLabel: "109. HBD Yellow Poster",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#f5d000",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:40px;top:40px;width:480px;height:620px;box-sizing:border-box;overflow:hidden;border:4px solid #0b0b0b;background:linear-gradient(160deg,#52525b,#18181b);display:flex;align-items:center;justify-content:center;font:20px 'Space Mono',monospace;color:#f5d000;filter:grayscale(1) contrast(1.25);">Portrait photo</div>
+<div style="position:absolute;left:545px;top:35px;width:230px;font-family:'Archivo Black',sans-serif;font-size:230px;line-height:1;letter-spacing:0px;text-align:center;color:#0b0b0b;">H</div>
+<div style="position:absolute;left:545px;top:240px;width:230px;font-family:'Archivo Black',sans-serif;font-size:230px;line-height:1;letter-spacing:0px;text-align:center;color:#0b0b0b;">B</div>
+<div style="position:absolute;left:545px;top:445px;width:230px;font-family:'Archivo Black',sans-serif;font-size:230px;line-height:1;letter-spacing:0px;text-align:center;color:#0b0b0b;">D</div>
+<div style="position:absolute;left:40px;top:690px;width:720px;height:6px;box-sizing:border-box;background:#0b0b0b"></div>
+<div style="position:absolute;left:40px;top:715px;width:720px;font-family:'Archivo Black',sans-serif;font-size:78px;line-height:1;letter-spacing:-2px;text-align:left;color:#0b0b0b;">LEAH TURNS</div>
+<div style="position:absolute;left:40px;top:795px;width:300px;font-family:'Archivo Black',sans-serif;font-size:170px;line-height:1;letter-spacing:0px;text-align:left;color:#f5d000;-webkit-text-stroke:4px #0b0b0b;">25</div>
+<div style="position:absolute;left:330px;top:825px;width:430px;font-family:'Space Mono',monospace;font-size:22px;line-height:1.5;letter-spacing:0px;text-align:left;color:#0b0b0b;">SATURDAY 30 NOVEMBER<br>19:00 UNTIL LATE<br>[VENUE]<br>BRING YOUR ENERGY</div>`
+  },
+  {
+    id: "ep-110-art-deco-sunburst",
+    code: "110",
+    name: "Art Deco Gold Sunburst",
+    fullLabel: "110. Art Deco Gold Sunburst",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#0b0b0c",
+    photoSlotsCount: 1,
+    innerHtml: `<svg aria-hidden="true" width="800" height="1000" viewBox="0 0 800 1000" style="position:absolute;left:0;top:0"><path d="M400 420L1300 420" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L1292 537" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L1269 653" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L1231 764" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L1179 870" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L1114 968" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L1036 1056" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L948 1134" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L850 1199" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L744 1251" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L633 1289" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L517 1312" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L400 1320" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L283 1312" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L167 1289" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L56 1251" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L-50 1199" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L-148 1134" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L-236 1056" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L-314 968" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L-379 870" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L-431 764" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L-469 653" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L-492 537" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L-500 420" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L-492 303" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L-469 187" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L-431 76" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L-379 -30" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L-314 -128" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L-236 -216" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L-148 -294" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L-50 -359" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L56 -411" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L167 -449" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L283 -472" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L400 -480" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L517 -472" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L633 -449" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L744 -411" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L850 -359" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L948 -294" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L1036 -216" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L1114 -128" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L1179 -30" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L1231 76" stroke="#c9a24b" stroke-width="3" opacity=".35"/><path d="M400 420L1269 187" stroke="#c9a24b" stroke-width="1" opacity=".35"/><path d="M400 420L1292 303" stroke="#c9a24b" stroke-width="3" opacity=".35"/><circle cx="400" cy="420" r="262" fill="#171410" stroke="#e3c173" stroke-width="10"/><circle cx="400" cy="420" r="284" fill="none" stroke="#e3c173" stroke-width="2"/><path d="M30 30H770V970H30ZM45 45H755V955H45Z" fill="none" stroke="#e3c173" stroke-width="2"/></svg>
+<div data-picture-slot style="position:absolute;left:150px;top:170px;width:500px;height:500px;box-sizing:border-box;overflow:hidden;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3d3321,#14110b);display:flex;align-items:center;justify-content:center;font:18px 'Cinzel',serif;letter-spacing:4px;color:#e3c173;">Portrait photo</div>
+<div style="position:absolute;left:0px;top:70px;width:800px;font-family:'Cinzel',serif;font-size:22px;line-height:1;letter-spacing:7px;text-align:center;color:#e3c173;">THE GREAT CELEBRATION OF</div>
+<div style="position:absolute;left:90px;top:720px;width:620px;height:230px;box-sizing:border-box;background:#0b0b0c"></div>
+<div style="position:absolute;left:0px;top:730px;width:800px;font-family:'Cinzel',serif;font-size:120px;line-height:1;letter-spacing:16px;text-align:center;color:#f4dfa6;">EMILY</div>
+<div style="position:absolute;left:0px;top:860px;width:800px;font-family:'Cinzel',serif;font-size:36px;line-height:1;letter-spacing:12px;text-align:center;color:#e3c173;">HAPPY BIRTHDAY</div>
+<div style="position:absolute;left:0px;top:915px;width:800px;font-family:'Cinzel',serif;font-size:18px;line-height:1;letter-spacing:4px;text-align:center;color:#fff;">2 MAY  ◆  8 PM  ◆  BLACK TIE</div>`
+  },
+  {
+    id: "ep-111-retro-groovy-arch",
+    code: "111",
+    name: "Retro Groovy Rainbow Arch",
+    fullLabel: "111. Retro Groovy Rainbow Arch",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#f4e6c8",
+    photoSlotsCount: 1,
+    innerHtml: `<svg aria-hidden="true" width="800" height="1000" viewBox="0 0 800 1000" style="position:absolute;left:0;top:0"><circle cx="400" cy="560" r="470" fill="#7a2e1d"/><circle cx="400" cy="560" r="415" fill="#c4452d"/><circle cx="400" cy="560" r="360" fill="#e8772e"/><circle cx="400" cy="560" r="305" fill="#f2b134"/><circle cx="400" cy="560" r="250" fill="#2f7f79"/><rect y="660" width="800" height="340" fill="#f4e6c8"/></svg>
+<div data-picture-slot style="position:absolute;left:190px;top:240px;width:420px;height:480px;box-sizing:border-box;overflow:hidden;border-radius:210px 210px 30px 30px;border:10px solid #f4e6c8;background:linear-gradient(180deg,#5b8e89,#264d4a);display:flex;align-items:center;justify-content:center;font:18px 'Space Mono',monospace;color:#f4e6c8;">Portrait photo</div>
+<div style="position:absolute;left:0px;top:26px;width:800px;font-family:'Shrikhand',serif;font-size:58px;line-height:1;letter-spacing:0px;text-align:center;color:#7a2e1d;">Stay Groovy</div>
+<div style="position:absolute;left:0px;top:735px;width:800px;font-family:'Shrikhand',serif;font-size:84px;line-height:1;letter-spacing:0px;text-align:center;color:#c4452d;text-shadow:5px 5px 0 #f2b134;">Happy Birthday</div>
+<div style="position:absolute;left:0px;top:845px;width:800px;font-family:'Shrikhand',serif;font-size:90px;line-height:1;letter-spacing:0px;text-align:center;color:#2f7f79;">Naomi</div>
+<div style="position:absolute;left:0px;top:950px;width:800px;font-family:'Space Mono',monospace;font-size:20px;line-height:1;letter-spacing:0px;text-align:center;color:#7a2e1d;">12 JUNE · VINYL NIGHT · [VENUE]</div>`
+  },
+  {
+    id: "ep-112-neon-club-night",
+    code: "112",
+    name: "Neon Club Night",
+    fullLabel: "112. Neon Club Night",
+    category: "Music & Nightlife",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#07030f",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:800px;height:1000px;box-sizing:border-box;overflow:hidden;background:linear-gradient(135deg,#4f0740,#1c084f 55%,#044559);display:flex;align-items:center;justify-content:center;font:22px 'Bebas Neue',sans-serif;letter-spacing:5px;color:#7df9ff;filter:grayscale(0.25) contrast(1.15);">Club portrait photo</div>
+<div style="position:absolute;left:0px;top:0px;width:800px;height:1000px;box-sizing:border-box;background:linear-gradient(135deg,#ff0a8a,#3b0ca3 55%,#00d5ff);mix-blend-mode:multiply;pointer-events:none"></div>
+<div style="position:absolute;left:0px;top:560px;width:800px;height:440px;box-sizing:border-box;background:linear-gradient(transparent,#07030f 65%);pointer-events:none"></div>
+<div style="position:absolute;left:0px;top:40px;width:800px;font-family:'Monoton',sans-serif;font-size:62px;line-height:1;letter-spacing:0px;text-align:center;color:#7df9ff;text-shadow:0 0 18px #00d5ff;">CLUB NIGHT</div>
+<div style="position:absolute;left:0px;top:650px;width:800px;font-family:'Monoton',sans-serif;font-size:160px;line-height:1;letter-spacing:0px;text-align:center;color:#ff4fb0;text-shadow:0 0 30px #ff0a8a;">DINEO</div>
+<div style="position:absolute;left:0px;top:850px;width:800px;font-family:'Bebas Neue',sans-serif;font-size:54px;line-height:1;letter-spacing:18px;text-align:center;color:#fff;">BIRTHDAY BASH</div>
+<div style="position:absolute;left:0px;top:925px;width:800px;font-family:'Bebas Neue',sans-serif;font-size:24px;line-height:1;letter-spacing:4px;text-align:center;color:#7df9ff;">FRI 19 JUNE  /  DOORS 21:00  /  DRESS TO GLOW</div>`
+  },
+  {
+    id: "ep-113-scrapbook-polaroid",
+    code: "113",
+    name: "Scrapbook Polaroid",
+    fullLabel: "113. Scrapbook Polaroid",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#b98f62",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0px;top:0px;width:800px;height:1000px;box-sizing:border-box;background:repeating-linear-gradient(12deg,rgba(255,255,255,.05) 0 3px,transparent 3px 11px);pointer-events:none"></div>
+<div style="position:absolute;left:70px;top:150px;width:500px;height:610px;box-sizing:border-box;background:#fbf8f0;transform:rotate(-5deg);box-shadow:0 22px 40px rgba(0,0,0,.35)"></div>
+<div data-picture-slot style="position:absolute;left:95px;top:178px;width:450px;height:480px;box-sizing:border-box;overflow:hidden;transform:rotate(-5deg);background:linear-gradient(155deg,#8d7b6b,#4d4137);display:flex;align-items:center;justify-content:center;font:20px 'Space Mono',monospace;color:#fbf8f0;">Polaroid photo</div>
+<div style="position:absolute;left:230px;top:128px;width:170px;height:46px;box-sizing:border-box;background:rgba(240,225,160,.75);transform:rotate(-3deg)"></div>
+<div style="position:absolute;left:120px;top:668px;width:450px;font-family:'Caveat',cursive;font-size:46px;line-height:1;letter-spacing:0px;text-align:center;color:#2b2420;transform:rotate(-5deg);">the birthday girl ♥</div>
+<div style="position:absolute;left:0px;top:30px;width:800px;font-family:'Caveat',cursive;font-size:86px;line-height:1;letter-spacing:0px;text-align:center;color:#2b2420;">happy birthday Aisha!</div>
+<div style="position:absolute;left:520px;top:560px;width:230px;height:230px;box-sizing:border-box;background:#ffe45c;transform:rotate(7deg);box-shadow:0 14px 24px rgba(0,0,0,.25)"></div>
+<div style="position:absolute;left:535px;top:600px;width:200px;font-family:'Caveat',cursive;font-size:40px;line-height:1.05;letter-spacing:0px;text-align:center;color:#2b2420;transform:rotate(7deg);">you make<br>every room<br>brighter</div>
+<div style="position:absolute;left:80px;top:815px;width:640px;height:140px;box-sizing:border-box;background:#c4452d;transform:rotate(2deg)"></div>
+<div style="position:absolute;left:80px;top:838px;width:640px;font-family:'Space Mono',monospace;font-size:34px;line-height:1.5;letter-spacing:0px;text-align:center;color:#fff;transform:rotate(2deg);">30 &amp; THRIVING<br>8 JULY · 2 PM · [VENUE]</div>`
+  },
+  {
+    id: "ep-114-minimalist-arch-40",
+    code: "114",
+    name: "Minimalist Editorial Arch",
+    fullLabel: "114. Minimalist Editorial Arch",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#f7f5f1",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:200px;top:90px;width:400px;height:560px;box-sizing:border-box;overflow:hidden;border-radius:200px 200px 0 0;background:linear-gradient(180deg,#cec8be,#8f877b);display:flex;align-items:center;justify-content:center;font:16px 'Montserrat',sans-serif;letter-spacing:3px;color:#fff;filter:saturate(.85);">Portrait photo</div>
+<div style="position:absolute;left:0px;top:30px;width:800px;font-family:'Italiana',serif;font-size:22px;line-height:1;letter-spacing:10px;text-align:center;color:#222;">N° 40</div>
+<div style="position:absolute;left:0px;top:690px;width:800px;font-family:'Italiana',serif;font-size:150px;line-height:1;letter-spacing:0px;text-align:center;color:#1c1c1c;">Naledi</div>
+<div style="position:absolute;left:370px;top:865px;width:60px;height:1px;box-sizing:border-box;background:#1c1c1c"></div>
+<div style="position:absolute;left:0px;top:885px;width:800px;font-family:'Montserrat',sans-serif;font-size:20px;line-height:1;letter-spacing:10px;text-align:center;color:#1c1c1c;">FORTY YEARS OF GRACE</div>
+<div style="position:absolute;left:0px;top:930px;width:800px;font-family:'Montserrat',sans-serif;font-size:15px;line-height:1;letter-spacing:5px;text-align:center;color:#555;">SEVENTH OF SEPTEMBER · DINNER AT SEVEN</div>
+<div style="position:absolute;left:40px;top:330px;width:140px;font-family:'Italiana',serif;font-size:26px;line-height:1;letter-spacing:12px;text-align:center;color:#1c1c1c;transform:rotate(-90deg);">HAPPY</div>
+<div style="position:absolute;left:620px;top:330px;width:140px;font-family:'Italiana',serif;font-size:26px;line-height:1;letter-spacing:12px;text-align:center;color:#1c1c1c;transform:rotate(90deg);">BIRTHDAY</div>`
+  },
+  {
+    id: "ep-115-pop-art-comic",
+    code: "115",
+    name: "Pop Art Comic Burst",
+    fullLabel: "115. Pop Art Comic Burst",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#21b0e8",
+    photoSlotsCount: 1,
+    innerHtml: `<svg aria-hidden="true" width="800" height="1000" viewBox="0 0 800 1000" style="position:absolute;left:0;top:0"><polygon points="730,480 912,570 710,593 850,740 653,692 734,878 565,766 578,969 457,805 400,1000 343,805 222,969 235,766 66,878 147,692 -50,740 90,593 -112,570 70,480 -112,390 90,367 -50,220 147,268 66,82 235,194 222,-9 343,155 400,-40 457,155 578,-9 565,194 734,82 653,268 850,220 710,367 912,390" fill="#ffe21f" stroke="#111" stroke-width="7"/></svg>
+<div style="position:absolute;left:0px;top:0px;width:800px;height:1000px;box-sizing:border-box;background:radial-gradient(rgba(0,0,0,.22) 22%,transparent 24%) 0 0/18px 18px;pointer-events:none"></div>
+<div data-picture-slot style="position:absolute;left:90px;top:190px;width:620px;height:620px;border-radius:36px;background:linear-gradient(135deg,#0f4c81,#21b0e8);display:flex;align-items:center;justify-content:center;font:34px 'Bangers',sans-serif;letter-spacing:3px;color:#fff;filter:contrast(1.15) saturate(1.25) drop-shadow(6px 0 0 #fff) drop-shadow(-6px 0 0 #fff) drop-shadow(0 -6px 0 #fff) drop-shadow(10px 10px 0 #111);">Portrait photo</div>
+<div style="position:absolute;left:0px;top:30px;width:800px;font-family:'Bangers',sans-serif;font-size:140px;line-height:1;letter-spacing:6px;text-align:center;color:#ff2d55;-webkit-text-stroke:5px #111;text-shadow:9px 9px 0 #111;transform:rotate(-4deg);">KA-BOOM!</div>
+<div style="position:absolute;left:40px;top:775px;width:720px;height:185px;box-sizing:border-box;background:#fff;border:7px solid #111;box-shadow:14px 14px 0 #111;transform:rotate(2deg)"></div>
+<div style="position:absolute;left:40px;top:795px;width:720px;font-family:'Bangers',sans-serif;font-size:68px;line-height:1;letter-spacing:2px;text-align:center;color:#111;transform:rotate(2deg);">HAPPY BIRTHDAY LINDI!</div>
+<div style="position:absolute;left:40px;top:880px;width:720px;font-family:'Bangers',sans-serif;font-size:32px;line-height:1;letter-spacing:2px;text-align:center;color:#ff2d55;transform:rotate(2deg);">14 AUGUST · SUPERHERO PARTY · [VENUE]</div>`
+  },
+  {
+    id: "ep-116-movie-premiere",
+    code: "116",
+    name: "Movie Premiere Poster",
+    fullLabel: "116. Movie Premiere Poster",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#05080a",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:800px;height:780px;box-sizing:border-box;overflow:hidden;background:linear-gradient(180deg,#1f353d,#0a0f14);display:flex;align-items:center;justify-content:center;font:24px 'Bebas Neue',sans-serif;letter-spacing:6px;color:#f0a548;filter:contrast(1.15) sepia(.25) saturate(1.2);">Premiere portrait</div>
+<div style="position:absolute;left:0px;top:0px;width:800px;height:780px;box-sizing:border-box;background:linear-gradient(90deg,rgba(0,70,90,.75),transparent 45%,transparent 60%,rgba(190,80,10,.55));pointer-events:none"></div>
+<div style="position:absolute;left:0px;top:400px;width:800px;height:400px;box-sizing:border-box;background:linear-gradient(transparent,#05080a);pointer-events:none"></div>
+<div style="position:absolute;left:0px;top:34px;width:800px;font-family:'Bebas Neue',sans-serif;font-size:18px;line-height:1;letter-spacing:10px;text-align:center;color:#fff;">A LIFE IN FULL COLOUR PRESENTS</div>
+<div style="position:absolute;left:0px;top:650px;width:800px;font-family:'Bebas Neue',sans-serif;font-size:210px;line-height:1;letter-spacing:14px;text-align:center;color:#fff;">ZANELE</div>
+<div style="position:absolute;left:0px;top:848px;width:800px;font-family:'Bebas Neue',sans-serif;font-size:42px;line-height:1;letter-spacing:14px;text-align:center;color:#f0a548;">THE BIRTHDAY PREMIERE</div>
+<div style="position:absolute;left:80px;top:900px;width:640px;font-family:'Bebas Neue',sans-serif;font-size:17px;line-height:1.3;letter-spacing:2px;text-align:center;color:#aab;">STARRING FAMILY AND FRIENDS · MUSIC BY EVERYONE SINGING OFF KEY · CAKE BY [NAME]</div>
+<div style="position:absolute;left:0px;top:955px;width:800px;font-family:'Bebas Neue',sans-serif;font-size:24px;line-height:1;letter-spacing:5px;text-align:center;color:#fff;">IN CINEMAS 21 OCTOBER · 27 YEARS IN THE MAKING</div>`
+  },
+  {
+    id: "ep-117-glassmorphism-aura",
+    code: "117",
+    name: "Glassmorphism Aura",
+    fullLabel: "117. Glassmorphism Aura",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#e7dcff",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0px;top:0px;width:800px;height:1000px;box-sizing:border-box;background:radial-gradient(circle at 15% 20%,#ffb3d9 0,transparent 38%),radial-gradient(circle at 85% 30%,#a9c8ff 0,transparent 42%),radial-gradient(circle at 40% 90%,#ffd9a0 0,transparent 45%),#e7dcff"></div>
+<div style="position:absolute;left:90px;top:70px;width:190px;height:190px;box-sizing:border-box;border-radius:50%;background:linear-gradient(145deg,#fff,#9d7bff)"></div>
+<div style="position:absolute;left:580px;top:640px;width:240px;height:240px;box-sizing:border-box;border-radius:50%;background:linear-gradient(145deg,#fff,#ff7ab8)"></div>
+<div data-picture-slot style="position:absolute;left:130px;top:120px;width:540px;height:540px;border-radius:44px;background:linear-gradient(145deg,rgba(255,255,255,.55),rgba(157,123,255,.35));display:flex;align-items:center;justify-content:center;font:20px 'Syne',sans-serif;letter-spacing:2px;color:#3a1d66;filter:drop-shadow(0 30px 40px rgba(60,20,110,.35));">Portrait photo</div>
+<div style="position:absolute;left:70px;top:690px;width:660px;height:260px;box-sizing:border-box;border-radius:40px;background:rgba(255,255,255,.42);backdrop-filter:blur(22px);border:2px solid rgba(255,255,255,.8);box-shadow:0 30px 60px rgba(60,20,110,.2)"></div>
+<div style="position:absolute;left:70px;top:725px;width:660px;font-family:'Syne',sans-serif;font-size:34px;line-height:1;letter-spacing:8px;text-align:center;color:#3a1d66;">happy birthday</div>
+<div style="position:absolute;left:70px;top:775px;width:660px;font-family:'Syne',sans-serif;font-size:120px;line-height:1;letter-spacing:0px;text-align:center;color:#2a0f52;font-weight:800;">Sophia</div>
+<div style="position:absolute;left:70px;top:905px;width:660px;font-family:'Syne',sans-serif;font-size:20px;line-height:1;letter-spacing:0px;text-align:center;color:#3a1d66;">16 January  ·  Brunch at 11  ·  [Venue]</div>`
+  },
+  {
+    id: "ep-118-botanical-floral-wedding",
+    code: "118",
+    name: "Botanical Floral Wedding",
+    fullLabel: "118. Botanical Floral Wedding",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#fbf7ef",
+    photoSlotsCount: 1,
+    innerHtml: `<svg aria-hidden="true" width="800" height="1000" viewBox="0 0 800 1000" style="position:absolute;left:0;top:0"><g transform="translate(40 60) scale(1 1)"><path d="M0 0Q130 20 260 150" stroke="#7f9378" stroke-width="3" fill="none"/><ellipse cx="0" cy="-22" rx="30" ry="11" transform="rotate(-35 0 -22)" fill="#7f9378"/><ellipse cx="17" cy="36" rx="30" ry="11" transform="rotate(35 17 36)" fill="#a7b59b"/><ellipse cx="34" cy="7" rx="30" ry="11" transform="rotate(-35 34 7)" fill="#7f9378"/><circle cx="34" cy="29" r="17" fill="#e7b7ab"/><circle cx="34" cy="29" r="6" fill="#b98a3e"/><ellipse cx="51" cy="66" rx="30" ry="11" transform="rotate(35 51 66)" fill="#a7b59b"/><ellipse cx="68" cy="36" rx="30" ry="11" transform="rotate(-35 68 36)" fill="#7f9378"/><ellipse cx="85" cy="93" rx="30" ry="11" transform="rotate(35 85 93)" fill="#a7b59b"/><ellipse cx="102" cy="62" rx="30" ry="11" transform="rotate(-35 102 62)" fill="#7f9378"/><ellipse cx="119" cy="118" rx="30" ry="11" transform="rotate(35 119 118)" fill="#a7b59b"/><circle cx="119" cy="96" r="17" fill="#e7b7ab"/><circle cx="119" cy="96" r="6" fill="#b98a3e"/><ellipse cx="136" cy="85" rx="30" ry="11" transform="rotate(-35 136 85)" fill="#7f9378"/><ellipse cx="153" cy="139" rx="30" ry="11" transform="rotate(35 153 139)" fill="#a7b59b"/><ellipse cx="170" cy="104" rx="30" ry="11" transform="rotate(-35 170 104)" fill="#7f9378"/><ellipse cx="187" cy="155" rx="30" ry="11" transform="rotate(35 187 155)" fill="#a7b59b"/><ellipse cx="204" cy="117" rx="30" ry="11" transform="rotate(-35 204 117)" fill="#7f9378"/><circle cx="204" cy="139" r="17" fill="#e7b7ab"/><circle cx="204" cy="139" r="6" fill="#b98a3e"/><ellipse cx="221" cy="166" rx="30" ry="11" transform="rotate(35 221 166)" fill="#a7b59b"/><ellipse cx="238" cy="125" rx="30" ry="11" transform="rotate(-35 238 125)" fill="#7f9378"/><ellipse cx="255" cy="171" rx="30" ry="11" transform="rotate(35 255 171)" fill="#a7b59b"/></g><g transform="translate(760 60) scale(-1 1)"><path d="M0 0Q130 20 260 150" stroke="#7f9378" stroke-width="3" fill="none"/><ellipse cx="0" cy="-22" rx="30" ry="11" transform="rotate(-35 0 -22)" fill="#7f9378"/><ellipse cx="17" cy="36" rx="30" ry="11" transform="rotate(35 17 36)" fill="#a7b59b"/><ellipse cx="34" cy="7" rx="30" ry="11" transform="rotate(-35 34 7)" fill="#7f9378"/><circle cx="34" cy="29" r="17" fill="#e7b7ab"/><circle cx="34" cy="29" r="6" fill="#b98a3e"/><ellipse cx="51" cy="66" rx="30" ry="11" transform="rotate(35 51 66)" fill="#a7b59b"/><ellipse cx="68" cy="36" rx="30" ry="11" transform="rotate(-35 68 36)" fill="#7f9378"/><ellipse cx="85" cy="93" rx="30" ry="11" transform="rotate(35 85 93)" fill="#a7b59b"/><ellipse cx="102" cy="62" rx="30" ry="11" transform="rotate(-35 102 62)" fill="#7f9378"/><ellipse cx="119" cy="118" rx="30" ry="11" transform="rotate(35 119 118)" fill="#a7b59b"/><circle cx="119" cy="96" r="17" fill="#e7b7ab"/><circle cx="119" cy="96" r="6" fill="#b98a3e"/><ellipse cx="136" cy="85" rx="30" ry="11" transform="rotate(-35 136 85)" fill="#7f9378"/><ellipse cx="153" cy="139" rx="30" ry="11" transform="rotate(35 153 139)" fill="#a7b59b"/><ellipse cx="170" cy="104" rx="30" ry="11" transform="rotate(-35 170 104)" fill="#7f9378"/><ellipse cx="187" cy="155" rx="30" ry="11" transform="rotate(35 187 155)" fill="#a7b59b"/><ellipse cx="204" cy="117" rx="30" ry="11" transform="rotate(-35 204 117)" fill="#7f9378"/><circle cx="204" cy="139" r="17" fill="#e7b7ab"/><circle cx="204" cy="139" r="6" fill="#b98a3e"/><ellipse cx="221" cy="166" rx="30" ry="11" transform="rotate(35 221 166)" fill="#a7b59b"/><ellipse cx="238" cy="125" rx="30" ry="11" transform="rotate(-35 238 125)" fill="#7f9378"/><ellipse cx="255" cy="171" rx="30" ry="11" transform="rotate(35 255 171)" fill="#a7b59b"/></g><g transform="translate(20 985) scale(0.6 -0.6)"><path d="M0 0Q130 20 260 150" stroke="#7f9378" stroke-width="3" fill="none"/><ellipse cx="0" cy="-22" rx="30" ry="11" transform="rotate(-35 0 -22)" fill="#7f9378"/><ellipse cx="17" cy="36" rx="30" ry="11" transform="rotate(35 17 36)" fill="#a7b59b"/><ellipse cx="34" cy="7" rx="30" ry="11" transform="rotate(-35 34 7)" fill="#7f9378"/><circle cx="34" cy="29" r="17" fill="#e7b7ab"/><circle cx="34" cy="29" r="6" fill="#b98a3e"/><ellipse cx="51" cy="66" rx="30" ry="11" transform="rotate(35 51 66)" fill="#a7b59b"/><ellipse cx="68" cy="36" rx="30" ry="11" transform="rotate(-35 68 36)" fill="#7f9378"/><ellipse cx="85" cy="93" rx="30" ry="11" transform="rotate(35 85 93)" fill="#a7b59b"/><ellipse cx="102" cy="62" rx="30" ry="11" transform="rotate(-35 102 62)" fill="#7f9378"/><ellipse cx="119" cy="118" rx="30" ry="11" transform="rotate(35 119 118)" fill="#a7b59b"/><circle cx="119" cy="96" r="17" fill="#e7b7ab"/><circle cx="119" cy="96" r="6" fill="#b98a3e"/><ellipse cx="136" cy="85" rx="30" ry="11" transform="rotate(-35 136 85)" fill="#7f9378"/><ellipse cx="153" cy="139" rx="30" ry="11" transform="rotate(35 153 139)" fill="#a7b59b"/><ellipse cx="170" cy="104" rx="30" ry="11" transform="rotate(-35 170 104)" fill="#7f9378"/><ellipse cx="187" cy="155" rx="30" ry="11" transform="rotate(35 187 155)" fill="#a7b59b"/><ellipse cx="204" cy="117" rx="30" ry="11" transform="rotate(-35 204 117)" fill="#7f9378"/><circle cx="204" cy="139" r="17" fill="#e7b7ab"/><circle cx="204" cy="139" r="6" fill="#b98a3e"/><ellipse cx="221" cy="166" rx="30" ry="11" transform="rotate(35 221 166)" fill="#a7b59b"/><ellipse cx="238" cy="125" rx="30" ry="11" transform="rotate(-35 238 125)" fill="#7f9378"/><ellipse cx="255" cy="171" rx="30" ry="11" transform="rotate(35 255 171)" fill="#a7b59b"/></g><g transform="translate(780 985) scale(-0.6 -0.6)"><path d="M0 0Q130 20 260 150" stroke="#7f9378" stroke-width="3" fill="none"/><ellipse cx="0" cy="-22" rx="30" ry="11" transform="rotate(-35 0 -22)" fill="#7f9378"/><ellipse cx="17" cy="36" rx="30" ry="11" transform="rotate(35 17 36)" fill="#a7b59b"/><ellipse cx="34" cy="7" rx="30" ry="11" transform="rotate(-35 34 7)" fill="#7f9378"/><circle cx="34" cy="29" r="17" fill="#e7b7ab"/><circle cx="34" cy="29" r="6" fill="#b98a3e"/><ellipse cx="51" cy="66" rx="30" ry="11" transform="rotate(35 51 66)" fill="#a7b59b"/><ellipse cx="68" cy="36" rx="30" ry="11" transform="rotate(-35 68 36)" fill="#7f9378"/><ellipse cx="85" cy="93" rx="30" ry="11" transform="rotate(35 85 93)" fill="#a7b59b"/><ellipse cx="102" cy="62" rx="30" ry="11" transform="rotate(-35 102 62)" fill="#7f9378"/><ellipse cx="119" cy="118" rx="30" ry="11" transform="rotate(35 119 118)" fill="#a7b59b"/><circle cx="119" cy="96" r="17" fill="#e7b7ab"/><circle cx="119" cy="96" r="6" fill="#b98a3e"/><ellipse cx="136" cy="85" rx="30" ry="11" transform="rotate(-35 136 85)" fill="#7f9378"/><ellipse cx="153" cy="139" rx="30" ry="11" transform="rotate(35 153 139)" fill="#a7b59b"/><ellipse cx="170" cy="104" rx="30" ry="11" transform="rotate(-35 170 104)" fill="#7f9378"/><ellipse cx="187" cy="155" rx="30" ry="11" transform="rotate(35 187 155)" fill="#a7b59b"/><ellipse cx="204" cy="117" rx="30" ry="11" transform="rotate(-35 204 117)" fill="#7f9378"/><circle cx="204" cy="139" r="17" fill="#e7b7ab"/><circle cx="204" cy="139" r="6" fill="#b98a3e"/><ellipse cx="221" cy="166" rx="30" ry="11" transform="rotate(35 221 166)" fill="#a7b59b"/><ellipse cx="238" cy="125" rx="30" ry="11" transform="rotate(-35 238 125)" fill="#7f9378"/><ellipse cx="255" cy="171" rx="30" ry="11" transform="rotate(35 255 171)" fill="#a7b59b"/></g></svg>
+<div data-picture-slot style="position:absolute;left:250px;top:120px;width:300px;height:370px;box-sizing:border-box;overflow:hidden;border-radius:50%;border:8px solid #fff;box-shadow:0 0 0 2px #b98a3e;background:linear-gradient(180deg,#d8dfd2,#9aa893);display:flex;align-items:center;justify-content:center;font:18px 'Cormorant Garamond',serif;font-style:italic;color:#3c4a37;">Couple photo</div>
+<div style="position:absolute;left:0px;top:520px;width:800px;font-family:'Cormorant Garamond',serif;font-size:34px;line-height:1;letter-spacing:0px;text-align:center;color:#7f9378;font-style:italic;">The wedding of</div>
+<div style="position:absolute;left:0px;top:575px;width:800px;font-family:'Pinyon Script',cursive;font-size:96px;line-height:1;letter-spacing:0px;text-align:center;color:#3c4a37;">Lerato &amp; Thabo</div>
+<div style="position:absolute;left:0px;top:715px;width:800px;font-family:'Cormorant Garamond',serif;font-size:30px;line-height:1;letter-spacing:5px;text-align:center;color:#3c4a37;">SUNDAY, 21 NOVEMBER 2027</div>
+<div style="position:absolute;left:0px;top:770px;width:800px;font-family:'Cormorant Garamond',serif;font-size:28px;line-height:1;letter-spacing:0px;text-align:center;color:#6b6257;">at two o’clock · The Olive Estate</div>
+<div style="position:absolute;left:0px;top:850px;width:800px;font-family:'Cormorant Garamond',serif;font-size:20px;line-height:1;letter-spacing:6px;text-align:center;color:#b98a3e;">RSVP [PHONE]</div>`
+  },
+  {
+    id: "ep-119-emerald-royal-wedding",
+    code: "119",
+    name: "Emerald Royal Wedding Arch",
+    fullLabel: "119. Emerald Royal Wedding Arch",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#06291f",
+    photoSlotsCount: 1,
+    innerHtml: `<svg aria-hidden="true" width="800" height="1000" viewBox="0 0 800 1000" style="position:absolute;left:0;top:0"><g fill="none" stroke="#d8b36a"><path d="M110 940V330C110 190 250 170 400 60C550 170 690 190 690 330V940Z" stroke-width="4"/><path d="M135 915V340C135 215 265 195 400 95C535 195 665 215 665 340V915Z"/></g></svg>
+<div data-picture-slot style="position:absolute;left:230px;top:200px;width:340px;height:360px;box-sizing:border-box;overflow:hidden;border-radius:170px 170px 12px 12px;border:3px solid #d8b36a;background:linear-gradient(180deg,#1a5946,#092b21);display:flex;align-items:center;justify-content:center;font:16px 'Marcellus',serif;letter-spacing:3px;color:#f6ecd2;">Couple photo</div>
+<div style="position:absolute;left:0px;top:585px;width:800px;font-family:'Marcellus',serif;font-size:70px;line-height:1;letter-spacing:16px;text-align:center;color:#f6ecd2;">GRACE</div>
+<div style="position:absolute;left:0px;top:660px;width:800px;font-family:'Great Vibes',cursive;font-size:44px;line-height:1;letter-spacing:0px;text-align:center;color:#d8b36a;">and</div>
+<div style="position:absolute;left:0px;top:705px;width:800px;font-family:'Marcellus',serif;font-size:70px;line-height:1;letter-spacing:16px;text-align:center;color:#f6ecd2;">DANIEL</div>
+<div style="position:absolute;left:0px;top:805px;width:800px;font-family:'Marcellus',serif;font-size:36px;line-height:1;letter-spacing:8px;text-align:center;color:#d8b36a;">12 · 04 · 2027</div>
+<div style="position:absolute;left:0px;top:860px;width:800px;font-family:'Marcellus',serif;font-size:18px;line-height:1;letter-spacing:5px;text-align:center;color:#f6ecd2;">ROSEWOOD CHAPEL · 11:00</div>`
+  },
+  {
+    id: "ep-120-terracotta-split-wedding",
+    code: "120",
+    name: "Terracotta Split Wedding",
+    fullLabel: "120. Terracotta Split Wedding",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#a9482b",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:460px;height:1000px;box-sizing:border-box;overflow:hidden;background:linear-gradient(180deg,#5d5652,#26211f);display:flex;align-items:center;justify-content:center;font:18px 'Montserrat',sans-serif;letter-spacing:4px;color:#f7e9dc;filter:grayscale(1) contrast(1.1);">Couple photo</div>
+<div style="position:absolute;left:480px;top:60px;width:290px;font-family:'Cormorant Garamond',serif;font-size:76px;line-height:0.95;letter-spacing:0px;text-align:left;color:#f7e9dc;font-style:italic;">we’re<br>getting<br>married</div>
+<div style="position:absolute;left:490px;top:340px;width:240px;height:2px;box-sizing:border-box;background:#f7e9dc"></div>
+<div style="position:absolute;left:490px;top:380px;width:290px;font-family:'Syne',sans-serif;font-size:38px;line-height:1.2;letter-spacing:2px;text-align:left;color:#fff;font-weight:800;">AMARA<br>KWAME</div>
+<div style="position:absolute;left:490px;top:590px;width:280px;font-family:'Italiana',serif;font-size:110px;line-height:1;letter-spacing:0px;text-align:left;color:#f2c49b;">05<br>06<br>27</div>
+<div style="position:absolute;left:490px;top:925px;width:280px;font-family:'Montserrat',sans-serif;font-size:18px;line-height:1.7;letter-spacing:4px;text-align:left;color:#fff;">HARBOUR HALL<br>RSVP [PHONE]</div>`
+  },
+  {
+    id: "ep-121-boarding-pass-wedding",
+    code: "121",
+    name: "Boarding Pass Save the Date",
+    fullLabel: "121. Boarding Pass Save the Date",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#14324a",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0px;top:60px;width:800px;font-family:'Great Vibes',cursive;font-size:110px;line-height:1;letter-spacing:0px;text-align:center;color:#f5e6c8;">Save the Date</div>
+<div style="position:absolute;left:60px;top:240px;width:680px;height:700px;box-sizing:border-box;background:#fbf6ea;border-radius:28px;box-shadow:0 30px 60px rgba(0,0,0,.35)"></div>
+<div style="position:absolute;left:60px;top:240px;width:680px;height:90px;box-sizing:border-box;background:#d96c47;border-radius:28px 28px 0 0"></div>
+<div style="position:absolute;left:95px;top:268px;width:610px;font-family:'Space Mono',monospace;font-size:28px;line-height:1;letter-spacing:0px;text-align:left;color:#fff;">LOVE AIRLINES · BOARDING PASS</div>
+<div data-picture-slot style="position:absolute;left:95px;top:365px;width:250px;height:310px;box-sizing:border-box;overflow:hidden;border-radius:14px;background:linear-gradient(160deg,#395e7d,#14324a);display:flex;align-items:center;justify-content:center;font:16px 'Space Mono',monospace;color:#f5e6c8;">Couple photo</div>
+<div style="position:absolute;left:375px;top:370px;width:340px;font-family:'Space Mono',monospace;font-size:20px;line-height:1.45;letter-spacing:0px;text-align:left;color:#14324a;">PASSENGERS<br><b style='font-size:44px'>PRIYA &amp;<br>ARJUN</b><br><br>DESTINATION<br><b style='font-size:36px'>FOREVER</b></div>
+<div style="position:absolute;left:95px;top:715px;width:610px;font-family:'Space Mono',monospace;font-size:22px;line-height:1.8;letter-spacing:0px;text-align:left;color:#14324a;">DATE 18.09.2027 &nbsp; GATE 17:00<br>MARBLE PAVILION · RSVP [PHONE]</div>
+<div style="position:absolute;left:95px;top:815px;width:610px;height:1px;box-sizing:border-box;border-top:3px dashed #14324a"></div>
+<div style="position:absolute;left:95px;top:845px;width:610px;height:65px;box-sizing:border-box;background:repeating-linear-gradient(90deg,#14324a 0 4px,transparent 4px 9px,#14324a 9px 11px,transparent 11px 17px)"></div>
+<div style="position:absolute;left:38px;top:793px;width:44px;height:44px;box-sizing:border-box;border-radius:50%;background:#14324a"></div>
+<div style="position:absolute;left:718px;top:793px;width:44px;height:44px;box-sizing:border-box;border-radius:50%;background:#14324a"></div>`
+  },
+  {
+    id: "ep-122-starry-celestial-wedding",
+    code: "122",
+    name: "Starry Celestial Wedding",
+    fullLabel: "122. Starry Celestial Wedding",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#0a1030",
+    photoSlotsCount: 1,
+    innerHtml: `<svg aria-hidden="true" width="800" height="1000" viewBox="0 0 800 1000" style="position:absolute;left:0;top:0"><circle cx="637" cy="261" r="2" fill="#fff1c9"/><circle cx="707" cy="965" r="1" fill="#fff1c9"/><circle cx="476" cy="794" r="1.5" fill="#fff1c9"/><circle cx="664" cy="53" r="1.5" fill="#fff1c9"/><circle cx="115" cy="380" r="3" fill="#fff1c9"/><circle cx="252" cy="389" r="1" fill="#fff1c9"/><circle cx="587" cy="255" r="1" fill="#fff1c9"/><circle cx="748" cy="221" r="3" fill="#fff1c9"/><circle cx="286" cy="186" r="3" fill="#fff1c9"/><circle cx="163" cy="780" r="1" fill="#fff1c9"/><circle cx="142" cy="632" r="3" fill="#fff1c9"/><circle cx="129" cy="135" r="1" fill="#fff1c9"/><circle cx="5" cy="214" r="1.5" fill="#fff1c9"/><circle cx="169" cy="893" r="1.5" fill="#fff1c9"/><circle cx="296" cy="321" r="1.5" fill="#fff1c9"/><circle cx="552" cy="897" r="1.5" fill="#fff1c9"/><circle cx="186" cy="963" r="1.5" fill="#fff1c9"/><circle cx="392" cy="305" r="1" fill="#fff1c9"/><circle cx="369" cy="424" r="1.5" fill="#fff1c9"/><circle cx="149" cy="270" r="1" fill="#fff1c9"/><circle cx="610" cy="694" r="2" fill="#fff1c9"/><circle cx="67" cy="317" r="2" fill="#fff1c9"/><circle cx="313" cy="492" r="2" fill="#fff1c9"/><circle cx="189" cy="492" r="3" fill="#fff1c9"/><circle cx="721" cy="180" r="1" fill="#fff1c9"/><circle cx="262" cy="998" r="1" fill="#fff1c9"/><circle cx="767" cy="366" r="3" fill="#fff1c9"/><circle cx="18" cy="562" r="3" fill="#fff1c9"/><circle cx="374" cy="385" r="1" fill="#fff1c9"/><circle cx="463" cy="47" r="1.5" fill="#fff1c9"/><circle cx="638" cy="978" r="1.5" fill="#fff1c9"/><circle cx="121" cy="773" r="1.5" fill="#fff1c9"/><circle cx="473" cy="352" r="2" fill="#fff1c9"/><circle cx="537" cy="256" r="3" fill="#fff1c9"/><circle cx="110" cy="603" r="2" fill="#fff1c9"/><circle cx="302" cy="37" r="3" fill="#fff1c9"/><circle cx="93" cy="213" r="2" fill="#fff1c9"/><circle cx="525" cy="625" r="2" fill="#fff1c9"/><circle cx="151" cy="348" r="2" fill="#fff1c9"/><circle cx="719" cy="558" r="1" fill="#fff1c9"/><circle cx="319" cy="702" r="2" fill="#fff1c9"/><circle cx="641" cy="152" r="2" fill="#fff1c9"/><circle cx="82" cy="615" r="3" fill="#fff1c9"/><circle cx="645" cy="918" r="3" fill="#fff1c9"/><circle cx="109" cy="172" r="3" fill="#fff1c9"/><circle cx="430" cy="301" r="1.5" fill="#fff1c9"/><circle cx="464" cy="944" r="1.5" fill="#fff1c9"/><circle cx="534" cy="464" r="3" fill="#fff1c9"/><circle cx="705" cy="747" r="2" fill="#fff1c9"/><circle cx="642" cy="959" r="3" fill="#fff1c9"/><circle cx="777" cy="313" r="2" fill="#fff1c9"/><circle cx="572" cy="721" r="2" fill="#fff1c9"/><circle cx="594" cy="872" r="1" fill="#fff1c9"/><circle cx="755" cy="960" r="3" fill="#fff1c9"/><circle cx="358" cy="944" r="1.5" fill="#fff1c9"/><circle cx="704" cy="460" r="2" fill="#fff1c9"/><circle cx="542" cy="170" r="1.5" fill="#fff1c9"/><circle cx="370" cy="959" r="3" fill="#fff1c9"/><circle cx="736" cy="686" r="3" fill="#fff1c9"/><circle cx="175" cy="631" r="3" fill="#fff1c9"/><circle cx="639" cy="665" r="1.5" fill="#fff1c9"/><circle cx="646" cy="735" r="1" fill="#fff1c9"/><circle cx="55" cy="913" r="1.5" fill="#fff1c9"/><circle cx="735" cy="924" r="2" fill="#fff1c9"/><circle cx="285" cy="876" r="3" fill="#fff1c9"/><circle cx="117" cy="705" r="2" fill="#fff1c9"/><circle cx="132" cy="429" r="3" fill="#fff1c9"/><circle cx="203" cy="991" r="1.5" fill="#fff1c9"/><circle cx="623" cy="93" r="2" fill="#fff1c9"/><circle cx="725" cy="388" r="3" fill="#fff1c9"/><circle cx="758" cy="308" r="3" fill="#fff1c9"/><circle cx="326" cy="967" r="2" fill="#fff1c9"/><circle cx="503" cy="951" r="2" fill="#fff1c9"/><circle cx="139" cy="846" r="3" fill="#fff1c9"/><circle cx="249" cy="957" r="3" fill="#fff1c9"/><circle cx="274" cy="864" r="1.5" fill="#fff1c9"/><circle cx="738" cy="292" r="2" fill="#fff1c9"/><circle cx="698" cy="762" r="1.5" fill="#fff1c9"/><circle cx="703" cy="558" r="1.5" fill="#fff1c9"/><circle cx="698" cy="872" r="1.5" fill="#fff1c9"/><circle cx="310" cy="856" r="1" fill="#fff1c9"/><circle cx="711" cy="797" r="3" fill="#fff1c9"/><circle cx="489" cy="711" r="3" fill="#fff1c9"/><circle cx="70" cy="750" r="1.5" fill="#fff1c9"/><circle cx="273" cy="839" r="1" fill="#fff1c9"/><circle cx="729" cy="916" r="1.5" fill="#fff1c9"/><circle cx="299" cy="722" r="3" fill="#fff1c9"/><circle cx="423" cy="821" r="1.5" fill="#fff1c9"/><circle cx="760" cy="408" r="1.5" fill="#fff1c9"/><circle cx="322" cy="701" r="3" fill="#fff1c9"/><circle cx="260" cy="852" r="2" fill="#fff1c9"/><circle cx="529" cy="998" r="1.5" fill="#fff1c9"/><circle cx="240" cy="884" r="2" fill="#fff1c9"/><circle cx="464" cy="754" r="3" fill="#fff1c9"/><circle cx="93" cy="884" r="1" fill="#fff1c9"/><circle cx="491" cy="986" r="2" fill="#fff1c9"/><circle cx="110" cy="815" r="1" fill="#fff1c9"/><circle cx="555" cy="742" r="3" fill="#fff1c9"/><circle cx="54" cy="868" r="1.5" fill="#fff1c9"/><circle cx="439" cy="697" r="1.5" fill="#fff1c9"/><circle cx="767" cy="118" r="1" fill="#fff1c9"/><circle cx="143" cy="718" r="3" fill="#fff1c9"/><circle cx="362" cy="855" r="1.5" fill="#fff1c9"/><circle cx="740" cy="851" r="2" fill="#fff1c9"/><circle cx="757" cy="184" r="3" fill="#fff1c9"/><circle cx="200" cy="40" r="3" fill="#fff1c9"/><circle cx="307" cy="911" r="3" fill="#fff1c9"/><circle cx="383" cy="889" r="3" fill="#fff1c9"/><circle cx="768" cy="293" r="1.5" fill="#fff1c9"/><circle cx="352" cy="946" r="2" fill="#fff1c9"/><circle cx="323" cy="960" r="1" fill="#fff1c9"/><circle cx="704" cy="22" r="3" fill="#fff1c9"/><circle cx="483" cy="869" r="1.5" fill="#fff1c9"/><circle cx="120" cy="804" r="2" fill="#fff1c9"/><circle cx="400" cy="340" r="252" fill="none" stroke="#e8c77d" stroke-width="3"/><circle cx="400" cy="340" r="276" fill="none" stroke="#e8c77d" stroke-dasharray="2 12" stroke-width="5"/><path d="M660 90a60 60 0 1 0 50 90a48 48 0 1 1-50-90Z" fill="#e8c77d"/></svg>
+<div data-picture-slot style="position:absolute;left:160px;top:100px;width:480px;height:480px;box-sizing:border-box;overflow:hidden;border-radius:50%;background:radial-gradient(circle at 50% 35%,#28346e,#0e153d);display:flex;align-items:center;justify-content:center;font:20px 'Cormorant Garamond',serif;font-style:italic;color:#e8c77d;filter:sepia(.25);">Couple photo</div>
+<div style="position:absolute;left:0px;top:650px;width:800px;font-family:'Cormorant Garamond',serif;font-size:40px;line-height:1;letter-spacing:0px;text-align:center;color:#e8c77d;font-style:italic;">written in the stars</div>
+<div style="position:absolute;left:0px;top:710px;width:800px;font-family:'Great Vibes',cursive;font-size:110px;line-height:1;letter-spacing:0px;text-align:center;color:#fff;">Mia &amp; Lucas</div>
+<div style="position:absolute;left:0px;top:865px;width:800px;font-family:'Cinzel',serif;font-size:34px;line-height:1;letter-spacing:6px;text-align:center;color:#e8c77d;">27 FEBRUARY 2027</div>
+<div style="position:absolute;left:0px;top:920px;width:800px;font-family:'Cinzel',serif;font-size:18px;line-height:1;letter-spacing:5px;text-align:center;color:#dfe3ff;">SUNSET VINEYARD · AT DUSK</div>`
+  },
+  {
+    id: "ep-123-liquid-gold-ribbon",
+    code: "123",
+    name: "Liquid Gold Ribbon",
+    fullLabel: "123. Liquid Gold Ribbon",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#060504",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:100px;top:0px;width:600px;height:780px;box-sizing:border-box;overflow:hidden;-webkit-mask-image:radial-gradient(ellipse 55% 55% at 50% 45%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 55% 55% at 50% 45%,#000 62%,transparent 100%);background:radial-gradient(circle at 50% 40%,#4a3819,#150f08);display:flex;align-items:center;justify-content:center;font:18px 'Tenor Sans',sans-serif;letter-spacing:6px;color:#f3dfa4;filter:grayscale(1) sepia(.55) saturate(1.5) contrast(1.15);">Portrait photo</div>
+<svg aria-hidden="true" width="800" height="1000" viewBox="0 0 800 1000" style="position:absolute;left:0;top:0;pointer-events:none"><defs><linearGradient id="drix-ep-123-gold" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#6d4710"/><stop offset=".3" stop-color="#ffe9a6"/><stop offset=".55" stop-color="#a97a22"/><stop offset=".8" stop-color="#fff4c4"/><stop offset="1" stop-color="#7a5214"/></linearGradient></defs><path d="M-50 690C150 520 300 840 500 690S750 510 870 650" fill="none" stroke="url(#drix-ep-123-gold)" stroke-width="46" opacity="1"/><path d="M-50 735C150 565 300 885 500 735S750 555 870 695" fill="none" stroke="url(#drix-ep-123-gold)" stroke-width="10" opacity="0.8"/><path d="M-50 770C150 600 300 920 500 770S750 590 870 730" fill="none" stroke="url(#drix-ep-123-gold)" stroke-width="3" opacity="0.55"/><path d="M-50 120C150 -50 300 270 500 120S750 -60 870 80" fill="none" stroke="url(#drix-ep-123-gold)" stroke-width="1.5" opacity="0.35"/><path d="M-50 127C150 -43 300 277 500 127S750 -53 870 87" fill="none" stroke="url(#drix-ep-123-gold)" stroke-width="1.5" opacity="0.31"/><path d="M-50 134C150 -36 300 284 500 134S750 -46 870 94" fill="none" stroke="url(#drix-ep-123-gold)" stroke-width="1.5" opacity="0.27"/><path d="M-50 141C150 -29 300 291 500 141S750 -39 870 101" fill="none" stroke="url(#drix-ep-123-gold)" stroke-width="1.5" opacity="0.23"/><path d="M-50 148C150 -22 300 298 500 148S750 -32 870 108" fill="none" stroke="url(#drix-ep-123-gold)" stroke-width="1.5" opacity="0.19"/><path d="M-50 155C150 -15 300 305 500 155S750 -25 870 115" fill="none" stroke="url(#drix-ep-123-gold)" stroke-width="1.5" opacity="0.15"/><path d="M-50 162C150 -8 300 312 500 162S750 -18 870 122" fill="none" stroke="url(#drix-ep-123-gold)" stroke-width="1.5" opacity="0.11"/></svg>
+<div style="position:absolute;left:0px;top:735px;width:800px;font-family:'Monsieur La Doulaise',cursive;font-size:190px;line-height:1.25;letter-spacing:0px;text-align:center;color:transparent;background:linear-gradient(115deg,#8a5f17,#fff0b5 25%,#c79534 45%,#fff6c8 65%,#9a6a1c 85%,#f1d27a);-webkit-background-clip:text;background-clip:text;">Amber</div>
+<div style="position:absolute;left:0px;top:918px;width:800px;font-family:'Tenor Sans',sans-serif;font-size:30px;line-height:1;letter-spacing:16px;text-align:center;color:#f3dfa4;">HAPPY  BIRTHDAY</div>
+<div style="position:absolute;left:0px;top:40px;width:800px;font-family:'Tenor Sans',sans-serif;font-size:18px;line-height:1;letter-spacing:12px;text-align:center;color:#f3dfa4;">THE GOLDEN YEAR</div>`
+  },
+  {
+    id: "ep-124-knockout-30",
+    code: "124",
+    name: "Photo-Fill Knockout 30",
+    fullLabel: "124. Photo-Fill Knockout 30",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "#efe7da",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:0px;top:60px;width:800px;font-family:'Unbounded',sans-serif;font-size:40px;line-height:1;letter-spacing:10px;text-align:center;color:#1d1712;font-weight:700;">HAPPY BIRTHDAY</div>
+<div style="position:absolute;left:0px;top:190px;width:800px;font-family:'Unbounded',sans-serif;font-size:440px;line-height:1.1;letter-spacing:-12px;text-align:center;color:transparent;font-weight:900;background:linear-gradient(135deg,#c94c5b 0%,#7a1f2b 48%,#3b0c14 100%);-webkit-background-clip:text;background-clip:text;">30</div>
+<div style="position:absolute;left:0px;top:700px;width:800px;font-family:'Fraunces',serif;font-size:170px;line-height:1.1;letter-spacing:0px;text-align:center;color:#7a1f2b;font-style:italic;">Leah</div>
+<div style="position:absolute;left:80px;top:900px;width:640px;height:1px;box-sizing:border-box;background:#1d1712"></div>
+<div style="position:absolute;left:0px;top:925px;width:800px;font-family:'Unbounded',sans-serif;font-size:18px;line-height:1;letter-spacing:5px;text-align:center;color:#1d1712;">THIRTY NEVER LOOKED SO GOOD</div>`
+  },
+  {
+    id: "ep-125-chrome-cyber-blue",
+    code: "125",
+    name: "Chrome Cyber Blue",
+    fullLabel: "125. Chrome Cyber Blue",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "radial-gradient(circle at 50% 38%,#2f5bff,#0a1570 55%,#02041f)",
+    photoSlotsCount: 1,
+    innerHtml: `<svg aria-hidden="true" width="800" height="1000" viewBox="0 0 800 1000" style="position:absolute;left:0;top:0"><ellipse cx="400" cy="520" rx="200" ry="60" fill="none" stroke="#9db8ff" stroke-width="1.5" opacity="0.55" transform="rotate(-18 400 520)"/><ellipse cx="400" cy="520" rx="255" ry="79" fill="none" stroke="#9db8ff" stroke-width="1.5" opacity="0.48" transform="rotate(-18 400 520)"/><ellipse cx="400" cy="520" rx="310" ry="98" fill="none" stroke="#9db8ff" stroke-width="1.5" opacity="0.41" transform="rotate(-18 400 520)"/><ellipse cx="400" cy="520" rx="365" ry="117" fill="none" stroke="#9db8ff" stroke-width="1.5" opacity="0.34" transform="rotate(-18 400 520)"/><ellipse cx="400" cy="520" rx="420" ry="136" fill="none" stroke="#9db8ff" stroke-width="1.5" opacity="0.27" transform="rotate(-18 400 520)"/><ellipse cx="400" cy="520" rx="475" ry="155" fill="none" stroke="#9db8ff" stroke-width="1.5" opacity="0.2" transform="rotate(-18 400 520)"/><ellipse cx="400" cy="520" rx="530" ry="174" fill="none" stroke="#9db8ff" stroke-width="1.5" opacity="0.13" transform="rotate(-18 400 520)"/></svg>
+<div style="position:absolute;left:0px;top:70px;width:800px;font-family:'Unbounded',sans-serif;font-size:175px;line-height:1.25;letter-spacing:-4px;text-align:center;color:transparent;background:linear-gradient(180deg,#fff 0,#b9d0ff 38%,#2b3f8f 52%,#e9f1ff 68%,#8aa4e8);-webkit-background-clip:text;background-clip:text;font-weight:900;">EMILY</div>
+<div data-picture-slot style="position:absolute;left:125px;top:240px;width:550px;height:520px;border-radius:42px;background:linear-gradient(160deg,rgba(185,208,255,.35),rgba(10,21,112,.55));display:flex;align-items:center;justify-content:center;font:20px 'Tenor Sans',sans-serif;letter-spacing:6px;color:#e9f1ff;filter:drop-shadow(0 25px 35px rgba(0,0,20,.7));-webkit-mask-image:linear-gradient(#000 75%,transparent 98%);mask-image:linear-gradient(#000 75%,transparent 98%);">Portrait photo</div>
+<div style="position:absolute;left:0px;top:700px;width:800px;font-family:'Unbounded',sans-serif;font-size:150px;line-height:1;letter-spacing:2px;text-align:center;color:#fff;font-weight:900;text-shadow:0 14px 34px rgba(0,0,30,.8);">HAPPY</div>
+<div style="position:absolute;left:0px;top:848px;width:800px;font-family:'Unbounded',sans-serif;font-size:74px;line-height:1;letter-spacing:10px;text-align:center;color:transparent;font-weight:900;-webkit-text-stroke:2px #cfdcff;">BIRTHDAY</div>
+<div style="position:absolute;left:0px;top:950px;width:800px;font-family:'Tenor Sans',sans-serif;font-size:18px;line-height:1;letter-spacing:8px;text-align:center;color:#cfdcff;">2 MAY · 20:00 · SKY LOUNGE</div>`
+  },
+  {
+    id: "ep-126-burgundy-triptych",
+    code: "126",
+    name: "Burgundy Triptych Pillars",
+    fullLabel: "126. Burgundy Triptych Pillars",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "linear-gradient(160deg,#6b1530,#1c030b)",
+    photoSlotsCount: 3,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:60px;top:150px;width:216px;height:620px;box-sizing:border-box;overflow:hidden;border-radius:108px;box-shadow:0 30px 50px rgba(0,0,0,.45);background:linear-gradient(180deg,#8c2a49,#2a0b14);display:flex;align-items:center;justify-content:center;font:14px 'Tenor Sans',sans-serif;letter-spacing:3px;color:#f0c9a0;">Photo 1</div>
+<div data-picture-slot style="position:absolute;left:292px;top:90px;width:216px;height:620px;box-sizing:border-box;overflow:hidden;border-radius:108px;box-shadow:0 30px 50px rgba(0,0,0,.45);background:linear-gradient(180deg,#9c3153,#2a0b14);display:flex;align-items:center;justify-content:center;font:14px 'Tenor Sans',sans-serif;letter-spacing:3px;color:#f0c9a0;">Photo 2</div>
+<div data-picture-slot style="position:absolute;left:524px;top:180px;width:216px;height:620px;box-sizing:border-box;overflow:hidden;border-radius:108px;box-shadow:0 30px 50px rgba(0,0,0,.45);background:linear-gradient(180deg,#7a233f,#2a0b14);display:flex;align-items:center;justify-content:center;font:14px 'Tenor Sans',sans-serif;letter-spacing:3px;color:#f0c9a0;">Photo 3</div>
+<div style="position:absolute;left:0px;top:26px;width:800px;font-family:'Tenor Sans',sans-serif;font-size:20px;line-height:1;letter-spacing:14px;text-align:center;color:#f0c9a0;">A TOAST TO</div>
+<div style="position:absolute;left:0px;top:775px;width:800px;font-family:'Fraunces',serif;font-size:125px;line-height:1.25;letter-spacing:0px;text-align:center;color:transparent;background:linear-gradient(100deg,#b9825a,#ffe4c8,#c8906a,#fff0e0);-webkit-background-clip:text;background-clip:text;font-weight:300;">Naledi</div>
+<div style="position:absolute;left:0px;top:940px;width:800px;font-family:'Tenor Sans',sans-serif;font-size:19px;line-height:1;letter-spacing:7px;text-align:center;color:#f0c9a0;">HAPPY 40TH BIRTHDAY · 7 SEPTEMBER</div>`
+  },
+  {
+    id: "ep-127-emerald-spotlight-pedestal",
+    code: "127",
+    name: "Emerald Spotlight Pedestal",
+    fullLabel: "127. Emerald Spotlight Pedestal",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 800,
+    height: 1000,
+    background: "radial-gradient(ellipse at 50% 30%,#1f6b55,#062a21 52%,#01100c)",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:150px;top:0px;width:500px;height:800px;box-sizing:border-box;background:linear-gradient(rgba(255,240,200,.22),transparent);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);filter:blur(12px);pointer-events:none"></div>
+<div style="position:absolute;left:150px;top:720px;width:500px;height:120px;box-sizing:border-box;border-radius:50%;background:linear-gradient(#e8cd8a,#6d5320)"></div>
+<div style="position:absolute;left:150px;top:700px;width:500px;height:120px;box-sizing:border-box;border-radius:50%;background:radial-gradient(#2c5a4a,#0b2b22);border:3px solid #f3dc9d"></div>
+<div data-picture-slot style="position:absolute;left:230px;top:120px;width:340px;height:650px;box-sizing:border-box;overflow:hidden;border-radius:170px 170px 0 0;box-shadow:0 0 0 1px #e8cd8a,0 0 0 14px rgba(232,205,138,.14);background:linear-gradient(180deg,#25735c,#093327);display:flex;align-items:center;justify-content:center;font:16px 'Tenor Sans',sans-serif;letter-spacing:5px;color:#f6e3ad;">Portrait photo</div>
+<div style="position:absolute;left:0px;top:45px;width:800px;font-family:'Tenor Sans',sans-serif;font-size:42px;line-height:1;letter-spacing:10px;text-align:center;color:#f6e3ad;">S O P H I A</div>
+<div style="position:absolute;left:0px;top:825px;width:800px;font-family:'Monsieur La Doulaise',cursive;font-size:92px;line-height:1.25;letter-spacing:0px;text-align:center;color:transparent;background:linear-gradient(115deg,#8a5f17,#fff0b5 25%,#c79534 45%,#fff6c8 65%,#9a6a1c 85%,#f1d27a);-webkit-background-clip:text;background-clip:text;">Happy Birthday</div>
+<div style="position:absolute;left:0px;top:945px;width:800px;font-family:'Tenor Sans',sans-serif;font-size:16px;line-height:1;letter-spacing:6px;text-align:center;color:#e8cd8a;">THE ESSENCE OF CELEBRATION · 16 JANUARY</div>`
   }
 ];
 
