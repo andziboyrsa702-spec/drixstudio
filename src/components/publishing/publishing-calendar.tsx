@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Calendar, ExternalLink, RefreshCw, RotateCcw, Trash2, XCircle } from "lucide-react";
+import { Calendar, Download, ExternalLink, RefreshCw, RotateCcw, Trash2, XCircle } from "lucide-react";
 import { formatScheduledInTimezone, publishingStatusLabel, type PublishingJobStatus } from "@/lib/publishing-engine";
 
 export type PublishingJobRecord = {
@@ -26,6 +26,41 @@ export function PublishingCalendarPanel() {
   const [tableReady, setTableReady] = useState(true);
   const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const [statusMsg, setStatusMsg] = useState("");
+  const [calMonth, setCalMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+
+  function exportIcsReminders() {
+    const scheduled = jobs.filter((j) => j.scheduled_for && j.status !== "published" && j.status !== "cancelled");
+    if (!scheduled.length) {
+      setStatusMsg("No scheduled releases to export.");
+      return;
+    }
+    const stamp = (d: Date) => `${d.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
+    const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/[,;]/g, "\\$&").replace(/\n/g, "\\n");
+    const body =
+      "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//DRIX//Publishing//EN\r\n" +
+      scheduled
+        .map(
+          (r) =>
+            `BEGIN:VEVENT\r\nUID:${r.id}@drix\r\nDTSTAMP:${stamp(new Date())}\r\nDTSTART:${stamp(new Date(r.scheduled_for!))}\r\nDURATION:PT30M\r\nSUMMARY:${esc(`Publish: ${r.metadata?.title || r.platform}`)}\r\nDESCRIPTION:${esc(r.platform)}\r\nBEGIN:VALARM\r\nTRIGGER:-PT15M\r\nACTION:DISPLAY\r\nDESCRIPTION:Publish soon\r\nEND:VALARM\r\nEND:VEVENT\r\n`
+        )
+        .join("") +
+      "END:VCALENDAR\r\n";
+    const blob = new Blob([body], { type: "text/calendar;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "release-reminders.ics";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    setStatusMsg(`Exported ${scheduled.length} calendar reminder${scheduled.length === 1 ? "" : "s"}.`);
+  }
+
+  const calYear = calMonth.getFullYear();
+  const calM = calMonth.getMonth();
+  const firstDayOffset = (new Date(calYear, calM, 1).getDay() + 6) % 7;
+  const calStart = new Date(calYear, calM, 1 - firstDayOffset);
+  const isoDay = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const todayIso = isoDay(new Date());
 
   async function loadJobs() {
     setLoading(true);
@@ -80,14 +115,91 @@ export function PublishingCalendarPanel() {
           ["Published", String(counts.published)],
           ["Needs Attention", String(counts.attention)]
         ].map(([label, val]) => (
-          <div key={label} className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
-            <div className="font-mono text-[10px] uppercase text-[#71717a]">{label}</div>
-            <div className="mt-1 text-2xl font-semibold text-[#f5f5f7]">{val}</div>
+          <div key={label} className="rounded-[20px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-xl">
+            <div className="font-mono text-[10px] uppercase text-[#b3aab6]">{label}</div>
+            <div className="mt-1 text-2xl font-bold text-[#fbf9fc]">{val}</div>
           </div>
         ))}
       </div>
 
-      <section className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
+      {/* Interactive Monthly Release Calendar */}
+      <section className="space-y-3 rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[15px] font-semibold tracking-[-0.02em] text-[#fbf9fc]">
+            {calMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+          </h3>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCalMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))}
+              className="h-8 w-8 rounded-full border border-white/[0.12] bg-white/[0.06] text-sm text-white hover:bg-white/[0.14] cursor-pointer"
+              aria-label="Previous month"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => setCalMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}
+              className="h-8 rounded-full border border-white/[0.12] bg-white/[0.06] px-3 text-[11px] font-medium text-white hover:bg-white/[0.14] cursor-pointer"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => setCalMonth((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))}
+              className="h-8 w-8 rounded-full border border-white/[0.12] bg-white/[0.06] text-sm text-white hover:bg-white/[0.14] cursor-pointer"
+              aria-label="Next month"
+            >
+              ›
+            </button>
+            <button
+              type="button"
+              onClick={exportIcsReminders}
+              className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.06] px-3 text-[11px] font-medium text-white hover:bg-white/[0.14] cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" /> Export reminders (.ics)
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-7 gap-1.5">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+            <small key={day} className="text-center text-[10.5px] font-medium text-[#b3aab6]">{day}</small>
+          ))}
+          {Array.from({ length: 42 }, (_, idx) => {
+            const d = new Date(calStart.getFullYear(), calStart.getMonth(), calStart.getDate() + idx);
+            const k = isoDay(d);
+            const isToday = k === todayIso;
+            const otherMonth = d.getMonth() !== calM;
+            const dayJobs = jobs.filter((j) => j.scheduled_for && j.scheduled_for.startsWith(k));
+            return (
+              <div
+                key={k}
+                className={`min-h-[70px] min-w-0 rounded-[14px] border p-1.5 ${
+                  isToday
+                    ? "border-[#ff5468] bg-[#ff5468]/15"
+                    : "border-white/[0.06] bg-white/[0.03]"
+                } ${otherMonth ? "opacity-35" : ""}`}
+              >
+                <div className="text-[11px] font-semibold text-[#fbf9fc]">{d.getDate()}</div>
+                {dayJobs.slice(0, 2).map((j) => (
+                  <div
+                    key={j.id}
+                    className={`mt-1 truncate rounded-[7px] px-1.5 py-0.5 text-[9.5px] font-medium text-white ${
+                      j.status === "published"
+                        ? "bg-[#34d373]/30 text-[#9bf0b8]"
+                        : "bg-gradient-to-b from-[#ff5468]/85 to-[#c4122f]/85"
+                    }`}
+                  >
+                    {j.metadata?.title || j.platform}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#f5f5f7]">
             <Calendar className="h-4 w-4" /> Publishing Queue &amp; Job History

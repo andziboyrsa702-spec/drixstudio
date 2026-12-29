@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   BarChart3,
   Calendar,
@@ -70,6 +70,9 @@ export function PublishingClient({
   const [publishError, setPublishError] = useState("");
   const [publishMessage, setPublishMessage] = useState("");
   const [publishedUrl, setPublishedUrl] = useState("");
+  const [localMediaFile, setLocalMediaFile] = useState<{ name: string; url: string; sizeBytes: number } | null>(null);
+  const localFileInputRef = useRef<HTMLInputElement | null>(null);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const selectedExport = exportsList.find((e) => e.id === selectedExportId) ?? exportsList[0] ?? null;
   const youtubeConnection = connections.find((c) => c.platform === "youtube");
@@ -87,22 +90,59 @@ export function PublishingClient({
     scheduledFor: scheduleAt || null
   });
   const tagMatches = hashtags.match(/#[\p{L}\p{N}_]+/gu) ?? [];
+  const chapterStatus = (() => {
+    const lines = chapters.trim().split("\n").filter((x) => x.trim());
+    if (!lines.length) return "";
+    const secs = lines.map((line) => {
+      const m = line.trim().match(/^(?:(\d+):)?(\d{1,2}):(\d\d)\s+\S/);
+      return m ? (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] : NaN;
+    });
+    if (secs.some(Number.isNaN)) return "Each chapter line needs a time then a name";
+    if (secs[0] !== 0) return "First chapter must start at 00:00";
+    if (platform === "youtube" && secs.length < 3) return "YouTube needs at least 3 chapters";
+    for (let idx = 1; idx < secs.length; idx++) {
+      if (secs[idx] - secs[idx - 1] < 10) return "Chapters must be 10s+ apart, in order";
+    }
+    return "ok";
+  })();
+  const maxTitleLen = activePlatformMeta.maxTitleChars;
+  const maxDescLen = activePlatformMeta.maxDescriptionChars;
+  const titleOver = maxTitleLen > 0 && title.length > maxTitleLen;
+  const descOver = maxDescLen > 0 && fullPreviewDesc.length > maxDescLen;
+  const withinLimits = !titleOver && !descOver && validation.valid;
   const readinessChecks: Array<[boolean, string]> = [
-    [Boolean(selectedExport), "Master export selected"],
+    [Boolean(selectedExport || localMediaFile), "Master export selected"],
+    [Boolean(platform), "At least one platform"],
     [title.trim().length >= 10, "Title of 10 characters or more"],
     [description.trim().length >= 60, "Description of 60 characters or more"],
     [tagMatches.length >= 2, "Two or more hashtags"],
     [Boolean(thumbnailDataUrl), "Thumbnail attached"],
-    [validation.valid, validation.valid ? "Within platform limits" : "Review platform warnings"]
+    [withinLimits, withinLimits ? "Within every platform limit" : `Too long for ${activePlatformMeta.name}`],
+    [!chapterStatus || chapterStatus === "ok", chapterStatus && chapterStatus !== "ok" ? chapterStatus : "Chapters are valid"]
   ];
   const readinessPassed = readinessChecks.filter(([ok]) => ok).length;
   const readinessPct = Math.round((readinessPassed / readinessChecks.length) * 100);
   const ringCircumference = 2 * Math.PI * 32;
   const isTallPlatform = platform === "instagram" || platform === "tiktok";
-  const maxTitleLen = activePlatformMeta.maxTitleChars;
-  const maxDescLen = activePlatformMeta.maxDescriptionChars;
-  const titleOver = maxTitleLen > 0 && title.length > maxTitleLen;
-  const descOver = maxDescLen > 0 && fullPreviewDesc.length > maxDescLen;
+  const formatTimecode = (sec: number) => {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return `${h ? `${h}:${String(m).padStart(2, "0")}` : String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  };
+  const activePreviewVideoUrl = selectedExport?.downloadUrl || localMediaFile?.url || null;
+  const platformOpenUrl = (() => {
+    switch (platform) {
+      case "youtube": return "https://studio.youtube.com";
+      case "facebook": return "https://business.facebook.com";
+      case "instagram": return "https://www.instagram.com";
+      case "tiktok": return "https://www.tiktok.com/upload";
+      case "twitch": return "https://dashboard.twitch.tv";
+      case "linkedin": return "https://www.linkedin.com/feed";
+      case "x": return "https://x.com/compose/post";
+      default: return "https://studio.youtube.com";
+    }
+  })();
 
   async function prepareReleaseCopy() {
     setPreparing(true);
@@ -255,11 +295,48 @@ export function PublishingClient({
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-[#fbf9fc]">Master exports</h2>
               <span className="rounded-[8px] bg-white/[0.10] px-2 py-0.5 text-[10px] font-bold text-white">
-                {exportsList.length}
+                {exportsList.length + (localMediaFile ? 1 : 0)}
               </span>
             </div>
-            {exportsList.length > 0 ? (
-              <div className="max-h-[520px] space-y-1.5 overflow-y-auto pr-0.5">
+            <input
+              ref={(el) => { localFileInputRef.current = el; }}
+              type="file"
+              accept="video/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const url = URL.createObjectURL(file);
+                setLocalMediaFile({ name: file.name, url, sizeBytes: file.size });
+                if (!title.trim()) setTitle(file.name.replace(/\.\w+$/, "").replace(/[_-]+/g, " "));
+                setPublishMessage(`Loaded local preview: ${file.name}`);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => localFileInputRef.current?.click()}
+              className="flex w-full flex-col items-center gap-2 rounded-[18px] border border-dashed border-white/[0.22] px-3 py-5 text-center transition hover:border-[#ff5468] hover:bg-[#ff5468]/[0.06] cursor-pointer"
+            >
+              <span className="grid h-12 w-12 place-items-center rounded-[16px] bg-gradient-to-br from-[#ff5468] to-[#9b0e26] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_12px_26px_-8px_#e0203a]">
+                <Download className="h-5 w-5 rotate-180" />
+              </span>
+              <b className="text-[12px] text-[#fbf9fc]">Drop an MP4 export here</b>
+              <span className="text-[10.5px] text-[#b3aab6]">or click to choose a local file</span>
+            </button>
+            {localMediaFile && (
+              <div className="flex items-center gap-2.5 rounded-[14px] border border-[#ff5468]/60 bg-[#ff5468]/15 p-2 text-left text-white">
+                <div className="flex h-[40px] w-[62px] shrink-0 items-center justify-center rounded-[10px] bg-black/50 text-[9px] font-mono text-[#ff98a4]">
+                  LOCAL
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[11.5px] font-medium">{localMediaFile.name}</div>
+                  <div className="text-[10px] text-[#d4ccd6]">{formatBytes(localMediaFile.sizeBytes)}</div>
+                </div>
+              </div>
+            )}
+            {exportsList.length > 0 && (
+              <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-0.5">
                 {exportsList.map((exp) => {
                   const active = selectedExport?.id === exp.id;
                   return (
@@ -288,14 +365,6 @@ export function PublishingClient({
                     </button>
                   );
                 })}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center gap-2.5 rounded-[18px] border border-dashed border-white/[0.18] px-4 py-8 text-center">
-                <span className="grid h-12 w-12 place-items-center rounded-[16px] bg-gradient-to-br from-[#ff5468] to-[#9b0e26] text-white shadow-[0_12px_26px_-8px_#e0203a]">
-                  <Download className="h-5 w-5" />
-                </span>
-                <p className="text-[12px] font-medium text-[#fbf9fc]">No exports ready yet</p>
-                <p className="text-[11px] text-[#b3aab6]">Render an MP4 export from the Video Editor first.</p>
               </div>
             )}
           </section>
@@ -372,7 +441,24 @@ export function PublishingClient({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1 text-[11px] text-[#b3aab6]">
-                <span>Chapters (optional)</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span>Chapters (optional)</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const vid = previewVideoRef.current;
+                      if (!vid) {
+                        setPublishMessage("Select a video export to stamp chapters at the playhead.");
+                        return;
+                      }
+                      const stamp = `${formatTimecode(vid.currentTime)} `;
+                      setChapters((prev) => `${prev ? `${prev.trimEnd()}\n` : ""}${stamp}`);
+                    }}
+                    className="rounded-full border border-white/[0.14] bg-white/[0.06] px-2 py-0.5 text-[9.5px] font-medium text-[#fbf9fc] hover:bg-white/[0.14] cursor-pointer"
+                  >
+                    + at playhead
+                  </button>
+                </div>
                 <textarea
                   value={chapters}
                   onChange={(e) => setChapters(e.target.value)}
@@ -479,17 +565,36 @@ export function PublishingClient({
               >
                 <Download className="h-3.5 w-3.5" /> Release kit
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(buildMetadataKit());
+                  window.open(platformOpenUrl, "_blank", "noopener");
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.06] px-4 text-[12px] font-medium text-[#fbf9fc] hover:bg-white/[0.12] cursor-pointer"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Copy &amp; open
+              </button>
             </div>
           </section>
 
           {/* Column 3: Live Platform Preview + Release Readiness Ring */}
           <aside className="space-y-4">
             <section className="space-y-3 rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[15px] font-semibold tracking-[-0.02em] text-[#fbf9fc]">Preview</h3>
-                <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[10.5px] font-medium text-[#d4ccd6]">
-                  {activePlatformMeta.name}
-                </span>
+                <select
+                  aria-label="Preview platform"
+                  value={platform}
+                  onChange={(e) => setPlatform(e.target.value as PublishingPlatformId)}
+                  className="h-7 rounded-full border border-white/[0.12] bg-black/45 px-2.5 text-[11px] font-medium text-[#f5f0f6] outline-none [color-scheme:dark]"
+                >
+                  {PUBLISHING_PLATFORM_LIST.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
               </div>
               <div className="overflow-hidden rounded-[18px] border border-white/[0.12] bg-[#09060a]">
                 <div
@@ -497,9 +602,10 @@ export function PublishingClient({
                     isTallPlatform ? "aspect-[9/12]" : "aspect-video"
                   }`}
                 >
-                  {selectedExport?.downloadUrl ? (
+                  {activePreviewVideoUrl ? (
                     <video
-                      src={selectedExport.downloadUrl}
+                      ref={(el) => { previewVideoRef.current = el; }}
+                      src={activePreviewVideoUrl}
                       poster={thumbnailDataUrl ?? undefined}
                       controls
                       playsInline

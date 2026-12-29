@@ -1,17 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Check,
   CheckCircle2,
   Clock,
   Download,
   Film,
   FolderOpen,
   HardDrive,
+  HelpCircle,
   Play,
   Plus,
   Search,
+  Star,
+  Upload,
+  X,
   XCircle
 } from "lucide-react";
 import { formatBytes, formatRelativeDate } from "@/lib/timecode";
@@ -39,6 +44,14 @@ export type OverviewRenderJobItem = {
   outputSizeBytes: number | null;
   createdAt: string;
   downloadUrl: string | null;
+};
+
+export type OverviewMediaAssetItem = {
+  id: string;
+  projectId: string;
+  mediaType: string;
+  sizeBytes: number;
+  createdAt: string;
 };
 
 const PALETTES: Array<[string, string, string]> = [
@@ -351,7 +364,8 @@ export function OverviewDashboard({
   totalStorageBytes,
   storageLimitBytes,
   storagePercent,
-  jobs
+  jobs,
+  recentAssets = []
 }: {
   displayName: string;
   projects: OverviewProjectItem[];
@@ -364,12 +378,87 @@ export function OverviewDashboard({
   storageLimitBytes: number;
   storagePercent: number;
   jobs: OverviewRenderJobItem[];
+  recentAssets?: OverviewMediaAssetItem[];
 }) {
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("");
   const [sortBy, setSortBy] = useState<"new" | "name">("new");
-  const [view, setView] = useState<"grid" | "list">("grid");
+  const [view, setView] = useState<"grid" | "list" | "board">("grid");
   const [showAll, setShowAll] = useState(false);
+  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => {
+    if (typeof window === "undefined") return new Set();
+    try {
+      const raw = localStorage.getItem("drix-pinned-projects");
+      return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [guideOpen, setGuideOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const togglePin = (id: string) => {
+    setPinnedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      try {
+        localStorage.setItem("drix-pinned-projects", JSON.stringify([...next]));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setGuideOpen(false);
+        setSelectedIds(new Set());
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const handleCardSpotlight = (e: React.PointerEvent<HTMLElement>, tilt = false) => {
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    el.style.setProperty("--mx", `${x}px`);
+    el.style.setProperty("--my", `${y}px`);
+    if (tilt && e.pointerType === "mouse") {
+      el.style.setProperty("--ry", `${(x / Math.max(1, r.width) - 0.5) * 10}deg`);
+      el.style.setProperty("--rx", `${(0.5 - y / Math.max(1, r.height)) * 10}deg`);
+    }
+  };
+
+  const resetCardSpotlight = (e: React.PointerEvent<HTMLElement>) => {
+    const el = e.currentTarget;
+    el.style.removeProperty("--mx");
+    el.style.removeProperty("--my");
+    el.style.removeProperty("--rx");
+    el.style.removeProperty("--ry");
+  };
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -391,12 +480,14 @@ export function OverviewDashboard({
     const q = query.trim().toLowerCase();
     return projects
       .filter((p) => (!q || p.name.toLowerCase().includes(q)) && (!typeFilter || p.type === typeFilter))
-      .sort((a, b) =>
-        sortBy === "name"
+      .sort((a, b) => {
+        const pinDiff = Number(pinnedIds.has(b.id)) - Number(pinnedIds.has(a.id));
+        if (pinDiff !== 0) return pinDiff;
+        return sortBy === "name"
           ? a.name.localeCompare(b.name, undefined, { numeric: true })
-          : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-      );
-  }, [projects, query, typeFilter, sortBy]);
+          : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      });
+  }, [projects, query, typeFilter, sortBy, pinnedIds]);
 
   const visibleProjects = showAll ? filteredProjects : filteredProjects.slice(0, 8);
   const fanProjects = projects.slice(0, 3).reverse();
@@ -473,18 +564,28 @@ export function OverviewDashboard({
         @keyframes drixOvPulse { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
         @keyframes drixOvAngle { 0% { stroke: #ff5468; stroke-width: 2; } 33% { stroke: rgba(255,255,255,.16); stroke-width: 1; } }
         @keyframes drixOvFloat { to { transform: translateY(-6px); } }
+        @keyframes drixOvIn { from { opacity: 0; transform: translateY(18px); } }
         .drix-ov-sweep { animation: drixOvSweep 6s linear infinite; }
         .drix-ov-pulse { transform-origin: center; transform-box: fill-box; animation: drixOvPulse 2.6s ease-out infinite; }
         .drix-ov-angle { animation: drixOvAngle 6s steps(1) infinite; }
         .drix-ov-float { animation: drixOvFloat 4s ease-in-out infinite alternate; }
+        .drix-ov-in { animation: drixOvIn .65s cubic-bezier(.2,.8,.2,1) backwards; }
+        .drix-ov-gl { position: relative; }
+        .drix-ov-gl::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(380px circle at var(--mx, -500px) var(--my, -500px), rgba(255,255,255,0.11), transparent 60%); }
+        .drix-ov-tilt { transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .3s, border-color .3s; }
+        .drix-ov-tilt:hover { transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px); }
         @media (prefers-reduced-motion: reduce) {
-          .drix-ov-sweep, .drix-ov-pulse, .drix-ov-angle, .drix-ov-float { animation: none !important; }
+          .drix-ov-sweep, .drix-ov-pulse, .drix-ov-angle, .drix-ov-float, .drix-ov-in { animation: none !important; }
         }
       `}</style>
 
       {/* Hero Bento: Glass Welcome + 3D Fanned Cards | Storage & Pipeline Rings */}
       <section className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_310px]">
-        <div className="relative flex min-h-[290px] items-center overflow-hidden rounded-[26px] border border-white/[0.10] bg-gradient-to-br from-white/[0.10] via-white/[0.03] to-white/[0.02] p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.20),0_24px_50px_-18px_rgba(0,0,0,0.85)] backdrop-blur-2xl sm:p-8">
+        <div
+          onPointerMove={(e) => handleCardSpotlight(e, false)}
+          onPointerLeave={resetCardSpotlight}
+          className="drix-ov-gl drix-ov-in relative flex min-h-[290px] items-center overflow-hidden rounded-[26px] border border-white/[0.10] bg-gradient-to-br from-white/[0.10] via-white/[0.03] to-white/[0.02] p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.20),0_24px_50px_-18px_rgba(0,0,0,0.85)] backdrop-blur-2xl sm:p-8"
+        >
           <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#c4122f]/35 blur-[70px]" />
           <div className="relative z-10 max-w-full lg:max-w-[54%]">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.14] bg-white/[0.08] px-3 py-1 text-[11.5px] font-medium text-white">
@@ -512,6 +613,13 @@ export function OverviewDashboard({
               >
                 Browse templates
               </Link>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.06] px-4 text-[12.5px] font-medium text-[#e4dce6] transition hover:bg-white/[0.14] cursor-pointer"
+              >
+                <HelpCircle className="h-3.5 w-3.5" /> Guide
+              </button>
             </div>
           </div>
 
@@ -614,11 +722,14 @@ export function OverviewDashboard({
           <span className="text-[12px] text-[#b3aab6]">Jump straight in</span>
         </div>
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
-          {studioCards.map((mod) => (
+          {studioCards.map((mod, idx) => (
             <Link
               key={mod.id}
               href={mod.href}
-              className="group flex flex-col overflow-hidden rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_20px_44px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl transition-all duration-300 hover:-translate-y-1.5 hover:border-[#ff5468]/50 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_28px_50px_-18px_rgba(224,32,58,0.5)]"
+              onPointerMove={(e) => handleCardSpotlight(e, true)}
+              onPointerLeave={resetCardSpotlight}
+              style={{ animationDelay: `${0.08 + idx * 0.06}s` }}
+              className="drix-ov-gl drix-ov-tilt drix-ov-in group flex flex-col overflow-hidden rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_20px_44px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl hover:border-[#ff5468]/50 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_28px_50px_-18px_rgba(224,32,58,0.5)]"
             >
               <div className="m-[7px] h-[112px] overflow-hidden rounded-[18px] border border-white/[0.08] bg-black/40">
                 <StudioVisual id={mod.id} />
@@ -703,10 +814,11 @@ export function OverviewDashboard({
           <div className="flex h-9 items-center gap-2 rounded-[12px] border border-white/[0.10] bg-black/35 px-3">
             <Search className="h-3.5 w-3.5 text-[#b3aab6]" />
             <input
+              ref={searchInputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search projects"
-              className="w-[150px] bg-transparent text-[12px] text-white outline-none placeholder:text-[#b3aab6]"
+              placeholder="Search projects  /"
+              className="w-[155px] bg-transparent text-[12px] text-white outline-none placeholder:text-[#b3aab6]"
             />
           </div>
           <select
@@ -730,7 +842,7 @@ export function OverviewDashboard({
             <option value="name">Name A–Z</option>
           </select>
           <div className="flex rounded-full border border-white/[0.10] bg-black/35 p-0.5">
-            {(["grid", "list"] as const).map((v) => (
+            {(["grid", "list", "board"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
@@ -749,10 +861,51 @@ export function OverviewDashboard({
           <div className="rounded-[18px] border border-[#ff3746]/45 bg-[rgba(209,26,42,0.12)] p-4 text-[13px] text-[#ff8590]">
             Could not load projects: {projectsErrorMessage}
           </div>
+        ) : view === "board" ? (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {([
+              ["Draft", "#9a97a1"],
+              ["In progress", "#ffb340"],
+              ["Review", "#6aa9ff"],
+              ["Published", "#34d373"]
+            ] as const).map(([laneName, laneColor]) => {
+              const laneItems = filteredProjects.filter((p) => statusMeta(p.status).label === laneName);
+              return (
+                <div
+                  key={laneName}
+                  className="flex min-h-[210px] flex-col gap-2 rounded-[22px] border border-white/[0.10] bg-white/[0.03] p-2.5 backdrop-blur-xl"
+                >
+                  <div className="flex items-center justify-between px-1.5 py-1 text-[12px] font-semibold" style={{ color: laneColor }}>
+                    <span>{laneName}</span>
+                    <span className="text-[#b3aab6]">{laneItems.length}</span>
+                  </div>
+                  {laneItems.map((p) => (
+                    <Link
+                      key={p.id}
+                      href={`/editor/${p.id}`}
+                      className="rounded-[14px] border border-white/[0.08] bg-white/[0.05] p-3 transition hover:border-[#ff5468]/50 hover:bg-white/[0.08]"
+                    >
+                      <div className="truncate text-[12.5px] font-semibold text-white">{p.name}</div>
+                      <div className="mt-1 text-[10.5px] text-[#b3aab6]">
+                        {PROJECT_TYPE_LABELS[p.type]} · {p.mediaCount} files
+                      </div>
+                    </Link>
+                  ))}
+                  {!laneItems.length && (
+                    <div className="rounded-[12px] border border-dashed border-white/[0.08] py-6 text-center text-[11px] text-[#8d8490]">
+                      No projects
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         ) : visibleProjects.length > 0 ? (
           <div className={view === "list" ? "flex flex-col gap-2" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
             {visibleProjects.map((project, idx) => {
               const sm = statusMeta(project.status);
+              const isPinned = pinnedIds.has(project.id);
+              const isChecked = selectedIds.has(project.id);
               if (view === "list") {
                 return (
                   <article
@@ -784,16 +937,41 @@ export function OverviewDashboard({
               return (
                 <article
                   key={project.id}
-                  className="group overflow-hidden rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.07] via-white/[0.03] to-white/[0.02] p-[7px] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_20px_40px_-18px_rgba(0,0,0,0.8)] transition-all duration-300 hover:-translate-y-1.5 hover:border-[#ff5468]/45 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_30px_50px_-20px_rgba(224,32,58,0.55)]"
+                  className={`group overflow-hidden rounded-[24px] border bg-gradient-to-br from-white/[0.07] via-white/[0.03] to-white/[0.02] p-[7px] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_20px_40px_-18px_rgba(0,0,0,0.8)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_30px_50px_-20px_rgba(224,32,58,0.55)] ${
+                    isChecked ? "border-[#ff5468] ring-1 ring-[#ff5468]" : "border-white/[0.10] hover:border-[#ff5468]/45"
+                  }`}
                 >
-                  <Link
-                    href={`/editor/${project.id}`}
-                    className="relative block aspect-[16/9] overflow-hidden rounded-[18px]"
-                  >
-                    <div className="h-full w-full transition-transform duration-500 group-hover:scale-105">
+                  <div className="relative block aspect-[16/9] overflow-hidden rounded-[18px]">
+                    <Link href={`/editor/${project.id}`} className="block h-full w-full transition-transform duration-500 group-hover:scale-105">
                       <ProjectArtCover project={project} index={idx} />
-                    </div>
-                    <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-[10px] font-semibold text-white">
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label={isChecked ? "Deselect project" : "Select project"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSelect(project.id);
+                      }}
+                      className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-md transition cursor-pointer ${
+                        isChecked ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                      }`}
+                    >
+                      {isChecked && <Check className="h-3.5 w-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={isPinned ? "Unpin project" : "Pin project"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        togglePin(project.id);
+                      }}
+                      className={`absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full border border-white/25 bg-black/55 backdrop-blur-md transition cursor-pointer ${
+                        isPinned ? "text-[#ffcc4d] opacity-100" : "text-white opacity-0 group-hover:opacity-100"
+                      }`}
+                    >
+                      <Star className={`h-3.5 w-3.5 ${isPinned ? "fill-[#ffcc4d]" : ""}`} />
+                    </button>
+                    <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex items-center justify-between text-[10px] font-semibold text-white">
                       <span className="rounded-full border border-white/20 bg-black/50 px-2.5 py-0.5 backdrop-blur-md">
                         {project.aspectRatio}
                       </span>
@@ -801,7 +979,7 @@ export function OverviewDashboard({
                         {project.resolution.toUpperCase()} · {project.fps}p
                       </span>
                     </div>
-                  </Link>
+                  </div>
                   <div className="px-2 pb-1.5 pt-3">
                     <div className="flex items-center justify-between gap-2">
                       <Link href={`/editor/${project.id}`} className="truncate text-[13.5px] font-semibold text-white hover:text-[#ffc2ca]">
@@ -857,7 +1035,7 @@ export function OverviewDashboard({
           </div>
         )}
 
-        {filteredProjects.length > 8 && !showAll && (
+        {view !== "board" && filteredProjects.length > 8 && !showAll && (
           <div className="mt-4 text-center">
             <button
               type="button"
@@ -875,9 +1053,19 @@ export function OverviewDashboard({
         <div className="overflow-hidden rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.07] via-white/[0.03] to-white/[0.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl">
           <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
             <h3 className="text-[13.5px] font-semibold text-white">Render queue &amp; exports</h3>
-            <Link href="/publishing" className="text-[11.5px] text-[#b3aab6] hover:text-white">
-              Publishing →
-            </Link>
+            <div className="flex items-center gap-2">
+              {projects[0] && (
+                <Link
+                  href={`/editor/${projects[0].id}`}
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-white/[0.14] bg-white/[0.07] px-3 text-[11px] font-medium text-white hover:bg-white/[0.14]"
+                >
+                  <Play className="h-3 w-3" /> Render preview
+                </Link>
+              )}
+              <Link href="/publishing" className="text-[11.5px] text-[#b3aab6] hover:text-white">
+                Publishing →
+              </Link>
+            </div>
           </div>
           {jobs.length > 0 ? (
             <div className="divide-y divide-white/[0.07]">
@@ -949,6 +1137,106 @@ export function OverviewDashboard({
           )}
         </div>
       </section>
+
+      {/* Media Library Glass Card Section */}
+      <section className="overflow-hidden rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.07] via-white/[0.03] to-white/[0.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
+          <h3 className="text-[13.5px] font-semibold text-white">
+            Media library <span className="ml-1.5 text-[11.5px] font-normal text-[#b3aab6]">{assetCount} files</span>
+          </h3>
+          <Link
+            href="/media"
+            className="inline-flex h-7 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.07] px-3 text-[11px] font-medium text-white hover:bg-white/[0.14]"
+          >
+            <Upload className="h-3 w-3" /> Import
+          </Link>
+        </div>
+        {recentAssets.length > 0 ? (
+          <div className="grid grid-cols-2 gap-2.5 p-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {recentAssets.map((a) => (
+              <Link
+                key={a.id}
+                href="/media"
+                className="overflow-hidden rounded-[12px] border border-white/[0.10] bg-black/40 transition hover:border-[#ff5468]/50"
+              >
+                <div className="grid h-[70px] place-items-center bg-gradient-to-br from-[#2a1219] to-[#120d10] text-[10px] font-semibold uppercase tracking-wider text-[#ff98a4]">
+                  {a.mediaType}
+                </div>
+                <div className="px-2 py-1.5 text-[10.5px] text-[#b3aab6]">
+                  {formatBytes(a.sizeBytes)} · {formatRelativeDate(a.createdAt)}
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="px-5 py-8 text-center text-[12.5px] text-[#b3aab6]">
+            No media files yet. Open the Media Library to upload video, audio or images.
+          </div>
+        )}
+      </section>
+
+      {/* Floating Bulk Selection Pill Bar */}
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/[0.16] bg-[#2a1d23]/95 px-4 py-2 text-[12px] text-white shadow-[0_18px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+          <b>{selectedIds.size} selected</b>
+          <button
+            type="button"
+            onClick={() => setSelectedIds(new Set(filteredProjects.map((p) => p.id)))}
+            className="rounded-full border border-white/[0.14] bg-white/[0.08] px-3 py-1 text-[11px] hover:bg-white/[0.16] cursor-pointer"
+          >
+            Select all
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedIds(new Set())}
+            className="rounded-full border border-white/[0.14] bg-white/[0.08] px-3 py-1 text-[11px] hover:bg-white/[0.16] cursor-pointer"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {/* Keyboard & Studio Guide Modal */}
+      {guideOpen && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-md"
+          onClick={() => setGuideOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[480px] rounded-[26px] border border-white/[0.14] bg-gradient-to-b from-[#3a2730]/95 to-[#1a1015]/95 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-[16px] font-bold text-white">Guide</h3>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(false)}
+                className="grid h-7 w-7 place-items-center rounded-full text-[#b3aab6] hover:bg-white/[0.10] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="divide-y divide-white/[0.08] text-[12px]">
+              {[
+                ["/", "Focus project search"],
+                ["Esc", "Close dialog or clear selection"],
+                ["Star icon", "Pin favorite projects to the top"],
+                ["Grid / List / Board", "Switch between card, list, and kanban views"],
+                ["Studios dock", "Jump straight into Video, Audio, Live, Podcast, or Shorts"]
+              ].map(([key, desc]) => (
+                <div key={key} className="flex items-center gap-3 py-2.5">
+                  <kbd className="rounded-[6px] border border-white/[0.14] bg-black/40 px-2 py-0.5 font-mono text-[10.5px] text-[#e4dce6]">
+                    {key}
+                  </kbd>
+                  <span className="text-[#d4ccd6]">{desc}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-4 text-[11.5px] text-[#b3aab6]">
         <span>DRIX STUDIO · Professional Multimedia Production Platform</span>

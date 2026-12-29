@@ -324,6 +324,14 @@ export default async function HomePage() {
     };
   });
 
+  const overviewAssets = assetList.slice(0, 12).map(a => ({
+    id: a.id,
+    projectId: a.project_id,
+    mediaType: a.media_type,
+    sizeBytes: a.size_bytes ?? 0,
+    createdAt: a.created_at
+  }));
+
   const overviewJobs = jobList.map(job => ({
     id: job.id,
     projectId: job.project_id,
@@ -371,6 +379,7 @@ export default async function HomePage() {
         storageLimitBytes={entitlements.limits.storageBytes}
         storagePercent={storagePercent}
         jobs={overviewJobs}
+        recentAssets={overviewAssets}
       />
     </StudioShell>
   );
