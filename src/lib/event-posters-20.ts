@@ -1137,6 +1137,581 @@ export const EVENT_POSTERS_20: EventPosterItem[] = [
 <div class="x" style="font-family:'Archivo',sans-serif;font-size:52px;line-height:1.15;color:#b6f23a;font-weight:800">Track and field · All ages</div>
 <div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.6;color:#ffffff;">27 November · [Stadium]<br>Spectators R[00]</div>
 </div>`
+  },
+  {
+    id: "ep-85-basketball-jam",
+    code: "85",
+    name: "Basketball Jam",
+    fullLabel: "85. Basketball Jam",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#111111",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1150px;top:-100px;width:300px;height:1300px;box-sizing:border-box;background:#ff6a13;transform:skewX(-18deg)"></div>
+<div style="position:absolute;left:1500px;top:-100px;width:80px;height:1300px;box-sizing:border-box;background:#ffffff;transform:skewX(-18deg)"></div>
+<div data-picture-slot style="position:absolute;left:1180px;top:130px;width:660px;height:950px;background:linear-gradient(#8a93a8,#3c4356);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:90px;top:100px;width:930px;height:880px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:32px;line-height:1.15;color:#ff6a13;letter-spacing:6px;">[CITY] PRESENTS</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:180px;line-height:1.12;color:#ffffff;">BASKETBALL<br>JAM</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:54px;line-height:1.15;color:#ff6a13;font-weight:800">5-on-5 · 16 teams</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#ffffff;font-weight:800">18 September · [Arena]<br>Entry R[000] per team</div>
+</div>`
+  },
+  {
+    id: "ep-86-podcast-thumbnail",
+    code: "86",
+    name: "Podcast Thumbnail",
+    fullLabel: "86. Podcast Thumbnail",
+    category: "Music & Nightlife",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#00d1c1",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:960px;top:0px;width:960px;height:1080px;background:linear-gradient(#7a808c,#363b45);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%)">Photo</div>
+<div class="z" style="position:absolute;left:90px;top:100px;width:980px;height:880px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:230px;line-height:1.12;color:#111111;">MONEY<br>TALKS</div>
+<div style="align-self:flex-start;background:#111111;padding:12px 36px;transform:rotate(-3deg)">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:52px;line-height:1.15;color:#ffffff;">EPISODE 12</div>
+</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#111111;font-weight:800">With [Guest Name]<br>New every Thursday</div>
+</div>`
+  },
+  {
+    id: "ep-87-cycle-challenge",
+    code: "87",
+    name: "Cycle Challenge",
+    fullLabel: "87. Cycle Challenge",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#ff5c2b",
+    photoSlotsCount: 1,
+    innerHtml: `<div class="z" style="position:absolute;left:0px;top:20px;width:1920px;height:440px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:320px;line-height:1.15;color:transparent;-webkit-text-stroke:6px #111111;text-align:center;white-space:nowrap">CYCLING</div>
+</div>
+<div data-picture-slot style="position:absolute;left:600px;top:450px;width:720px;height:630px;background:linear-gradient(#6f7a68,#333a30);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:360px 360px 0 0">Photo</div>
+<div class="z" style="position:absolute;left:70px;top:520px;width:490px;height:480px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:150px;line-height:1.15;color:#111111;">94<br>KM</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#111111;letter-spacing:6px;">[SPONSOR]</div>
+</div>
+<div class="z" style="position:absolute;left:1360px;top:620px;width:490px;height:380px;display:flex;flex-direction:column;justify-content:flex-end;text-align:right">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#111111;font-weight:800">Sunday<br>10 October<br>06:00 · [Town]</div>
+</div>`
+  },
+  {
+    id: "ep-88-music-festival",
+    code: "88",
+    name: "Music Festival",
+    fullLabel: "88. Music Festival",
+    category: "Music & Nightlife",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#2a0f5e",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1080px;top:-320px;width:1050px;height:1050px;box-sizing:border-box;background:#ff3d8a;border-radius:50%"></div>
+<div style="position:absolute;left:1420px;top:380px;width:850px;height:850px;box-sizing:border-box;background:#ffc400;border-radius:50%"></div>
+<div data-picture-slot style="position:absolute;left:1150px;top:130px;width:620px;height:860px;background:linear-gradient(#77739a,#35324f);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:310px">Photo</div>
+<div class="z" style="position:absolute;left:90px;top:120px;width:960px;height:840px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:200px;line-height:1.12;color:#ffffff;">SPRING<br>SOUNDS</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:56px;line-height:1.15;color:#ffc400;font-weight:800">Two stages · 12 acts</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#ffffff;font-weight:800">25 September · [Park]<br>Tickets from R[00]</div>
+</div>`
+  },
+  {
+    id: "ep-89-digital-summit",
+    code: "89",
+    name: "Digital Summit",
+    fullLabel: "89. Digital Summit",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#07101f",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:1080px;top:130px;width:85px;height:950px;box-sizing:border-box;background:rgba(70,150,255,0.2);"></div>
+<div style="position:absolute;left:1185px;top:240px;width:85px;height:730px;box-sizing:border-box;background:rgba(70,150,255,0.3);"></div>
+<div style="position:absolute;left:1290px;top:350px;width:85px;height:510px;box-sizing:border-box;background:rgba(70,150,255,0.4);"></div>
+<div style="position:absolute;left:1395px;top:130px;width:85px;height:950px;box-sizing:border-box;background:rgba(70,150,255,0.5);"></div>
+<div style="position:absolute;left:1500px;top:240px;width:85px;height:730px;box-sizing:border-box;background:rgba(70,150,255,0.6);"></div>
+<div style="position:absolute;left:1605px;top:350px;width:85px;height:510px;box-sizing:border-box;background:rgba(70,150,255,0.7);"></div>
+<div style="position:absolute;left:1710px;top:130px;width:85px;height:950px;box-sizing:border-box;background:rgba(70,150,255,0.8);"></div>
+<div style="position:absolute;left:1815px;top:240px;width:85px;height:730px;box-sizing:border-box;background:rgba(70,150,255,0.9);"></div>
+<div class="z" style="position:absolute;left:90px;top:95px;width:940px;height:895px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:32px;line-height:1.15;color:#52e0ff;letter-spacing:6px;">[ORGANISATION]</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:160px;line-height:1.12;color:#ffffff;">DIGITAL<br>SUMMIT</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#ffffff;font-weight:800">14 – 15 July · [Centre]<br>Speakers and workshops</div>
+<div style="align-self:flex-start;background:#52e0ff;padding:12px 36px;transform:rotate(-3deg)">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:52px;line-height:1.15;color:#07101f;">REGISTER NOW</div>
+</div>
+</div>`
+  },
+  {
+    id: "ep-90-rugby-derby",
+    code: "90",
+    name: "Rugby Derby",
+    fullLabel: "90. Rugby Derby",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#063b2a",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1150px;top:-100px;width:300px;height:1300px;box-sizing:border-box;background:#ffcc00;transform:skewX(-18deg)"></div>
+<div style="position:absolute;left:1500px;top:-100px;width:80px;height:1300px;box-sizing:border-box;background:#ffffff;transform:skewX(-18deg)"></div>
+<div data-picture-slot style="position:absolute;left:1180px;top:130px;width:660px;height:950px;background:linear-gradient(#8a93a8,#3c4356);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:90px;top:100px;width:930px;height:880px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:32px;line-height:1.15;color:#ffcc00;letter-spacing:6px;">THE BIG ONE</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:210px;line-height:1.12;color:#ffffff;">DERBY<br>DAY</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:54px;line-height:1.15;color:#ffcc00;font-weight:800">[Home] vs [Away]</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#ffffff;font-weight:800">28 August · 15:00<br>[Stadium] · R[00]</div>
+</div>`
+  },
+  {
+    id: "ep-91-news-thumbnail",
+    code: "91",
+    name: "News Thumbnail",
+    fullLabel: "91. News Thumbnail",
+    category: "Community & Faith",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#ffd400",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:960px;top:0px;width:960px;height:1080px;background:linear-gradient(#7a808c,#363b45);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%)">Photo</div>
+<div class="z" style="position:absolute;left:90px;top:100px;width:980px;height:880px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:230px;line-height:1.12;color:#111111;">THE BIG<br>DEBATE</div>
+<div style="align-self:flex-start;background:#e10600;padding:12px 36px;transform:rotate(-3deg)">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:52px;line-height:1.15;color:#ffffff;">LIVE 19:00</div>
+</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#111111;font-weight:800">[Host] with [panel]<br>On [channel]</div>
+</div>`
+  },
+  {
+    id: "ep-92-fitness-festival",
+    code: "92",
+    name: "Fitness Festival",
+    fullLabel: "92. Fitness Festival",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#c6f432",
+    photoSlotsCount: 1,
+    innerHtml: `<div class="z" style="position:absolute;left:0px;top:20px;width:1920px;height:440px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:320px;line-height:1.15;color:transparent;-webkit-text-stroke:6px #10180a;text-align:center;white-space:nowrap">FITNESS</div>
+</div>
+<div data-picture-slot style="position:absolute;left:600px;top:450px;width:720px;height:630px;background:linear-gradient(#6f7a68,#333a30);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:360px 360px 0 0">Photo</div>
+<div class="z" style="position:absolute;left:70px;top:520px;width:490px;height:480px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:150px;line-height:1.15;color:#10180a;">FREE<br>DAY</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#10180a;letter-spacing:6px;">[SPONSOR]</div>
+</div>
+<div class="z" style="position:absolute;left:1360px;top:620px;width:490px;height:380px;display:flex;flex-direction:column;justify-content:flex-end;text-align:right">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#10180a;font-weight:800">Saturday<br>7 August<br>[Sports ground]</div>
+</div>`
+  },
+  {
+    id: "ep-93-youth-summer-camp",
+    code: "93",
+    name: "Youth Summer Camp",
+    fullLabel: "93. Youth Summer Camp",
+    category: "Community & Faith",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#0057b8",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1080px;top:-320px;width:1050px;height:1050px;box-sizing:border-box;background:#19d3a2;border-radius:50%"></div>
+<div style="position:absolute;left:1420px;top:380px;width:850px;height:850px;box-sizing:border-box;background:#ffe45c;border-radius:50%"></div>
+<div data-picture-slot style="position:absolute;left:1150px;top:130px;width:620px;height:860px;background:linear-gradient(#77739a,#35324f);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:310px">Photo</div>
+<div class="z" style="position:absolute;left:90px;top:120px;width:960px;height:840px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:200px;line-height:1.12;color:#ffffff;">SUMMER<br>CAMP</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:56px;line-height:1.15;color:#ffe45c;font-weight:800">Ages 13 to 18</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#ffffff;font-weight:800">6 – 10 December · [Camp]<br>R[000] all included</div>
+</div>`
+  },
+  {
+    id: "ep-94-career-week",
+    code: "94",
+    name: "Career Week",
+    fullLabel: "94. Career Week",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#1a0b2e",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:1080px;top:130px;width:85px;height:950px;box-sizing:border-box;background:rgba(190,90,255,0.2);"></div>
+<div style="position:absolute;left:1185px;top:240px;width:85px;height:730px;box-sizing:border-box;background:rgba(190,90,255,0.3);"></div>
+<div style="position:absolute;left:1290px;top:350px;width:85px;height:510px;box-sizing:border-box;background:rgba(190,90,255,0.4);"></div>
+<div style="position:absolute;left:1395px;top:130px;width:85px;height:950px;box-sizing:border-box;background:rgba(190,90,255,0.5);"></div>
+<div style="position:absolute;left:1500px;top:240px;width:85px;height:730px;box-sizing:border-box;background:rgba(190,90,255,0.6);"></div>
+<div style="position:absolute;left:1605px;top:350px;width:85px;height:510px;box-sizing:border-box;background:rgba(190,90,255,0.7);"></div>
+<div style="position:absolute;left:1710px;top:130px;width:85px;height:950px;box-sizing:border-box;background:rgba(190,90,255,0.8);"></div>
+<div style="position:absolute;left:1815px;top:240px;width:85px;height:730px;box-sizing:border-box;background:rgba(190,90,255,0.9);"></div>
+<div class="z" style="position:absolute;left:90px;top:95px;width:940px;height:895px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:32px;line-height:1.15;color:#ffb703;letter-spacing:6px;">[SCHOOL OR CAMPUS]</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:160px;line-height:1.12;color:#ffffff;">CAREER<br>WEEK</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#ffffff;font-weight:800">3 – 7 May · [Main hall]<br>Bursaries and mentors</div>
+<div style="align-self:flex-start;background:#ffb703;padding:12px 36px;transform:rotate(-3deg)">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:52px;line-height:1.15;color:#07101f;">REGISTER NOW</div>
+</div>
+</div>`
+  },
+  {
+    id: "ep-95-boxing-night",
+    code: "95",
+    name: "Boxing Night",
+    fullLabel: "95. Boxing Night",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#4a0508",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1150px;top:-100px;width:300px;height:1300px;box-sizing:border-box;background:#ff2d2d;transform:skewX(-18deg)"></div>
+<div style="position:absolute;left:1500px;top:-100px;width:80px;height:1300px;box-sizing:border-box;background:#ffffff;transform:skewX(-18deg)"></div>
+<div data-picture-slot style="position:absolute;left:1180px;top:130px;width:660px;height:950px;background:linear-gradient(#8a93a8,#3c4356);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:90px;top:100px;width:930px;height:880px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:32px;line-height:1.15;color:#ff2d2d;letter-spacing:6px;">LIVE AND UNDERCARD</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:210px;line-height:1.12;color:#ffffff;">FIGHT<br>NIGHT</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:54px;line-height:1.15;color:#ff2d2d;font-weight:800">[Fighter] vs [Fighter]</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#ffffff;font-weight:800">12 June · [Arena]<br>Tickets R[000]</div>
+</div>`
+  },
+  {
+    id: "ep-96-product-drop",
+    code: "96",
+    name: "Product Drop",
+    fullLabel: "96. Product Drop",
+    category: "Celebrations",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#ff5ca8",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:960px;top:0px;width:960px;height:1080px;background:linear-gradient(#7a808c,#363b45);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%)">Photo</div>
+<div class="z" style="position:absolute;left:90px;top:100px;width:980px;height:880px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:230px;line-height:1.12;color:#111111;">NEW<br>DROP</div>
+<div style="align-self:flex-start;background:#2b0b4d;padding:12px 36px;transform:rotate(-3deg)">
+<div class="x" style="font-family:'Anton',sans-serif;font-size:52px;line-height:1.15;color:#ffffff;">FRIDAY</div>
+</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:38px;line-height:1.5;color:#111111;font-weight:800">Online and in store<br>[Brand name]</div>
+</div>`
+  },
+  {
+    id: "ep-97-breaking-news",
+    code: "97",
+    name: "Breaking News",
+    fullLabel: "97. Breaking News",
+    category: "Community & Faith",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#b3000f",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1217px;top:-100px;width:293px;height:1280px;box-sizing:border-box;background:#ffd000;transform:skewX(-16deg)"></div>
+<div style="position:absolute;left:1641px;top:-100px;width:50px;height:1280px;box-sizing:border-box;background:#ffffff;transform:skewX(-16deg)"></div>
+<div data-picture-slot style="position:absolute;left:1152px;top:118px;width:652px;height:961px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:80px;top:70px;width:960px;height:940px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#ffd000;letter-spacing:6px;">LIVE COVERAGE</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:206px;line-height:1.12;color:#ffffff;white-space:nowrap">BREAKING<br>NEWS</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:50px;line-height:1.15;color:#ffd000;font-weight:800">[Headline in one line]</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:36px;line-height:1.45;color:#ffffff;font-weight:800">Tonight at 19:00<br>[Channel]</div>
+</div>`
+  },
+  {
+    id: "ep-98-transfer-announcement",
+    code: "98",
+    name: "Transfer Announcement",
+    fullLabel: "98. Transfer Announcement",
+    category: "Business & Sports",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#06122e",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0;top:647px;width:1080px;height:703px;overflow:hidden">
+<div style="position:absolute;left:0;top:-647px">
+<div style="position:absolute;left:228px;top:-100px;width:432px;height:1550px;box-sizing:border-box;background:#ffd000;transform:skewX(-16deg)"></div>
+<div style="position:absolute;left:733px;top:-100px;width:50px;height:1550px;box-sizing:border-box;background:#ffffff;transform:skewX(-16deg)"></div>
+</div>
+</div>
+<div data-picture-slot style="position:absolute;left:151px;top:652px;width:777px;height:528px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div style="position:absolute;left:0px;top:1180px;width:1080px;height:170px;box-sizing:border-box;background:#06122e;"></div>
+<div class="z" style="position:absolute;left:80px;top:60px;width:920px;height:562px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#ffd000;letter-spacing:6px;">[CLUB NAME]</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:175px;line-height:1.12;color:#ffffff;white-space:nowrap">WELCOME<br>[PLAYER]</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:50px;line-height:1.15;color:#ffd000;font-weight:800">New signing</div>
+</div>
+<div class="z" style="position:absolute;left:80px;top:1190px;width:920px;height:150px;display:flex;flex-direction:column;justify-content:center">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:36px;line-height:1.45;color:#ffffff;font-weight:800">Season 2027<br>#[00] · [Position]</div>
+</div>`
+  },
+  {
+    id: "ep-99-radio-breakfast",
+    code: "99",
+    name: "Radio Breakfast Show",
+    fullLabel: "99. Radio Breakfast Show",
+    category: "Music & Nightlife",
+    formatLabel: "1:1",
+    width: 1080,
+    height: 1080,
+    background: "#ff5a1f",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0;top:543px;width:1080px;height:537px;overflow:hidden">
+<div style="position:absolute;left:0;top:-543px">
+<div style="position:absolute;left:306px;top:256px;width:971px;height:971px;box-sizing:border-box;background:#2a1060;border-radius:50%"></div>
+<div style="position:absolute;left:-82px;top:594px;width:679px;height:679px;box-sizing:border-box;background:#ffd23f;border-radius:50%"></div>
+</div>
+</div>
+<div data-picture-slot style="position:absolute;left:151px;top:548px;width:777px;height:362px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:388px 388px 0 0">Photo</div>
+<div style="position:absolute;left:0px;top:910px;width:1080px;height:170px;box-sizing:border-box;background:#ff5a1f;"></div>
+<div class="z" style="position:absolute;left:80px;top:60px;width:920px;height:458px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#2a1060;letter-spacing:6px;">[STATION] FM</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:129px;line-height:1.12;color:#ffffff;white-space:nowrap">WAKE UP<br>SHOW</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:50px;line-height:1.15;color:#2a1060;font-weight:800">With [Presenter]</div>
+</div>
+<div class="z" style="position:absolute;left:80px;top:920px;width:920px;height:150px;display:flex;flex-direction:column;justify-content:center">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:36px;line-height:1.45;color:#ffffff;font-weight:800">Weekdays 06:00 – 09:00</div>
+</div>`
+  },
+  {
+    id: "ep-100-netball-final",
+    code: "100",
+    name: "Netball Final",
+    fullLabel: "100. Netball Final",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#c6f432",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0;top:788px;width:1080px;height:1132px;overflow:hidden">
+<div style="position:absolute;left:0;top:-788px">
+<div style="position:absolute;left:244px;top:763px;width:777px;height:987px;box-sizing:border-box;background:#4a0d5f;clip-path:polygon(16% 0,100% 0,84% 100%,0 100%)"></div>
+</div>
+</div>
+<div data-picture-slot style="position:absolute;left:151px;top:793px;width:777px;height:957px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;clip-path:polygon(16% 0,100% 0,84% 100%,0 100%)">Photo</div>
+<div style="position:absolute;left:0px;top:1750px;width:1080px;height:170px;box-sizing:border-box;background:#c6f432;"></div>
+<div class="z" style="position:absolute;left:80px;top:60px;width:920px;height:703px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#151515;letter-spacing:6px;">GRAND FINAL</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:238px;line-height:1.12;color:#151515;white-space:nowrap">NETBALL<br>FINAL</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:50px;line-height:1.15;color:#151515;font-weight:800">[Team A] vs [Team B]</div>
+</div>
+<div class="z" style="position:absolute;left:80px;top:1760px;width:920px;height:150px;display:flex;flex-direction:column;justify-content:center">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:36px;line-height:1.45;color:#151515;font-weight:800">Saturday 18 September · 14:00<br>[Courts] · R[00]</div>
+</div>`
+  },
+  {
+    id: "ep-101-food-festival",
+    code: "101",
+    name: "Food Festival",
+    fullLabel: "101. Food Festival",
+    category: "Celebrations",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#0f4d3a",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0;top:802px;width:1240px;height:952px;overflow:hidden">
+<div style="position:absolute;left:0;top:-802px">
+<div style="position:absolute;left:351px;top:473px;width:1115px;height:1115px;box-sizing:border-box;background:#ff7a2f;border-radius:50%"></div>
+<div style="position:absolute;left:-94px;top:1196px;width:780px;height:780px;box-sizing:border-box;background:#ffcf3f;border-radius:50%"></div>
+</div>
+</div>
+<div data-picture-slot style="position:absolute;left:173px;top:808px;width:892px;height:751px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:446px 446px 0 0">Photo</div>
+<div style="position:absolute;left:0px;top:1559px;width:1240px;height:195px;box-sizing:border-box;background:#0f4d3a;"></div>
+<div class="z" style="position:absolute;left:91px;top:68px;width:1058px;height:705px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:34px;line-height:1.15;color:#ff7a2f;letter-spacing:6px;">TASTE THE CITY</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:228px;line-height:1.12;color:#ffffff;white-space:nowrap">FOOD<br>FESTIVAL</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:57px;line-height:1.15;color:#ff7a2f;font-weight:800">40 stalls · Live music</div>
+</div>
+<div class="z" style="position:absolute;left:91px;top:1571px;width:1058px;height:172px;display:flex;flex-direction:column;justify-content:center">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:41px;line-height:1.45;color:#ffffff;font-weight:800">9 October · 11:00<br>[Park] · Entry R[00]</div>
+</div>`
+  },
+  {
+    id: "ep-102-gaming-tournament",
+    code: "102",
+    name: "Gaming Tournament",
+    fullLabel: "102. Gaming Tournament",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#0d0620",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1073px;top:118px;width:78px;height:1080px;box-sizing:border-box;background:#00e5c3;opacity:.55"></div>
+<div style="position:absolute;left:1178px;top:233px;width:78px;height:1080px;box-sizing:border-box;background:#9d6bff;opacity:.55"></div>
+<div style="position:absolute;left:1282px;top:348px;width:78px;height:1080px;box-sizing:border-box;background:#00e5c3;opacity:.55"></div>
+<div style="position:absolute;left:1386px;top:118px;width:78px;height:1080px;box-sizing:border-box;background:#9d6bff;opacity:.55"></div>
+<div style="position:absolute;left:1491px;top:233px;width:78px;height:1080px;box-sizing:border-box;background:#00e5c3;opacity:.55"></div>
+<div style="position:absolute;left:1595px;top:348px;width:78px;height:1080px;box-sizing:border-box;background:#9d6bff;opacity:.55"></div>
+<div style="position:absolute;left:1699px;top:118px;width:78px;height:1080px;box-sizing:border-box;background:#00e5c3;opacity:.55"></div>
+<div style="position:absolute;left:1804px;top:233px;width:78px;height:1080px;box-sizing:border-box;background:#9d6bff;opacity:.55"></div>
+<div data-picture-slot style="position:absolute;left:1152px;top:118px;width:652px;height:961px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div class="z" style="position:absolute;left:80px;top:70px;width:960px;height:940px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#9d6bff;letter-spacing:6px;">[ORGANISER] ESPORTS</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:206px;line-height:1.12;color:#ffffff;white-space:nowrap">GAME<br>ON</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:50px;line-height:1.15;color:#9d6bff;font-weight:800">Prize pool R[00 000]</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:36px;line-height:1.45;color:#ffffff;font-weight:800">23 October · [Venue]<br>Register at [link]</div>
+</div>`
+  },
+  {
+    id: "ep-103-election-debate",
+    code: "103",
+    name: "Election Debate",
+    fullLabel: "103. Election Debate",
+    category: "Community & Faith",
+    formatLabel: "16:9",
+    width: 1280,
+    height: 720,
+    background: "#0a2a6b",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:820px;top:59px;width:435px;height:660px;box-sizing:border-box;background:#e02434;clip-path:polygon(16% 0,100% 0,84% 100%,0 100%)"></div>
+<div data-picture-slot style="position:absolute;left:768px;top:79px;width:435px;height:640px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;clip-path:polygon(16% 0,100% 0,84% 100%,0 100%)">Photo</div>
+<div class="z" style="position:absolute;left:64px;top:46px;width:640px;height:628px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:20px;line-height:1.15;color:#ffffff;letter-spacing:6px;">SPECIAL BROADCAST</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:138px;line-height:1.12;color:#ffffff;white-space:nowrap">THE<br>DEBATE</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:33px;line-height:1.15;color:#ffffff;font-weight:800">[Topic of the night]</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:24px;line-height:1.45;color:#ffffff;font-weight:800">Live 20:00 · [Channel]</div>
+</div>`
+  },
+  {
+    id: "ep-104-we-are-hiring",
+    code: "104",
+    name: "We Are Hiring",
+    fullLabel: "104. We Are Hiring",
+    category: "Business & Sports",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#111318",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0;top:647px;width:1080px;height:703px;overflow:hidden">
+<div style="position:absolute;left:0;top:-647px">
+<div style="position:absolute;left:57px;top:652px;width:93px;height:1350px;box-sizing:border-box;background:#ffb300;opacity:.55"></div>
+<div style="position:absolute;left:182px;top:715px;width:93px;height:1350px;box-sizing:border-box;background:#2f6bff;opacity:.55"></div>
+<div style="position:absolute;left:306px;top:778px;width:93px;height:1350px;box-sizing:border-box;background:#ffb300;opacity:.55"></div>
+<div style="position:absolute;left:430px;top:652px;width:93px;height:1350px;box-sizing:border-box;background:#2f6bff;opacity:.55"></div>
+<div style="position:absolute;left:555px;top:715px;width:93px;height:1350px;box-sizing:border-box;background:#ffb300;opacity:.55"></div>
+<div style="position:absolute;left:679px;top:778px;width:93px;height:1350px;box-sizing:border-box;background:#2f6bff;opacity:.55"></div>
+<div style="position:absolute;left:803px;top:652px;width:93px;height:1350px;box-sizing:border-box;background:#ffb300;opacity:.55"></div>
+<div style="position:absolute;left:928px;top:715px;width:93px;height:1350px;box-sizing:border-box;background:#2f6bff;opacity:.55"></div>
+</div>
+</div>
+<div data-picture-slot style="position:absolute;left:151px;top:652px;width:777px;height:528px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div style="position:absolute;left:0px;top:1180px;width:1080px;height:170px;box-sizing:border-box;background:#111318;"></div>
+<div class="z" style="position:absolute;left:80px;top:60px;width:920px;height:562px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#2f6bff;letter-spacing:6px;">JOIN OUR TEAM</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:175px;line-height:1.12;color:#ffffff;white-space:nowrap">WE ARE<br>HIRING</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:50px;line-height:1.15;color:#2f6bff;font-weight:800">[Job title]</div>
+</div>
+<div class="z" style="position:absolute;left:80px;top:1190px;width:920px;height:150px;display:flex;flex-direction:column;justify-content:center">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:36px;line-height:1.45;color:#ffffff;font-weight:800">Apply by [date]<br>[Email or link]</div>
+</div>`
+  },
+  {
+    id: "ep-105-tourism-banner",
+    code: "105",
+    name: "Tourism Banner",
+    fullLabel: "105. Tourism Banner",
+    category: "Celebrations",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 600,
+    background: "#007a8c",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1282px;top:-178px;width:815px;height:815px;box-sizing:border-box;background:#ffb000;border-radius:50%"></div>
+<div style="position:absolute;left:956px;top:192px;width:570px;height:570px;box-sizing:border-box;background:#ff5c6c;border-radius:50%"></div>
+<div data-picture-slot style="position:absolute;left:1152px;top:66px;width:652px;height:534px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:326px 326px 0 0">Photo</div>
+<div class="z" style="position:absolute;left:64px;top:43px;width:960px;height:514px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:18px;line-height:1.15;color:#ffb000;letter-spacing:6px;">VISIT [REGION]</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:113px;line-height:1.12;color:#ffffff;white-space:nowrap">GO<br>EXPLORE</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:31px;line-height:1.15;color:#ffb000;font-weight:800">Weekend packages</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:22px;line-height:1.45;color:#ffffff;font-weight:800">From R[000] · [Website]</div>
+</div>`
+  },
+  {
+    id: "ep-106-matric-results",
+    code: "106",
+    name: "Matric Results",
+    fullLabel: "106. Matric Results",
+    category: "Community & Faith",
+    formatLabel: "1:1",
+    width: 1080,
+    height: 1080,
+    background: "#4b0f1f",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0;top:543px;width:1080px;height:537px;overflow:hidden">
+<div style="position:absolute;left:0;top:-543px">
+<div style="position:absolute;left:228px;top:-100px;width:432px;height:1280px;box-sizing:border-box;background:#e8b54a;transform:skewX(-16deg)"></div>
+<div style="position:absolute;left:733px;top:-100px;width:50px;height:1280px;box-sizing:border-box;background:#ffffff;transform:skewX(-16deg)"></div>
+</div>
+</div>
+<div data-picture-slot style="position:absolute;left:151px;top:548px;width:777px;height:362px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;">Photo</div>
+<div style="position:absolute;left:0px;top:910px;width:1080px;height:170px;box-sizing:border-box;background:#4b0f1f;"></div>
+<div class="z" style="position:absolute;left:80px;top:60px;width:920px;height:458px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#e8b54a;letter-spacing:6px;">[SCHOOL NAME]</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:129px;line-height:1.12;color:#ffffff;white-space:nowrap">CLASS OF<br>2026</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:50px;line-height:1.15;color:#e8b54a;font-weight:800">[00]% pass rate</div>
+</div>
+<div class="z" style="position:absolute;left:80px;top:920px;width:920px;height:150px;display:flex;flex-direction:column;justify-content:center">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:36px;line-height:1.45;color:#ffffff;font-weight:800">Well done, learners</div>
+</div>`
+  },
+  {
+    id: "ep-107-motor-racing",
+    code: "107",
+    name: "Motor Racing",
+    fullLabel: "107. Motor Racing",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1920,
+    height: 1080,
+    background: "#0b0b0b",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:1230px;top:88px;width:652px;height:991px;box-sizing:border-box;background:#ff2b1f;clip-path:polygon(16% 0,100% 0,84% 100%,0 100%)"></div>
+<div data-picture-slot style="position:absolute;left:1152px;top:118px;width:652px;height:961px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;clip-path:polygon(16% 0,100% 0,84% 100%,0 100%)">Photo</div>
+<div class="z" style="position:absolute;left:80px;top:70px;width:960px;height:940px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#ffffff;letter-spacing:6px;">ROUND [00]</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:206px;line-height:1.12;color:#ffffff;white-space:nowrap">RACE<br>DAY</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:50px;line-height:1.15;color:#ffffff;font-weight:800">Lights out at 14:00</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:36px;line-height:1.45;color:#ffffff;font-weight:800">6 November · [Raceway]<br>Tickets R[000]</div>
+</div>`
+  },
+  {
+    id: "ep-108-charity-run",
+    code: "108",
+    name: "Charity Run",
+    fullLabel: "108. Charity Run",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#2435c9",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0;top:812px;width:1080px;height:1108px;overflow:hidden">
+<div style="position:absolute;left:0;top:-812px">
+<div style="position:absolute;left:306px;top:525px;width:971px;height:971px;box-sizing:border-box;background:#ff4fa0;border-radius:50%"></div>
+<div style="position:absolute;left:-82px;top:1434px;width:679px;height:679px;box-sizing:border-box;background:#3fe0c5;border-radius:50%"></div>
+</div>
+</div>
+<div data-picture-slot style="position:absolute;left:151px;top:817px;width:777px;height:933px;background:linear-gradient(#8a91a5,#343a4c);display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:388px 388px 0 0">Photo</div>
+<div style="position:absolute;left:0px;top:1750px;width:1080px;height:170px;box-sizing:border-box;background:#2435c9;"></div>
+<div class="z" style="position:absolute;left:80px;top:60px;width:920px;height:727px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:30px;line-height:1.15;color:#ff4fa0;letter-spacing:6px;">RUN FOR [CAUSE]</div>
+<div class="x" style="font-family:'Anton',sans-serif;font-size:249px;line-height:1.12;color:#ffffff;white-space:nowrap">EVERY<br>STEP</div>
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:50px;line-height:1.15;color:#ff4fa0;font-weight:800">5 km and 10 km</div>
+</div>
+<div class="z" style="position:absolute;left:80px;top:1760px;width:920px;height:150px;display:flex;flex-direction:column;justify-content:center">
+<div class="x" style="font-family:'Archivo',sans-serif;font-size:36px;line-height:1.45;color:#ffffff;font-weight:800">13 November · 07:00<br>[Start point] · R[00]</div>
+</div>`
   }
 ];
 
