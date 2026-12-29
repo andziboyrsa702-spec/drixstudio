@@ -48,6 +48,58 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof Send }> = [
   { id: "accounts", label: "Accounts", icon: Link2 }
 ];
 
+const ZIP_CRC_TABLE = new Uint32Array(256).map((_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+
+async function buildStoredZip(entries: Array<[string, Blob | string]>): Promise<Blob> {
+  const out: BlobPart[] = [];
+  const dir: BlobPart[] = [];
+  let offset = 0;
+  const enc = new TextEncoder();
+  for (const [name, data] of entries) {
+    const bytes = new Uint8Array(await new Blob([data]).arrayBuffer());
+    const nameBytes = enc.encode(name);
+    let crc = ~0;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = ZIP_CRC_TABLE[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
+    }
+    crc = ~crc >>> 0;
+    const header = new DataView(new ArrayBuffer(30));
+    header.setUint32(0, 0x04034b50, true);
+    header.setUint16(4, 20, true);
+    header.setUint16(6, 0x800, true);
+    header.setUint32(14, crc, true);
+    header.setUint32(18, bytes.length, true);
+    header.setUint32(22, bytes.length, true);
+    header.setUint16(26, nameBytes.length, true);
+    out.push(header.buffer, nameBytes, bytes);
+
+    const central = new DataView(new ArrayBuffer(46));
+    central.setUint32(0, 0x02014b50, true);
+    central.setUint16(4, 20, true);
+    central.setUint16(6, 20, true);
+    central.setUint16(8, 0x800, true);
+    central.setUint32(16, crc, true);
+    central.setUint32(20, bytes.length, true);
+    central.setUint32(24, bytes.length, true);
+    central.setUint16(28, nameBytes.length, true);
+    central.setUint32(42, offset, true);
+    dir.push(central.buffer, nameBytes);
+    offset += 30 + nameBytes.length + bytes.length;
+  }
+  const dirLen = dir.reduce((sum, part) => sum + (part instanceof ArrayBuffer ? part.byteLength : (part as Uint8Array).byteLength), 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, entries.length, true);
+  end.setUint16(10, entries.length, true);
+  end.setUint32(12, dirLen, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...out, ...dir, end.buffer], { type: "application/zip" });
+}
+
 export function PublishingClient({
   exportsList
 }: {
@@ -56,6 +108,7 @@ export function PublishingClient({
   const [tab, setTab] = useState<Tab>("publish");
   const [selectedExportId, setSelectedExportId] = useState(exportsList[0]?.id ?? "");
   const [platform, setPlatform] = useState<PublishingPlatformId>("youtube");
+  const [selectedPlatforms, setSelectedPlatforms] = useState<PublishingPlatformId[]>(["youtube"]);
   const [title, setTitle] = useState(exportsList[0]?.projectName ?? "");
   const [description, setDescription] = useState("");
   const [hashtags, setHashtags] = useState("#production #release");
@@ -112,7 +165,7 @@ export function PublishingClient({
   const withinLimits = !titleOver && !descOver && validation.valid;
   const readinessChecks: Array<[boolean, string]> = [
     [Boolean(selectedExport || localMediaFile), "Master export selected"],
-    [Boolean(platform), "At least one platform"],
+    [selectedPlatforms.length > 0, "At least one platform"],
     [title.trim().length >= 10, "Title of 10 characters or more"],
     [description.trim().length >= 60, "Description of 60 characters or more"],
     [tagMatches.length >= 2, "Two or more hashtags"],
@@ -157,7 +210,7 @@ export function PublishingClient({
           platform
         })
       });
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => ({}))) as {
         suggestion?: { title: string; description: string; hashtags: string; chapters: string };
       };
       if (json.suggestion) {
@@ -166,10 +219,20 @@ export function PublishingClient({
         setHashtags(json.suggestion.hashtags);
         if (json.suggestion.chapters) setChapters(json.suggestion.chapters);
         setPublishMessage("Prepared suggested release details. Review before publishing.");
+        return;
       }
+    } catch {
+      // fall through to smart client-side fallback
     } finally {
       setPreparing(false);
     }
+    const base = (title.trim() || selectedExport?.projectName || localMediaFile?.name.replace(/\.\w+$/, "").replace(/[_-]+/g, " ") || "New Release")
+      .replace(/\b\p{Ll}/gu, (c) => c.toUpperCase());
+    if (!title.trim()) setTitle(base.slice(0, 100));
+    if (!description.trim()) setDescription(`${base}\n\nWatch the full video, share it with someone who needs it, and subscribe for the next release.`);
+    const words = base.toLowerCase().match(/\p{L}{4,}/gu) ?? [];
+    setHashtags([...new Set([...tagMatches, ...words.slice(0, 3).map((w) => `#${w}`), "#production", "#release"])].slice(0, 8).join(" "));
+    setPublishMessage("Filled release details from your title and file name. Edit before publishing.");
   }
 
   async function submitRelease() {
@@ -301,11 +364,21 @@ export function PublishingClient({
             <input
               ref={(el) => { localFileInputRef.current = el; }}
               type="file"
-              accept="video/*"
+              accept="video/*,image/*"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
+                if (file.type.startsWith("image/")) {
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    if (typeof reader.result === "string") setThumbnailDataUrl(reader.result);
+                  };
+                  reader.readAsDataURL(file);
+                  setPublishMessage(`Attached thumbnail: ${file.name}`);
+                  e.target.value = "";
+                  return;
+                }
                 const url = URL.createObjectURL(file);
                 setLocalMediaFile({ name: file.name, url, sizeBytes: file.size });
                 if (!title.trim()) setTitle(file.name.replace(/\.\w+$/, "").replace(/[_-]+/g, " "));
@@ -383,15 +456,26 @@ export function PublishingClient({
               </button>
             </div>
 
-            {/* 7 Platform Pill Selector */}
+            {/* 7 Platform Multi-Select Pill Selector */}
             <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
               {PUBLISHING_PLATFORM_LIST.map((p) => {
-                const selected = platform === p.id;
+                const selected = selectedPlatforms.includes(p.id);
                 return (
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setPlatform(p.id)}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setSelectedPlatforms((prev) => {
+                        if (prev.includes(p.id)) {
+                          const next = prev.filter((id) => id !== p.id);
+                          if (platform === p.id && next.length > 0) setPlatform(next[0]);
+                          return next.length > 0 ? next : prev;
+                        }
+                        setPlatform(p.id);
+                        return [...prev, p.id];
+                      });
+                    }}
                     title={p.statusSummary}
                     className={`flex flex-col items-center justify-center rounded-[15px] border px-1 py-2.5 text-center transition cursor-pointer ${
                       selected
@@ -553,17 +637,31 @@ export function PublishingClient({
               <button
                 type="button"
                 onClick={() => {
-                  const blob = new Blob([buildMetadataKit()], { type: "text/plain;charset=utf-8" });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = `${(title || "release").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-release-kit.txt`;
-                  a.click();
-                  URL.revokeObjectURL(url);
+                  void (async () => {
+                    const kitBody = selectedPlatforms
+                      .map((pid) => {
+                        const meta = PUBLISHING_PLATFORM_LIST.find((m) => m.id === pid);
+                        return `=== ${(meta?.name ?? pid).toUpperCase()} ===\n${title ? `Title: ${title}\n\n` : ""}${fullPreviewDesc}`;
+                      })
+                      .join("\n\n") + `\n\nVisibility: ${visibility}\nScheduled: ${scheduleAt || "Immediate"}\n`;
+                    const entries: Array<[string, Blob | string]> = [["release-details.txt", kitBody]];
+                    if (thumbnailDataUrl) {
+                      const thumbBlob = await fetch(thumbnailDataUrl).then((r) => r.blob());
+                      entries.push(["thumbnail.png", thumbBlob]);
+                    }
+                    const zipBlob = await buildStoredZip(entries);
+                    const url = URL.createObjectURL(zipBlob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `${(title || "release").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-release-kit.zip`;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                    setPublishMessage("Downloaded release kit (.zip).");
+                  })();
                 }}
                 className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.06] px-4 text-[12px] font-medium text-[#fbf9fc] hover:bg-white/[0.12] cursor-pointer"
               >
-                <Download className="h-3.5 w-3.5" /> Release kit
+                <Download className="h-3.5 w-3.5" /> Release kit (.zip)
               </button>
               <button
                 type="button"
@@ -691,7 +789,15 @@ export function PublishingClient({
         </div>
       )}
 
-      {tab === "schedule" && <PublishingCalendarPanel />}
+      {tab === "schedule" && (
+        <PublishingCalendarPanel
+          onScheduleDate={(isoDateTimeLocal) => {
+            setScheduleAt(isoDateTimeLocal);
+            setTab("publish");
+            setPublishMessage(`Schedule date set to ${isoDateTimeLocal.replace("T", " ")} — finish details and save to queue.`);
+          }}
+        />
+      )}
       {tab === "thumbnails" && (
         <ThumbnailStudio
           videoUrl={selectedExport?.downloadUrl ?? null}

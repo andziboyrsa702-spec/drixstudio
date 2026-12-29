@@ -426,7 +426,7 @@ export function AudioStudioClient({
   const [gridSnap, setGridSnap] = useState(true);
   const [timelineTool, setTimelineTool] = useState<"select" | "cut">("select");
   const [cutPreview, setCutPreview] = useState<{ clipId: string; pct: number; timeSec: number } | null>(null);
-  const [dragHint, setDragHint] = useState<string | null>(null);
+  const dragTooltipRef = useRef<HTMLDivElement | null>(null);
   const [undoStack, setUndoStack] = useState<DawTrack[][]>([]);
   const [redoStack, setRedoStack] = useState<DawTrack[][]>([]);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; trackId: string | null; timeSec?: number } | null>(null);
@@ -445,6 +445,10 @@ export function AudioStudioClient({
     origTrimEnd: number;
     origFadeIn: number;
     origFadeOut: number;
+    pendingPatch: Partial<DawTrack> | null;
+    clipEl: HTMLElement | null;
+    dotEl: HTMLElement | null;
+    bufferDuration: number;
     beforeTracks: DawTrack[];
     moved: boolean;
   } | null>(null);
@@ -3590,7 +3594,18 @@ export function AudioStudioClient({
                           const fadeInPct = Math.min(48, (clip.fadeInSec / clipLen) * 100);
                           const fadeOutPct = Math.min(48, (clip.fadeOutSec / clipLen) * 100);
                           const clipSelected = clip.id === activeTrack?.id;
-                          const isDraggingThis = clipDragRef.current?.id === clip.id;
+
+                          const showTooltip = (text: string, clientX: number, clientY: number) => {
+                            const tip = dragTooltipRef.current;
+                            if (!tip) return;
+                            tip.textContent = text;
+                            tip.style.display = "block";
+                            tip.style.transform = `translate3d(${Math.round(clientX + 12)}px, ${Math.round(clientY - 28)}px, 0)`;
+                          };
+                          const hideTooltip = () => {
+                            const tip = dragTooltipRef.current;
+                            if (tip) tip.style.display = "none";
+                          };
 
                           const beginClipDrag = (
                             mode: "move" | "trimL" | "trimR" | "fadeIn" | "fadeOut",
@@ -3599,7 +3614,6 @@ export function AudioStudioClient({
                             if (e.button !== 0) return;
                             e.stopPropagation();
                             e.preventDefault();
-                            setActiveTrackId(clip.id);
 
                             if (timelineTool === "cut" && mode === "move") {
                               const rect = e.currentTarget.getBoundingClientRect();
@@ -3617,6 +3631,8 @@ export function AudioStudioClient({
 
                             const lane = e.currentTarget.closest("[data-lane]") as HTMLElement | null;
                             const laneWidth = lane?.getBoundingClientRect().width || 800;
+                            const clipEl = e.currentTarget.closest("[data-clip]") as HTMLElement | null;
+                            const dotEl = mode === "fadeIn" || mode === "fadeOut" ? e.currentTarget : null;
                             clipDragRef.current = {
                               id: clip.id,
                               mode,
@@ -3628,9 +3644,18 @@ export function AudioStudioClient({
                               origTrimEnd: clip.trimEnd,
                               origFadeIn: clip.fadeInSec,
                               origFadeOut: clip.fadeOutSec,
+                              pendingPatch: null,
+                              clipEl,
+                              dotEl,
+                              bufferDuration: clip.buffer.duration,
                               beforeTracks: tracks,
                               moved: false
                             };
+                            if (clipEl && mode === "move") {
+                              clipEl.style.willChange = "transform";
+                              clipEl.style.zIndex = "25";
+                              clipEl.style.opacity = "0.94";
+                            }
                             e.currentTarget.setPointerCapture(e.pointerId);
                           };
 
@@ -3647,43 +3672,74 @@ export function AudioStudioClient({
                             const dx = e.clientX - d.startX;
                             if (Math.abs(dx) > 2) d.moved = true;
                             if (!d.moved) return;
+
                             const dt = (dx / Math.max(1, d.laneWidth)) * d.origTimelineDuration;
                             const beatSnap = barDurationSec / 16;
                             const snapFn = (v: number) => (gridSnap ? Math.round(v / beatSnap) * beatSnap : v);
+                            const origLen = Math.max(0.05, d.origTrimEnd - d.origTrimStart);
+
                             if (d.mode === "move") {
                               const nextOffset = Math.max(0, snapFn(d.origOffset + dt));
-                              updateTrack(clip.id, { offset: nextOffset });
-                              setDragHint(`Move · ${formatTimeMs(nextOffset)}`);
+                              const visualDx = ((nextOffset - d.origOffset) / d.origTimelineDuration) * d.laneWidth;
+                              if (d.clipEl) d.clipEl.style.transform = `translate3d(${visualDx}px, 0, 0)`;
+                              d.pendingPatch = { offset: nextOffset };
+                              showTooltip(`Move · ${formatTimeMs(nextOffset)}`, e.clientX, e.clientY);
                             } else if (d.mode === "trimL") {
                               const maxShift = d.origTrimEnd - d.origTrimStart - 0.1;
                               const shift = Math.max(-Math.min(d.origTrimStart, d.origOffset), Math.min(maxShift, snapFn(dt)));
                               const nextOffset = d.origOffset + shift;
                               const nextStart = d.origTrimStart + shift;
-                              updateTrack(clip.id, { offset: nextOffset, trimStart: nextStart });
-                              setDragHint(`Trim L · ${formatTimeMs(nextOffset)}`);
+                              const nextLen = d.origTrimEnd - nextStart;
+                              if (d.clipEl) {
+                                d.clipEl.style.left = `${(nextOffset / d.origTimelineDuration) * 100}%`;
+                                d.clipEl.style.width = `${Math.max(0.8, (nextLen / d.origTimelineDuration) * 100)}%`;
+                              }
+                              d.pendingPatch = { offset: nextOffset, trimStart: nextStart };
+                              showTooltip(`Trim L · ${formatTimeMs(nextOffset)}`, e.clientX, e.clientY);
                             } else if (d.mode === "trimR") {
-                              const nextEnd = Math.max(d.origTrimStart + 0.1, Math.min(clip.buffer.duration, snapFn(d.origTrimEnd + dt)));
-                              updateTrack(clip.id, { trimEnd: nextEnd });
-                              setDragHint(`Length · ${formatTimeMs(nextEnd - clip.trimStart)}`);
+                              const nextEnd = Math.max(d.origTrimStart + 0.1, Math.min(d.bufferDuration, snapFn(d.origTrimEnd + dt)));
+                              const nextLen = nextEnd - d.origTrimStart;
+                              if (d.clipEl) {
+                                d.clipEl.style.width = `${Math.max(0.8, (nextLen / d.origTimelineDuration) * 100)}%`;
+                              }
+                              d.pendingPatch = { trimEnd: nextEnd };
+                              showTooltip(`Length · ${formatTimeMs(nextLen)}`, e.clientX, e.clientY);
                             } else if (d.mode === "fadeIn") {
-                              const nextFade = Math.max(0, Math.min(clipLen - d.origFadeOut, d.origFadeIn + dt));
-                              updateTrack(clip.id, { fadeInSec: nextFade });
-                              setDragHint(`Fade In · ${nextFade.toFixed(2)}s`);
+                              const nextFade = Math.max(0, Math.min(origLen - d.origFadeOut, d.origFadeIn + dt));
+                              if (d.dotEl) {
+                                d.dotEl.style.left = `calc(${Math.min(48, (nextFade / origLen) * 100)}% + 5px)`;
+                              }
+                              d.pendingPatch = { fadeInSec: nextFade };
+                              showTooltip(`Fade In · ${nextFade.toFixed(2)}s`, e.clientX, e.clientY);
                             } else if (d.mode === "fadeOut") {
-                              const nextFade = Math.max(0, Math.min(clipLen - d.origFadeIn, d.origFadeOut - dt));
-                              updateTrack(clip.id, { fadeOutSec: nextFade });
-                              setDragHint(`Fade Out · ${nextFade.toFixed(2)}s`);
+                              const nextFade = Math.max(0, Math.min(origLen - d.origFadeIn, d.origFadeOut - dt));
+                              if (d.dotEl) {
+                                d.dotEl.style.right = `calc(${Math.min(48, (nextFade / origLen) * 100)}% + 5px)`;
+                              }
+                              d.pendingPatch = { fadeOutSec: nextFade };
+                              showTooltip(`Fade Out · ${nextFade.toFixed(2)}s`, e.clientX, e.clientY);
                             }
                           };
 
                           const endClipDrag = (e: React.PointerEvent<HTMLElement>) => {
                             const d = clipDragRef.current;
-                            if (d && d.moved) {
-                              setUndoStack(u => [...u.slice(-29), d.beforeTracks]);
-                              setRedoStack([]);
+                            hideTooltip();
+                            if (d) {
+                              if (d.clipEl) {
+                                d.clipEl.style.transform = "";
+                                d.clipEl.style.willChange = "";
+                                d.clipEl.style.zIndex = "";
+                                d.clipEl.style.opacity = "";
+                              }
+                              if (d.moved && d.pendingPatch) {
+                                setUndoStack(u => [...u.slice(-29), d.beforeTracks]);
+                                setRedoStack([]);
+                                updateTrack(d.id, d.pendingPatch);
+                              } else {
+                                setActiveTrackId(d.id);
+                              }
                             }
                             clipDragRef.current = null;
-                            setDragHint(null);
                             if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
                           };
 
@@ -3751,13 +3807,6 @@ export function AudioStudioClient({
                                   <span className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-[#ff375f] px-1 font-mono text-[8.5px] font-bold text-white">
                                     {formatTimeMs(cutPreview.timeSec)}
                                   </span>
-                                </span>
-                              )}
-
-                              {/* Live floating drag hint pill */}
-                              {isDraggingThis && dragHint && (
-                                <span className="pointer-events-none absolute -top-5 left-1 z-40 whitespace-nowrap rounded bg-black/85 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white shadow ring-1 ring-white/20">
-                                  {dragHint}
                                 </span>
                               )}
 
@@ -5961,6 +6010,13 @@ export function AudioStudioClient({
           </button>
         </div>
       </footer>
+
+      {/* Zero-rerender GPU Drag Tooltip */}
+      <div
+        ref={dragTooltipRef}
+        style={{ display: "none", left: 0, top: 0 }}
+        className="pointer-events-none fixed z-[60] rounded bg-black/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-white shadow ring-1 ring-white/25"
+      />
 
       {/* Right-click Context Menu (Clip & Empty Lane — exact prototype EDIT actions) */}
       {contextMenu && (() => {

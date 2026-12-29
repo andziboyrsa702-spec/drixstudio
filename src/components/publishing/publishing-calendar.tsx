@@ -20,13 +20,21 @@ export type PublishingJobRecord = {
   created_at: string;
 };
 
-export function PublishingCalendarPanel() {
+export function PublishingCalendarPanel({
+  onScheduleDate
+}: {
+  onScheduleDate?: (isoDateTimeLocal: string) => void;
+}) {
   const [jobs, setJobs] = useState<PublishingJobRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [tableReady, setTableReady] = useState(true);
   const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const [statusMsg, setStatusMsg] = useState("");
   const [calMonth, setCalMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [draggedJobId, setDraggedJobId] = useState<string | null>(null);
+  const [dragOverDay, setDragOverDay] = useState<string | null>(null);
+  const [rescheduleId, setRescheduleId] = useState<string | null>(null);
+  const [rescheduleValue, setRescheduleValue] = useState("");
 
   function exportIcsReminders() {
     const scheduled = jobs.filter((j) => j.scheduled_for && j.status !== "published" && j.status !== "cancelled");
@@ -107,6 +115,26 @@ export function PublishingCalendarPanel() {
     attention: jobs.filter((j) => j.status === "failed" || j.status === "dead_letter").length
   };
 
+  async function moveJobToDay(jobId: string, dayIso: string) {
+    const existing = jobs.find((j) => j.id === jobId);
+    if (!existing) return;
+    const prevTime = existing.scheduled_for ? existing.scheduled_for.slice(11, 16) : "09:00";
+    const nextIso = new Date(`${dayIso}T${prevTime}:00`).toISOString();
+    setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, scheduled_for: nextIso } : j)));
+    const ok = await fetch("/api/publishing/jobs", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: jobId, action: "reschedule", scheduledFor: nextIso, timezone })
+    }).then((r) => r.ok);
+    if (ok) {
+      setStatusMsg(`Rescheduled "${existing.metadata?.title || existing.platform}" to ${dayIso} at ${prevTime}.`);
+      await loadJobs();
+    } else {
+      setStatusMsg("Could not reschedule job on server.");
+      await loadJobs();
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -170,33 +198,79 @@ export function PublishingCalendarPanel() {
             const k = isoDay(d);
             const isToday = k === todayIso;
             const otherMonth = d.getMonth() !== calM;
+            const isOver = dragOverDay === k;
             const dayJobs = jobs.filter((j) => j.scheduled_for && j.scheduled_for.startsWith(k));
             return (
               <div
                 key={k}
-                className={`min-h-[70px] min-w-0 rounded-[14px] border p-1.5 ${
-                  isToday
-                    ? "border-[#ff5468] bg-[#ff5468]/15"
-                    : "border-white/[0.06] bg-white/[0.03]"
+                onClick={() => {
+                  if (onScheduleDate) onScheduleDate(`${k}T09:00`);
+                }}
+                onDragOver={(e) => {
+                  if (!draggedJobId) return;
+                  e.preventDefault();
+                  if (dragOverDay !== k) setDragOverDay(k);
+                }}
+                onDragLeave={() => {
+                  if (dragOverDay === k) setDragOverDay(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOverDay(null);
+                  const id = draggedJobId || e.dataTransfer.getData("text/plain");
+                  setDraggedJobId(null);
+                  if (id) void moveJobToDay(id, k);
+                }}
+                title={onScheduleDate ? `Click to schedule a release on ${k} at 09:00` : undefined}
+                className={`min-h-[76px] min-w-0 rounded-[14px] border p-1.5 transition cursor-pointer ${
+                  isOver
+                    ? "border-white bg-[#ff5468]/30 ring-1 ring-white/60"
+                    : isToday
+                      ? "border-[#ff5468] bg-[#ff5468]/15"
+                      : "border-white/[0.06] bg-white/[0.03] hover:border-white/[0.18] hover:bg-white/[0.06]"
                 } ${otherMonth ? "opacity-35" : ""}`}
               >
-                <div className="text-[11px] font-semibold text-[#fbf9fc]">{d.getDate()}</div>
-                {dayJobs.slice(0, 2).map((j) => (
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[#fbf9fc]">
+                  <span>{d.getDate()}</span>
+                  {onScheduleDate && !otherMonth && (
+                    <span className="text-[10px] font-normal text-[#b3aab6]">+</span>
+                  )}
+                </div>
+                {dayJobs.slice(0, 3).map((j) => (
                   <div
                     key={j.id}
-                    className={`mt-1 truncate rounded-[7px] px-1.5 py-0.5 text-[9.5px] font-medium text-white ${
+                    draggable
+                    onDragStart={(e) => {
+                      e.stopPropagation();
+                      setDraggedJobId(j.id);
+                      e.dataTransfer.setData("text/plain", j.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedJobId(null);
+                      setDragOverDay(null);
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setRescheduleId(j.id);
+                      setRescheduleValue(j.scheduled_for ? j.scheduled_for.slice(0, 16) : `${k}T09:00`);
+                    }}
+                    title="Drag to another day to reschedule, or click to edit time"
+                    className={`mt-1 truncate rounded-[7px] px-1.5 py-0.5 text-[9.5px] font-medium text-white cursor-grab active:cursor-grabbing ${
                       j.status === "published"
                         ? "bg-[#34d373]/30 text-[#9bf0b8]"
-                        : "bg-gradient-to-b from-[#ff5468]/85 to-[#c4122f]/85"
+                        : "bg-gradient-to-b from-[#ff5468]/90 to-[#c4122f]/90"
                     }`}
                   >
-                    {j.metadata?.title || j.platform}
+                    {j.scheduled_for ? `${j.scheduled_for.slice(11, 16)} ` : ""}{j.metadata?.title || j.platform}
                   </div>
                 ))}
               </div>
             );
           })}
         </div>
+        <p className="text-[11px] text-[#b3aab6]">
+          Click any calendar day to schedule a new release there at 09:00. Drag a release pill to another day to reschedule it, or click a pill to change its time.
+        </p>
       </section>
 
       <section className="rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-2xl">
@@ -281,13 +355,25 @@ export function PublishingCalendarPanel() {
                     </button>
                   )}
                   {(job.status === "scheduled" || job.status === "queued") && (
-                    <button
-                      type="button"
-                      onClick={() => void updateJob(job.id, "cancel")}
-                      className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] px-2 text-[10px] text-[#a1a1aa] hover:text-white cursor-pointer"
-                    >
-                      <XCircle className="h-3 w-3" /> Cancel
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRescheduleId(rescheduleId === job.id ? null : job.id);
+                          setRescheduleValue(job.scheduled_for ? job.scheduled_for.slice(0, 16) : "");
+                        }}
+                        className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.12] bg-white/[0.06] px-2 text-[10px] text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+                      >
+                        Reschedule
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void updateJob(job.id, "cancel")}
+                        className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] px-2 text-[10px] text-[#a1a1aa] hover:text-white cursor-pointer"
+                      >
+                        <XCircle className="h-3 w-3" /> Cancel
+                      </button>
+                    </>
                   )}
                   {(job.status === "draft" || job.status === "cancelled" || job.status === "dead_letter") && (
                     <button
@@ -299,6 +385,34 @@ export function PublishingCalendarPanel() {
                     </button>
                   )}
                 </div>
+                {rescheduleId === job.id && (
+                  <div className="mt-2 flex w-full flex-wrap items-center gap-2 border-t border-white/[0.08] pt-2">
+                    <input
+                      type="datetime-local"
+                      value={rescheduleValue}
+                      onChange={(e) => setRescheduleValue(e.target.value)}
+                      className="h-8 rounded-[10px] border border-white/[0.14] bg-black/45 px-2.5 font-mono text-[11px] text-white outline-none [color-scheme:dark]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!rescheduleValue) return;
+                        void updateJob(job.id, "reschedule", new Date(rescheduleValue).toISOString());
+                        setRescheduleId(null);
+                      }}
+                      className="h-8 rounded-full bg-gradient-to-b from-[#ff5468] to-[#c4122f] px-3.5 text-[11px] font-semibold text-white cursor-pointer"
+                    >
+                      Save time
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRescheduleId(null)}
+                      className="h-8 rounded-full border border-white/[0.12] px-3 text-[11px] text-[#b3aab6] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

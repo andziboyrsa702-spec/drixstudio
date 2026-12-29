@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { drawOverviewWaveform, drawTimelineClipWaveform } from "@/lib/audio-waveform-cache";
 
-export function TimelineClipCanvas({
+export const TimelineClipCanvas = memo(function TimelineClipCanvas({
   buffer,
   waveColor,
   trimStart,
@@ -27,12 +27,14 @@ export function TimelineClipCanvas({
   useEffect(() => {
     const c = canvasRef.current;
     if (!c) return;
+    let rafId = 0;
 
     const paint = () => {
+      rafId = 0;
       const w = c.clientWidth;
       const h = c.clientHeight;
       if (w <= 0 || h <= 0) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       const pw = Math.max(1, Math.round(w * dpr));
       const ph = Math.max(1, Math.round(h * dpr));
       if (c.width !== pw || c.height !== ph) {
@@ -56,22 +58,30 @@ export function TimelineClipCanvas({
       });
     };
 
+    const schedulePaint = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(paint);
+    };
+
     paint();
-    const ro = new ResizeObserver(paint);
+    const ro = new ResizeObserver(schedulePaint);
     ro.observe(c);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [buffer, waveColor, trimStart, trimEnd, fadeInSec, fadeOutSec, clipGainDb, muted]);
 
   return (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none block h-[calc(100%-15px)] w-full"
+      className="pointer-events-none block h-[calc(100%-15px)] w-full will-change-transform"
     />
   );
-}
+});
 
-export function OverviewWaveformCanvas({
+export const OverviewWaveformCanvas = memo(function OverviewWaveformCanvas({
   tracks,
   duration
 }: {
@@ -91,12 +101,14 @@ export function OverviewWaveformCanvas({
   useEffect(() => {
     const c = canvasRef.current;
     if (!c) return;
+    let rafId = 0;
 
     const paint = () => {
+      rafId = 0;
       const w = c.clientWidth;
       const h = c.clientHeight;
       if (w <= 0 || h <= 0) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       const pw = Math.max(1, Math.round(w * dpr));
       const ph = Math.max(1, Math.round(h * dpr));
       if (c.width !== pw || c.height !== ph) {
@@ -108,11 +120,19 @@ export function OverviewWaveformCanvas({
       drawOverviewWaveform(ctx, { tracks, duration, width: w, height: h, dpr });
     };
 
+    const schedulePaint = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(paint);
+    };
+
     paint();
-    const ro = new ResizeObserver(paint);
+    const ro = new ResizeObserver(schedulePaint);
     ro.observe(c);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [tracks, duration]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full" />;
-}
+});
