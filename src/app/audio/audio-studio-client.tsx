@@ -581,6 +581,15 @@ export function AudioStudioClient({
   const micSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const micSilentGainRef = useRef<GainNode | null>(null);
   const micChunksRef = useRef<Array<{ left: Float32Array; right: Float32Array }>>([]);
+  const recordStartOffsetRef = useRef(0);
+  const recordStartWallRef = useRef(0);
+  const recordLaneKeyRef = useRef<string | null>(null);
+  const liveRecPeaksRef = useRef<Array<{ peak: number; rms: number; t: number }>>([]);
+  const liveRecCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const liveRecClipRef = useRef<HTMLDivElement | null>(null);
+  const liveRecRafRef = useRef(0);
+  const liveRecAutoStartedPlayRef = useRef(false);
+  const togglePlayRef = useRef<(() => Promise<void>) | null>(null);
   const dspWorkletContextRef = useRef<BaseAudioContext | null>(null);
   const dspWorkletLoadRef = useRef<Promise<boolean> | null>(null);
   const workletReadyRef = useRef(false);
@@ -982,12 +991,13 @@ export function AudioStudioClient({
   }, []);
 
   const appendBufferAsTrack = useCallback(
-    (name: string, buffer: AudioBuffer, group: TrackGroup = "Vocals", assetId?: string, localAudioKey?: string) => {
+    (name: string, buffer: AudioBuffer, group: TrackGroup = "Vocals", assetId?: string, localAudioKey?: string, offsetSec = 0, laneKey?: string) => {
       const id = crypto.randomUUID();
       const newTrack: DawTrack = {
         id,
         assetId,
         localAudioKey,
+        laneKey,
         name,
         group,
         buffer,
@@ -1000,7 +1010,7 @@ export function AudioStudioClient({
         frozen: false,
         trimStart: 0,
         trimEnd: buffer.duration,
-        offset: 0,
+        offset: Math.max(0, offsetSec),
         crossfadeSec: 0,
         peaks: computePeaks(buffer), clipGainDb: 0, fadeInSec: 0, fadeOutSec: 0
       };
@@ -1030,14 +1040,14 @@ export function AudioStudioClient({
     }
   }
 
-  async function appendPersistentLocalBuffer(name: string, buffer: AudioBuffer, group: TrackGroup, originalFile?: Blob) {
+  async function appendPersistentLocalBuffer(name: string, buffer: AudioBuffer, group: TrackGroup, originalFile?: Blob, offsetSec = 0, laneKey?: string) {
     const key = crypto.randomUUID();
     try {
       await saveLocalAudioBlob(key, originalFile ?? audioBufferToPcmWav(buffer));
-      appendBufferAsTrack(name, buffer, group, undefined, key);
+      appendBufferAsTrack(name, buffer, group, undefined, key, offsetSec, laneKey);
       setStatus(`Imported "${name}" and saved its PCM source in this workstation's local audio library.`);
     } catch (err) {
-      appendBufferAsTrack(name, buffer, group);
+      appendBufferAsTrack(name, buffer, group, undefined, undefined, offsetSec, laneKey);
       setStatus(`Imported "${name}", but browser storage could not preserve its source: ${err instanceof Error ? err.message : "Storage unavailable"}`);
     }
   }
@@ -1091,6 +1101,12 @@ export function AudioStudioClient({
 
   async function handleToggleMicRecording() {
     if (recordingMic) {
+      if (liveRecRafRef.current) cancelAnimationFrame(liveRecRafRef.current);
+      liveRecRafRef.current = 0;
+      if (liveRecAutoStartedPlayRef.current) {
+        liveRecAutoStartedPlayRef.current = false;
+        stopPlayback();
+      }
       const node = micRecorderRef.current;
       const source = micSourceRef.current;
       const context = micContextRef.current;
@@ -1105,6 +1121,11 @@ export function AudioStudioClient({
       micStreamRef.current = null;
       if (recTimerRef.current) clearInterval(recTimerRef.current);
       setRecordingMic(false);
+
+      const punchInOffset = recordStartOffsetRef.current;
+      const targetLaneKey = recordLaneKeyRef.current ?? undefined;
+      liveRecPeaksRef.current = [];
+      recordLaneKeyRef.current = null;
 
       const sampleRate = context?.sampleRate ?? 48000;
       const chunks = micChunksRef.current;
@@ -1122,8 +1143,15 @@ export function AudioStudioClient({
         const wav = encodeWavWithFormat([left, right], sampleRate, 24);
         try {
           const decoded = await getAudioContext().decodeAudioData(wav.slice(0));
-          await appendPersistentLocalBuffer(`Vocal Take ${tracks.length + 1}`, decoded, "Vocals");
-          setStatus(`Recorded lossless ${sampleRate} Hz / 24-bit PCM vocal take and preserved it in the local audio library.`);
+          await appendPersistentLocalBuffer(
+            `Vocal Take ${tracks.length + 1}`,
+            decoded,
+            "Vocals",
+            undefined,
+            punchInOffset,
+            targetLaneKey
+          );
+          setStatus(`Recorded ${formatDuration(decoded.duration)} take at ${formatTimeMs(punchInOffset)} (${sampleRate} Hz / 24-bit PCM).`);
         } catch (err) {
           setStatus(`Could not decode the recorded PCM take: ${err instanceof Error ? err.message : "Decode error"}`);
         }
@@ -1132,43 +1160,89 @@ export function AudioStudioClient({
       micContextRef.current = null;
       return;
     }
+
+    const punchInSec = Math.max(0, playhead);
+    recordStartOffsetRef.current = punchInSec;
+    const armedId = Object.keys(armedTrackIds).find(id => armedTrackIds[id]);
+    const armedTrack = armedId ? tracks.find(t => t.id === armedId) : undefined;
+    recordLaneKeyRef.current = armedTrack ? (armedTrack.laneKey ?? armedTrack.id) : null;
+    liveRecPeaksRef.current = [];
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }
-      });
-      micStreamRef.current = stream;
+      // Open mic + dedicated 48 kHz recording context in parallel for immediate punch-in
       const context = new AudioContext({ sampleRate: 48000 });
       micContextRef.current = context;
-      const loaded = await ensureAudioWorklet(context);
+      const [stream, loaded] = await Promise.all([
+        navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }
+        }),
+        ensureAudioWorklet(context)
+      ]);
       if (!loaded) throw new Error("This browser does not support the DRIX PCM recording worklet.");
       await context.resume();
+
+      micStreamRef.current = stream;
       const source = context.createMediaStreamSource(stream);
       micSourceRef.current = source;
       const recorder = new AudioWorkletNode(context, "drix-pcm-recorder", {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2
       });
       const silent = context.createGain();
-      micRecorderRef.current = recorder;
-      micSilentGainRef.current = silent;
       silent.gain.value = 0;
-      micStreamRef.current = stream;
-      micContextRef.current = context;
-      micSourceRef.current = source;
       micRecorderRef.current = recorder;
       micSilentGainRef.current = silent;
       micChunksRef.current = [];
+
+      const recStartMs = performance.now();
+      recordStartWallRef.current = recStartMs;
+
+      // Accumulate live peak + RMS values on every PCM chunk (zero React re-renders!)
+      let accPeak = 0;
+      let accSq = 0;
+      let accN = 0;
+      const bucketSamples = Math.max(512, Math.floor((context.sampleRate || 48000) * 0.03)); // ~30ms columns
       recorder.port.onmessage = event => {
         const data = event.data as { left?: Float32Array; right?: Float32Array };
-        if (data.left && data.right) micChunksRef.current.push({ left: data.left, right: data.right });
+        if (!data.left || !data.right) return;
+        micChunksRef.current.push({ left: data.left, right: data.right });
+        const L = data.left;
+        const R = data.right;
+        for (let i = 0; i < L.length; i++) {
+          const s = Math.max(Math.abs(L[i]), Math.abs(R[i]));
+          if (s > accPeak) accPeak = s;
+          accSq += s * s;
+          accN += 1;
+          if (accN >= bucketSamples) {
+            liveRecPeaksRef.current.push({
+              peak: Math.min(1, accPeak),
+              rms: Math.min(1, Math.sqrt(accSq / accN)),
+              t: (performance.now() - recStartMs) / 1000
+            });
+            accPeak = 0;
+            accSq = 0;
+            accN = 0;
+          }
+        }
       };
+
       source.connect(recorder);
       recorder.connect(silent);
       silent.connect(context.destination);
+
       setRecSeconds(0);
       setRecordingMic(true);
-      setStatus("Recording uncompressed stereo PCM from the selected microphone input…");
+      setStatus(`Recording live at ${formatTimeMs(punchInSec)} (uncompressed stereo PCM)…`);
       recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
+
+      // Immediately roll backing tracks from the current playhead if not already playing
+      if (tracks.length > 0 && !playing && togglePlayRef.current) {
+        liveRecAutoStartedPlayRef.current = true;
+        void togglePlayRef.current();
+      } else {
+        liveRecAutoStartedPlayRef.current = false;
+      }
     } catch (err) {
+      if (liveRecRafRef.current) cancelAnimationFrame(liveRecRafRef.current);
       try {
         micSourceRef.current?.disconnect();
         micRecorderRef.current?.disconnect();
@@ -1183,6 +1257,7 @@ export function AudioStudioClient({
       micRecorderRef.current = null;
       micSilentGainRef.current = null;
       micChunksRef.current = [];
+      liveRecPeaksRef.current = [];
       setStatus(`Microphone recording failed: ${err instanceof Error ? err.message : "Permission denied"}`);
     }
   }
@@ -1981,6 +2056,88 @@ export function AudioStudioClient({
     dynamicEq,
     fxRack
   ]);
+
+  useEffect(() => {
+    togglePlayRef.current = handleTogglePlay;
+  }, [handleTogglePlay]);
+
+  // 60 FPS zero-lag live recording waveform pickup (draws directly on canvas — zero React re-renders)
+  useEffect(() => {
+    if (!recordingMic) return;
+    let cancelled = false;
+    const drawLive = () => {
+      if (cancelled) return;
+      const elapsed = Math.max(0.05, (performance.now() - recordStartWallRef.current) / 1000);
+      const startSec = recordStartOffsetRef.current;
+      const dur = Math.max(0.1, timelineDuration);
+      const clipEl = liveRecClipRef.current;
+      const canvas = liveRecCanvasRef.current;
+
+      if (!liveRecAutoStartedPlayRef.current && !playing) {
+        setPlayhead(startSec + elapsed);
+      }
+
+      if (clipEl) {
+        const leftPct = Math.max(0, Math.min(99.5, (startSec / dur) * 100));
+        const widthPct = Math.max(0.4, Math.min(100 - leftPct, (elapsed / dur) * 100));
+        clipEl.style.left = `${leftPct}%`;
+        clipEl.style.width = `${widthPct}%`;
+      }
+
+      if (canvas) {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        if (w > 1 && h > 4) {
+          const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+          const pw = Math.max(1, Math.round(w * dpr));
+          const ph = Math.max(1, Math.round(h * dpr));
+          if (canvas.width !== pw || canvas.height !== ph) {
+            canvas.width = pw;
+            canvas.height = ph;
+          }
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+            const mid = h / 2;
+            const amp = h / 2 - 2;
+            ctx.fillStyle = "rgba(255,255,255,0.18)";
+            ctx.fillRect(0, mid, w, 0.75);
+
+            const samples = liveRecPeaksRef.current;
+            const count = samples.length;
+            if (count > 0) {
+              const barW = Math.max(1.2, w / Math.max(1, count));
+              // Outer crimson peak envelope
+              ctx.fillStyle = "#ff6b81";
+              for (let i = 0; i < count; i++) {
+                const s = samples[i];
+                const x = (s.t / elapsed) * w;
+                const bh = Math.max(1.2, s.peak * amp * 2);
+                ctx.fillRect(x, mid - bh / 2, barW, bh);
+              }
+              // Bright white RMS inner core
+              ctx.fillStyle = "rgba(255,255,255,0.75)";
+              for (let i = 0; i < count; i++) {
+                const s = samples[i];
+                const x = (s.t / elapsed) * w;
+                const rh = s.rms * amp * 2;
+                if (rh > 1.2) ctx.fillRect(x, mid - rh / 2, barW, rh);
+              }
+            }
+          }
+        }
+      }
+
+      liveRecRafRef.current = requestAnimationFrame(drawLive);
+    };
+    liveRecRafRef.current = requestAnimationFrame(drawLive);
+    return () => {
+      cancelled = true;
+      if (liveRecRafRef.current) cancelAnimationFrame(liveRecRafRef.current);
+      liveRecRafRef.current = 0;
+    };
+  }, [recordingMic, timelineDuration, playing]);
 
   // A seek during playback must rebuild the one-shot AudioBufferSourceNodes at the
   // requested timeline offset. Updating React playhead state alone only moved the UI.
@@ -3874,6 +4031,25 @@ export function AudioStudioClient({
                             )}
                           </div>
                         )}
+                        {recordingMic && (() => {
+                          const targetLaneIdx = recordLaneKeyRef.current
+                            ? laneGroups.findIndex(g => g.key === recordLaneKeyRef.current)
+                            : Math.min(displayRowCount - 1, laneGroups.length);
+                          if (idx !== Math.max(0, targetLaneIdx)) return null;
+                          return (
+                            <div
+                              ref={liveRecClipRef}
+                              className="pointer-events-none absolute inset-y-[3px] z-[15] overflow-hidden rounded-[7px] border border-[#ff375f] bg-gradient-to-b from-[#9e1b32]/90 to-[#5e0f1e]/60 shadow-[0_0_14px_rgba(255,55,95,0.45)]"
+                              style={{ left: `${(recordStartOffsetRef.current / Math.max(0.1, timelineDuration)) * 100}%`, width: "0.4%" }}
+                            >
+                              <div className="flex h-[15px] items-center gap-1.5 bg-[#d11a2a]/90 px-1.5 text-[9.5px] font-bold text-white">
+                                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                                <span className="truncate">REC LIVE</span>
+                              </div>
+                              <canvas ref={liveRecCanvasRef} className="block h-[calc(100%-15px)] w-full" aria-label="Live recording waveform" />
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   );
