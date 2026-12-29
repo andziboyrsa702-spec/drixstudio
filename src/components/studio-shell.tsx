@@ -159,7 +159,7 @@ export function StudioShell({
   };
 
   const renderSidebar = (isCompact: boolean) => (
-    <div className="flex h-full flex-col border-r border-white/[0.09] bg-[rgba(14,14,18,0.58)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-md backdrop-saturate-[135%]">
+    <div className="flex h-full flex-col border-r border-white/[0.095] bg-[rgba(18,10,14,0.74)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.04),12px_0_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl backdrop-saturate-[155%]">
       <div
         className={`flex h-13 items-center border-b border-white/[0.08] ${
           isCompact ? "justify-center px-2" : "justify-between px-4"
@@ -222,20 +222,20 @@ export function StudioShell({
                     prefetch={false}
                     title={item.label}
                     onClick={() => setMobileOpen(false)}
-                    className={`relative flex min-h-9 items-center rounded-[10px] transition-all duration-150 ${
+                    className={`relative flex min-h-9 items-center rounded-[12px] transition-all duration-150 ${
                       isCompact ? "justify-center p-2" : "gap-2.5 px-2.5 py-[7px]"
-                    } text-[13.5px] font-medium ${
+                    } text-[13px] font-medium ${
                       active
-                        ? "bg-white/[0.11] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
-                        : "text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
+                        ? "bg-gradient-to-r from-[#ff3746]/20 via-[#c4122f]/14 to-white/[0.04] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-10px_rgba(224,32,58,0.65)] ring-1 ring-white/[0.10]"
+                        : "text-[#b3aab6] hover:bg-white/[0.07] hover:text-[#fbf9fc]"
                     }`}
                   >
                     {active && !isCompact && (
-                      <span className="absolute inset-y-2 left-0 w-[2.5px] rounded-r bg-[#ff3746]" />
+                      <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-gradient-to-b from-[#ff5468] to-[#c4122f] shadow-[0_0_10px_rgba(255,84,104,0.8)]" />
                     )}
                     <Icon
                       className={`h-[15px] w-[15px] shrink-0 ${
-                        active ? "text-[#ff453a]" : "text-[#a1a1aa]"
+                        active ? "text-[#ff5468]" : "text-[#a99fab]"
                       }`}
                     />
                     {!isCompact && (
@@ -258,14 +258,14 @@ export function StudioShell({
 
       <div className="border-t border-white/[0.08] bg-white/[0.025] p-2.5">
         <div
-          className={`flex items-center rounded-[5px] ${
+          className={`flex items-center rounded-[12px] ${
             isCompact ? "justify-center py-1" : "gap-2.5 px-2 py-1.5"
           }`}
         >
           <Link
             href="/settings"
             title={`${displayName || "Producer"} · Account Settings`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-semibold text-[#f5f5f7] hover:border-[#ff3746]/45"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/[0.14] bg-gradient-to-br from-[#ff5468]/30 to-[#1f1016]/80 text-[11px] font-semibold text-[#fbf9fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:border-[#ff5468]/60"
           >
             {initials || "D"}
           </Link>
@@ -322,22 +322,22 @@ export function StudioShell({
           collapsed ? "lg:pl-[58px]" : "lg:pl-[228px]"
         }`}
       >
-        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-4 border-b border-white/[0.09] bg-[rgba(14,14,18,0.56)] px-5 shadow-[inset_0_-1px_0_rgba(255,255,255,0.03)] backdrop-blur-md backdrop-saturate-[135%] sm:px-7">
+        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-4 border-b border-white/[0.095] bg-[rgba(18,10,14,0.62)] px-5 shadow-[inset_0_-1px_0_rgba(255,255,255,0.04),0_10px_30px_-18px_rgba(0,0,0,0.8)] backdrop-blur-xl backdrop-saturate-[155%] sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="studio-keycap rounded p-1.5 text-[#a1a1aa] hover:text-white lg:hidden"
+              className="studio-keycap rounded-full p-1.5 text-[#b3aab6] hover:text-white lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <h1 className="truncate text-[14.5px] font-semibold tracking-[-0.015em] text-[#f5f5f7]">
+              <h1 className="truncate text-[14.5px] font-semibold tracking-[-0.02em] text-[#fbf9fc]">
                 {sectionTitle}
               </h1>
               {sectionSubtitle && (
-                <p className="hidden truncate text-[11.5px] text-[#a1a1aa] sm:block">
+                <p className="hidden truncate text-[11.5px] text-[#b3aab6] sm:block">
                   {sectionSubtitle}
                 </p>
               )}
@@ -348,7 +348,7 @@ export function StudioShell({
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
-              className="studio-keycap hidden h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-[12px] text-[#a1a1aa] hover:text-white md:inline-flex cursor-pointer"
+              className="hidden h-8 items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.06] px-3 text-[12px] font-medium text-[#e4dce6] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition hover:bg-white/[0.12] hover:text-white md:inline-flex cursor-pointer"
               title="Open Quick Walkthrough Guide"
             >
               <HelpCircle className="h-3.5 w-3.5" />
@@ -357,12 +357,12 @@ export function StudioShell({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="studio-keycap hidden h-8 items-center gap-2 rounded-[5px] px-2.5 text-[12px] text-[#a1a1aa] hover:text-white sm:inline-flex cursor-pointer"
+              className="hidden h-8 items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.06] px-3 text-[12px] font-medium text-[#e4dce6] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition hover:bg-white/[0.12] hover:text-white sm:inline-flex cursor-pointer"
               title="Open Command Palette (Ctrl+K)"
             >
-              <Search className="h-3.5 w-3.5 text-[#ff453a]" />
+              <Search className="h-3.5 w-3.5 text-[#ff5468]" />
               <span>Command</span>
-              <kbd className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-1 font-mono text-[10px] text-[#a1a1aa]">
+              <kbd className="rounded-full border border-white/[0.12] bg-black/35 px-1.5 py-0.5 font-mono text-[10px] text-[#b3aab6]">
                 ⌘K
               </kbd>
             </button>
@@ -370,7 +370,7 @@ export function StudioShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-4 sm:px-5 sm:py-5">
+        <main className="drix-studio-main flex-1 px-4 py-4 sm:px-5 sm:py-5">
           <TrialOfferBanner variant="workspace" />
           <StudioOnboardingGuide
             userEmail={userEmail}
@@ -381,7 +381,7 @@ export function StudioShell({
         </main>
 
         {/* Pro-App Frosted Glass Bottom Status Bar */}
-        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[rgba(12,12,16,0.52)] px-5 text-[11px] text-[#a1a1aa] backdrop-blur-sm sm:px-7">
+        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-white/[0.085] bg-[rgba(15,9,12,0.58)] px-5 text-[11px] text-[#b3aab6] backdrop-blur-md sm:px-7">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#a1a1aa]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#30d158]" />

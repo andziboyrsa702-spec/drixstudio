@@ -104,30 +104,33 @@ export default async function HelpPage() {
   return (
     <StudioShell userEmail={user.email ?? ""} displayName={displayName} sectionTitle="Help & User Guide" sectionSubtitle="A practical walkthrough of every DRIX STUDIO workspace">
       <div className="mx-auto max-w-5xl space-y-8">
-        <header className="rounded-lg border border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-7 sm:p-9">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#ff453a]">DRIX STUDIO FIELD MANUAL</p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white">From first project to final master.</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-7 text-[#a1a1aa]">Use this guide as a complete operating reference for projects, editing, audio, podcast production, short-form content, branding, live broadcast, publishing and the desktop client.</p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Link href="/projects?new=1" className="rounded-md bg-[#d11a2a] px-4 py-2 text-sm font-medium text-white hover:bg-[#d11a2a]">Create a project</Link>
-            <Link href="/media" className="rounded-md border border-white/[0.11] px-4 py-2 text-sm text-[#f5f5f7] hover:bg-white/5">Open Media Library</Link>
-            <Link href="/help/complete-guide" className="rounded-md border border-[#ff3746]/45 px-4 py-2 text-sm text-[#ff453a] hover:bg-[rgba(18,18,24,0.58)]">Open Complete Help Centre</Link>
-            <Link href="/docs" className="rounded-md border border-white/[0.11] px-4 py-2 text-sm text-white hover:bg-white/5">Documentation &amp; Status →</Link>
+        <header className="relative overflow-hidden rounded-[26px] border border-white/[0.10] bg-gradient-to-br from-white/[0.09] via-white/[0.03] to-white/[0.02] p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.20),0_24px_50px_-18px_rgba(0,0,0,0.85)] backdrop-blur-2xl sm:p-9">
+          <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#c4122f]/30 blur-[70px]" />
+          <div className="relative z-10">
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/[0.14] bg-white/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ff8a97]">DRIX STUDIO FIELD MANUAL</p>
+            <h2 className="mt-4 bg-gradient-to-b from-white via-white to-[#ffc2ca] bg-clip-text text-3xl font-bold tracking-tight text-transparent">From first project to final master.</h2>
+            <p className="mt-3 max-w-3xl text-sm leading-7 text-[#b3aab6]">Use this guide as a complete operating reference for projects, editing, audio, podcast production, short-form content, branding, live broadcast, publishing and the desktop client.</p>
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <Link href="/projects?new=1" className="rounded-full border border-[#ff8090]/55 bg-gradient-to-b from-[#ff5468] to-[#c4122f] px-4.5 py-2 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_10px_24px_-6px_rgba(224,32,58,0.6)] hover:brightness-110">Create a project</Link>
+              <Link href="/media" className="rounded-full border border-white/[0.14] bg-white/[0.07] px-4.5 py-2 text-sm font-medium text-[#fbf9fc] hover:bg-white/[0.13]">Open Media Library</Link>
+              <Link href="/help/complete-guide" className="rounded-full border border-[#ff5468]/45 bg-[#ff5468]/10 px-4.5 py-2 text-sm font-medium text-[#ff8a97] hover:bg-[#ff5468]/20">Open Complete Help Centre</Link>
+              <Link href="/docs" className="rounded-full border border-white/[0.14] bg-white/[0.06] px-4.5 py-2 text-sm font-medium text-white hover:bg-white/[0.12]">Documentation &amp; Status →</Link>
+            </div>
           </div>
         </header>
         <HelpGuideSearch sections={sections} />
         <DesktopWorkspacePanel />
         {sections.map(section => (
-          <section id={section.id} key={section.id} className="scroll-mt-20 border-b border-white/[0.11] pb-7">
+          <section id={section.id} key={section.id} className="scroll-mt-20 border-b border-white/[0.09] pb-7">
             <h3 className="text-xl font-semibold text-white">{section.title}</h3>
             <div className="mt-3 max-w-4xl space-y-3">
-              {section.body.map((paragraph, index) => <p key={index} className="text-sm leading-7 text-[#a1a1aa]">{paragraph}</p>)}
+              {section.body.map((paragraph, index) => <p key={index} className="text-sm leading-7 text-[#b3aab6]">{paragraph}</p>)}
             </div>
           </section>
         ))}
-        <section className="rounded-lg border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-6">
+        <section className="rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
           <h3 className="text-lg font-semibold text-white">A final production checklist</h3>
-          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-[#a1a1aa]">
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-[#b3aab6]">
             <li>Correct project, frame size and frame rate.</li><li>All source media present and correctly labelled.</li><li>Picture, captions, graphics and audio reviewed from start to finish.</li><li>Correct brand identity and approved assets applied.</li><li>Render completed successfully and output file inspected.</li><li>Publishing destination and final release metadata verified.</li>
           </ul>
         </section>

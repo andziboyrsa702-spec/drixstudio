@@ -216,19 +216,21 @@ export function BillingClient({
   }
 
   const maxMonthlyRender = Math.max(1, ...(usageData?.monthly.map(m => m.renderMinutes) ?? [1]));
-  const fieldCls = "h-9 w-full rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-[12.5px] text-[#f5f5f7] focus:border-white/[0.13] focus:outline-none";
+  const fieldCls = "h-9 w-full rounded-[12px] border border-white/[0.11] bg-black/30 px-3 text-[12.5px] text-[#fbf9fc] placeholder:text-[#7f7682] focus:border-[#ff5468]/60 focus:outline-none";
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-4">
       {/* Navigation tabs */}
-      <nav className="flex gap-1 overflow-x-auto rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-1">
+      <nav className="flex w-max max-w-full gap-1 overflow-x-auto rounded-full border border-white/[0.10] bg-gradient-to-br from-white/[0.09] via-white/[0.03] to-white/[0.02] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_20px_40px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
         {TABS.map(item => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`shrink-0 rounded px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
-              tab === item.id ? "bg-[rgba(18,18,24,0.58)] text-white" : "text-[#a1a1aa] hover:text-[#f5f5f7]"
+            className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] font-medium transition-all cursor-pointer ${
+              tab === item.id
+                ? "bg-gradient-to-b from-[#ff5468] to-[#c4122f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_20px_-6px_#e0203a]"
+                : "text-[#b3aab6] hover:bg-white/[0.07] hover:text-white"
             }`}
           >
             {item.label}
@@ -240,7 +242,7 @@ export function BillingClient({
       <TrialOfferBanner variant="billing" />
 
       {activeAlerts.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#ff3746]/50 bg-[rgba(8,8,12,0.68)] px-4 py-2.5 text-[12px] text-[#ff453a]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[18px] border border-[#ff5468]/45 bg-[#ff5468]/10 px-4 py-3 text-[12px] text-[#ff8a97] backdrop-blur-xl">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>Approaching plan allowance: {activeAlerts.map(a => `${a.label} (${a.pct}%)`).join(", ")}.</span>
@@ -253,41 +255,41 @@ export function BillingClient({
       {tab === "overview" && (
         <div className="space-y-4">
           <section className="grid gap-3.5 md:grid-cols-3">
-            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
-              <div className="flex items-center justify-between text-[11.5px] text-[#a1a1aa]">
+            <div className="rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+              <div className="flex items-center justify-between text-[12px] text-[#b3aab6]">
                 <span>Storage Used (Media + Exports)</span>
-                <HardDrive className="h-4 w-4 text-[#f5f5f7]" />
+                <HardDrive className="h-4 w-4 text-[#ff5468]" />
               </div>
-              <div className="mt-2 font-mono text-[22px] font-semibold text-[#f5f5f7]">{formatBytes(metrics.totalBytes)}</div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-[1px] bg-[rgba(18,18,24,0.58)]">
-                <div className={`h-full ${meters[0].alert ? "bg-[#d11a2a]" : "bg-white/[0.11]"}`} style={{ width: `${Math.max(2, meters[0].pct)}%` }} />
+              <div className="mt-2 font-mono text-[22px] font-semibold text-[#fbf9fc] tabular-nums">{formatBytes(metrics.totalBytes)}</div>
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.09]">
+                <div className={`h-full rounded-full ${meters[0].alert ? "bg-gradient-to-r from-[#ff5468] to-[#c4122f]" : "bg-gradient-to-r from-[#34d373] to-[#1aa352]"}`} style={{ width: `${Math.max(2, meters[0].pct)}%` }} />
               </div>
-              <div className="mt-1.5 font-mono text-[10px] text-[#71717a]">
+              <div className="mt-2 font-mono text-[10.5px] text-[#9a909e]">
                 {meters[0].pct}% of {formatBytes(activePlan.limits.storageBytes)} ({activePlan.name})
               </div>
             </div>
 
-            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
-              <div className="flex items-center justify-between text-[11.5px] text-[#a1a1aa]">
+            <div className="rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+              <div className="flex items-center justify-between text-[12px] text-[#b3aab6]">
                 <span>Active Projects & Seats</span>
-                <Layers className="h-4 w-4 text-[#a1a1aa]" />
+                <Layers className="h-4 w-4 text-[#b3aab6]" />
               </div>
-              <div className="mt-2 font-mono text-[22px] font-semibold text-[#f5f5f7]">
+              <div className="mt-2 font-mono text-[22px] font-semibold text-[#fbf9fc] tabular-nums">
                 {metrics.projectCount}
-                <span className="ml-1.5 text-[13px] font-normal text-[#71717a]">/ {activePlan.limits.maxProjects ?? "∞"}</span>
+                <span className="ml-1.5 text-[13px] font-normal text-[#9a909e]">/ {activePlan.limits.maxProjects ?? "∞"}</span>
               </div>
-              <div className="mt-2 font-mono text-[10.5px] text-[#71717a]">
+              <div className="mt-2 font-mono text-[10.5px] text-[#9a909e]">
                 Max export: {activePlan.limits.maxExportResolution.toUpperCase()} · {seatInfo.totalCommitted}/{seatInfo.seatLimit} seats
               </div>
             </div>
 
-            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
-              <div className="flex items-center justify-between text-[11.5px] text-[#a1a1aa]">
+            <div className="rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+              <div className="flex items-center justify-between text-[12px] text-[#b3aab6]">
                 <span>Monthly Metered Activity</span>
-                <Video className="h-4 w-4 text-[#a1a1aa]" />
+                <Video className="h-4 w-4 text-[#b3aab6]" />
               </div>
-              <div className="mt-2 font-mono text-[22px] font-semibold text-[#f5f5f7]">{metrics.renderMinutesUsed} min</div>
-              <div className="mt-1.5 font-mono text-[10px] text-[#71717a]">
+              <div className="mt-2 font-mono text-[22px] font-semibold text-[#fbf9fc] tabular-nums">{metrics.renderMinutesUsed} min</div>
+              <div className="mt-2 font-mono text-[10.5px] text-[#9a909e]">
                 {metrics.completedRenders}/{metrics.totalJobs} renders · {metrics.transcriptionMinutesUsed} transc min · {metrics.shortsGeneratedUsed} Shorts
               </div>
             </div>

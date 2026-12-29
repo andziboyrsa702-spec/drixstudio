@@ -462,41 +462,41 @@ export function SettingsClient({
 
   const activeCategory = SETTINGS_CATEGORIES.find(c => c.id === tab) ?? SETTINGS_CATEGORIES[0];
   const initials = (initialProfile.displayName || email).slice(0, 2).toUpperCase();
-  const fieldCls = "h-9 w-full rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-[13px] text-[#f5f5f7] focus:border-white/[0.13] focus:outline-none";
+  const fieldCls = "h-9 w-full rounded-[12px] border border-white/[0.11] bg-black/30 px-3 text-[13px] text-[#fbf9fc] placeholder:text-[#7f7682] focus:border-[#ff5468]/60 focus:outline-none";
 
   return (
     <div className="mx-auto max-w-[1380px] space-y-4">
       {/* Status banners */}
       {error && (
-        <div role="alert" className="rounded-md border border-[#ff3746]/50 bg-[rgba(8,8,12,0.68)] px-4 py-2.5 text-[12.5px] text-[#ff453a]">
+        <div role="alert" className="rounded-[18px] border border-[#ff5468]/45 bg-[#ff5468]/10 px-4 py-3 text-[12.5px] text-[#ff8a97] backdrop-blur-xl">
           {error}
         </div>
       )}
       {saved && (
-        <div className="flex items-center gap-2 rounded-md border border-white/[0.09] bg-[rgba(48,209,88,0.16)] px-4 py-2.5 text-[12.5px] text-[#30d158]">
+        <div className="flex items-center gap-2 rounded-[18px] border border-[#34d373]/30 bg-[#34d373]/10 px-4 py-3 text-[12.5px] text-[#6ee7a0] backdrop-blur-xl">
           <Check className="h-4 w-4" />
           {saved === "password" ? "Account password updated successfully." : "Profile and account settings saved."}
         </div>
       )}
       {prefsStatus && (
-        <div role="status" className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-2 text-[12px] text-[#f5f5f7]">
+        <div role="status" className="flex items-center justify-between rounded-[18px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] px-4 py-2.5 text-[12px] text-[#fbf9fc] backdrop-blur-xl">
           <span>{prefsStatus}</span>
-          <button type="button" onClick={() => setPrefsStatus("")} className="text-[11px] text-[#71717a] hover:text-white cursor-pointer">Dismiss</button>
+          <button type="button" onClick={() => setPrefsStatus("")} className="text-[11px] text-[#b3aab6] hover:text-white cursor-pointer">Dismiss</button>
         </div>
       )}
 
       {/* Unsaved changes bar */}
       {isDirty && (
-        <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-4 py-2.5">
-          <div className="flex items-center gap-2 text-[12.5px] text-[#f5f5f7]">
-            <span className="h-2 w-2 rounded-full bg-[#d11a2a]" />
+        <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-white/[0.14] bg-[rgba(24,12,18,0.82)] px-4 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_18px_40px_-14px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
+          <div className="flex items-center gap-2 text-[12.5px] text-[#fbf9fc]">
+            <span className="h-2 w-2 rounded-full bg-[#ff5468] shadow-[0_0_8px_#ff5468]" />
             You have unsaved preference changes.
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setPrefs(savedPrefs)}
-              className="h-8 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-[12px] text-[#a1a1aa] hover:text-white cursor-pointer"
+              className="h-8 rounded-full border border-white/[0.14] bg-white/[0.07] px-3.5 text-[12px] font-medium text-[#d8cedb] hover:bg-white/[0.12] hover:text-white cursor-pointer"
             >
               Discard
             </button>
@@ -504,7 +504,7 @@ export function SettingsClient({
               type="button"
               disabled={savingPrefs}
               onClick={() => void savePreferences()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3.5 text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#ff8090]/55 bg-gradient-to-b from-[#ff5468] to-[#c4122f] px-4 text-[12px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_8px_20px_-6px_rgba(224,32,58,0.6)] hover:brightness-110 disabled:opacity-50 cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               {savingPrefs ? "Saving…" : "Save Changes"}
@@ -515,7 +515,7 @@ export function SettingsClient({
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[265px_1fr]">
         {/* Persistent hierarchical left nav */}
-        <aside className="space-y-3 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 h-fit lg:sticky lg:top-4">
+        <aside className="space-y-3 rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-3.5 h-fit shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl lg:sticky lg:top-4">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#71717a]" />
             <input

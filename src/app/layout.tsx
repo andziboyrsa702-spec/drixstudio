@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: "#0a0608",
   colorScheme: "dark"
 };
 
@@ -50,7 +50,7 @@ export default function RootLayout({
         />
         <link rel="stylesheet" href="/fonts/display-fonts.css" />
       </head>
-      <body className="relative min-h-screen overflow-x-hidden bg-[#060608] text-[#f5f5f7] antialiased selection:bg-[#ff3746]/30 selection:text-white">
+      <body className="relative min-h-screen overflow-x-hidden bg-[#0a0608] font-sans text-[#f5f5f7] antialiased selection:bg-[#ff5468]/30 selection:text-white">
         <TemplateFontsLoader />
         <div className="drix-ambient-bg" aria-hidden="true" />
         <div className="drix-ambient-orb-top" aria-hidden="true" />

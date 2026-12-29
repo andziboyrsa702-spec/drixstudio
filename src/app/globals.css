@@ -17,29 +17,31 @@
 
 :root {
   color-scheme: dark;
-  /* Apple Liquid Glass × Suno Ambient DRIX Identity: smoked translucent obsidian,
-     specular white hairlines, fine anodized grain, and signature signal red. */
-  --canvas: #060608;
-  --rail: rgba(14, 14, 18, 0.56);
-  --surface: rgba(18, 18, 24, 0.58);
-  --elevated: rgba(28, 28, 36, 0.64);
+  /* Unified DRIX Liquid Glass × Dark Crimson Identity: smoked crimson-tinted
+     translucent glass, specular white hairlines, and signature signal red. */
+  --canvas: #0a0608;
+  --rail: rgba(20, 11, 15, 0.74);
+  --surface: rgba(24, 14, 18, 0.56);
+  --elevated: rgba(34, 20, 26, 0.66);
   --hover: rgba(255, 255, 255, 0.08);
-  --active: rgba(237, 28, 43, 0.16);
-  --well: rgba(8, 8, 12, 0.62);
-  --hairline: rgba(255, 255, 255, 0.085);
-  --hairline-strong: rgba(255, 255, 255, 0.14);
-  --glass-specular: rgba(255, 255, 255, 0.13);
-  --glass-blur: 8px;
-  --glass-sat: 135%;
-  --ink-primary: #f5f5f7;
-  --ink-secondary: #a1a1aa;
-  --ink-muted: #72727a;
-  --accent: #ff3746;
-  --accent-solid: #d11a2a;
-  --accent-hover: #ff4b59;
+  --active: rgba(255, 55, 70, 0.18);
+  --well: rgba(10, 6, 9, 0.56);
+  --hairline: rgba(255, 255, 255, 0.095);
+  --hairline-strong: rgba(255, 255, 255, 0.16);
+  --glass-specular: rgba(255, 255, 255, 0.16);
+  --glass-surface: linear-gradient(135deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 52%, rgba(255, 255, 255, 0.018) 100%);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.025), 0 24px 50px -18px rgba(0, 0, 0, 0.82);
+  --glass-blur: 18px;
+  --glass-sat: 155%;
+  --ink-primary: #fbf9fc;
+  --ink-secondary: #b3aab6;
+  --ink-muted: #7f7682;
+  --accent: #ff5468;
+  --accent-solid: #c4122f;
+  --accent-hover: #ff697b;
   --accent-soft: rgba(255, 55, 70, 0.18);
   --signal-playhead: #ff3746;
-  --signal-nominal: #30d158;
+  --signal-nominal: #34d373;
 }
 
 * {
@@ -63,8 +65,12 @@ body {
 
 h1, h2, h3, h4 {
   font-family: var(--font-drix-display);
-  letter-spacing: -0.022em;
+  letter-spacing: -0.024em;
   font-weight: 600;
+}
+
+button, input, select, textarea, optgroup {
+  font-family: var(--font-drix-interface);
 }
 
 label, [data-font-role="label"] {
@@ -81,7 +87,7 @@ code, kbd, .studio-readout, [data-font-role="numeric"] {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Suno-Inspired Ambient Mesh (exact DRIX colors, pure radial gradients) ── */
+/* ── Unified DRIX Liquid Crimson Ambient Mesh (pure static radial gradients, 60fps) ── */
 .drix-ambient-bg {
   position: fixed;
   inset: 0;
@@ -89,23 +95,24 @@ code, kbd, .studio-readout, [data-font-role="numeric"] {
   pointer-events: none;
   overflow: hidden;
   background:
-    radial-gradient(68vw 68vw at 20% 18%, rgba(209, 26, 42, 0.28) 0%, rgba(168, 56, 38, 0.16) 38%, rgba(6, 6, 8, 0) 70%),
-    radial-gradient(72vw 72vw at 86% 88%, rgba(214, 102, 52, 0.18) 0%, rgba(112, 42, 92, 0.18) 36%, rgba(6, 6, 8, 0) 70%),
-    #060608;
+    radial-gradient(66vw 62vw at 12% 10%, rgba(196, 18, 47, 0.34) 0%, rgba(138, 22, 46, 0.18) 38%, rgba(10, 6, 8, 0) 72%),
+    radial-gradient(68vw 64vw at 90% 88%, rgba(214, 96, 48, 0.16) 0%, rgba(110, 36, 88, 0.22) 36%, rgba(10, 6, 8, 0) 72%),
+    radial-gradient(48vw 48vw at 55% 2%, rgba(92, 22, 42, 0.22) 0%, rgba(10, 6, 8, 0) 70%),
+    #0a0608;
 }
 
 .drix-ambient-orb-top {
   position: fixed;
-  top: 24%;
-  right: 18%;
-  width: 44vw;
-  height: 44vw;
-  max-width: 620px;
-  max-height: 620px;
+  top: 20%;
+  right: 14%;
+  width: 46vw;
+  height: 46vw;
+  max-width: 640px;
+  max-height: 640px;
   border-radius: 9999px;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(226, 232, 240, 0.065) 0%, rgba(120, 130, 155, 0.03) 42%, transparent 72%);
+  background: radial-gradient(circle, rgba(255, 84, 104, 0.085) 0%, rgba(180, 120, 160, 0.04) 44%, transparent 72%);
 }
 
 /* Lightweight grain layer (disabled SVG feTurbulence rasterizer for smooth 60fps scrolling) */
@@ -115,12 +122,9 @@ code, kbd, .studio-readout, [data-font-role="numeric"] {
 
 /* Apple Liquid Glass reusable surface primitives */
 .glass-panel {
-  background: linear-gradient(180deg, rgba(28, 28, 34, 0.56) 0%, rgba(16, 16, 20, 0.52) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.095);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.02),
-    0 18px 48px rgba(0, 0, 0, 0.36);
+  background: var(--glass-surface);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
 }
@@ -188,50 +192,49 @@ input[type="range"].studio-slider:disabled {
 
 /* Apple Liquid Glass console & workspace surfaces (applies app-wide!) */
 .studio-toolbar {
-  background: linear-gradient(180deg, rgba(28, 28, 34, 0.62) 0%, rgba(16, 16, 20, 0.54) 100%);
-  border-color: rgba(255, 255, 255, 0.10);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.028) 100%);
+  border-color: rgba(255, 255, 255, 0.105);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 8px 28px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(8px) saturate(135%);
-  -webkit-backdrop-filter: blur(8px) saturate(135%);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 14px 36px -14px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
 }
 
 .studio-panel {
-  background: linear-gradient(180deg, rgba(22, 22, 28, 0.58) 0%, rgba(14, 14, 18, 0.52) 100%);
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    0 12px 34px rgba(0, 0, 0, 0.30);
-  backdrop-filter: blur(8px) saturate(135%);
-  -webkit-backdrop-filter: blur(8px) saturate(135%);
+  background: var(--glass-surface);
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
 }
 
 .studio-well {
-  background: rgba(6, 6, 10, 0.64);
-  border-color: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  background: rgba(10, 6, 9, 0.56);
+  border-color: rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .studio-card {
-  background: linear-gradient(180deg, rgba(30, 30, 38, 0.54) 0%, rgba(18, 18, 24, 0.50) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.095);
-  border-radius: 12px;
+  background: var(--glass-surface);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 20px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.11),
-    0 10px 30px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(8px) saturate(135%);
-  -webkit-backdrop-filter: blur(8px) saturate(135%);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 44px -18px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
 }
 
 .studio-keycap {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.04) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 .studio-keycap:hover {
-  border-color: rgba(255, 255, 255, 0.22);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.07) 100%);
+  border-color: rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.075) 100%);
 }
 .studio-keycap:active {
   background: rgba(255, 255, 255, 0.05);
@@ -239,13 +242,42 @@ input[type="range"].studio-slider:disabled {
 }
 
 .studio-btn-primary {
-  background: linear-gradient(180deg, #ef2f3e 0%, #c41624 100%);
-  border: 1px solid rgba(255, 130, 140, 0.35);
+  background: linear-gradient(180deg, #ff5468 0%, #c4122f 100%);
+  border: 1px solid rgba(255, 128, 144, 0.55);
   color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 18px rgba(209, 26, 42, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 10px 26px -6px rgba(224, 32, 58, 0.6);
 }
 .studio-btn-primary:hover {
-  background: linear-gradient(180deg, #ff4553 0%, #d91c2b 100%);
+  background: linear-gradient(180deg, #ff697b 0%, #d41535 100%);
+}
+
+/* Unified Liquid-Glass harmonization for every StudioShell route (excludes poster/canvas artboards & high-frequency timeline internals) */
+.drix-studio-main :is(section, aside, article, .rounded-xl, .rounded-2xl)[class*="bg-[rgba(8,8,12,"]:not(.audio-workstation *):not(.video-workstation *):not([data-poster-artboard] *):not([data-slide-canvas] *),
+.drix-studio-main :is(section, aside, article, .rounded-xl, .rounded-2xl)[class*="bg-[rgba(18,18,24,"]:not(.audio-workstation *):not(.video-workstation *):not([data-poster-artboard] *):not([data-slide-canvas] *),
+.drix-studio-main :is(section, aside, article, .rounded-xl, .rounded-2xl)[class*="bg-[rgba(14,14,18,"]:not(.audio-workstation *):not(.video-workstation *):not([data-poster-artboard] *):not([data-slide-canvas] *),
+.drix-studio-main :is(section, aside, article, .rounded-xl, .rounded-2xl)[class*="bg-[rgba(12,12,16,"]:not(.audio-workstation *):not(.video-workstation *):not([data-poster-artboard] *):not([data-slide-canvas] *) {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.028) 55%, rgba(20, 10, 14, 0.36) 100%);
+  border-color: rgba(255, 255, 255, 0.105);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 20px 44px -20px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+}
+
+/* Smaller nested flat dark surfaces & inputs get matching crimson-tinted glass fill without nested blur overhead */
+.drix-studio-main :is(div, button, input, select, textarea, span, a, thead)[class*="bg-[rgba(8,8,12,"]:not(section):not(aside):not(article):not(.rounded-xl):not(.rounded-2xl):not([data-poster-artboard] *):not([data-slide-canvas] *),
+.drix-studio-main :is(div, button, input, select, textarea, span, a, thead)[class*="bg-[rgba(18,18,24,"]:not(section):not(aside):not(article):not(.rounded-xl):not(.rounded-2xl):not([data-poster-artboard] *):not([data-slide-canvas] *) {
+  background-color: rgba(22, 12, 16, 0.56);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+.drix-studio-main :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) {
+  font-family: var(--font-drix-interface);
+  color-scheme: dark;
+}
+
+.drix-studio-main :is(h1, h2, h3, h4) {
+  font-family: var(--font-drix-display);
+  letter-spacing: -0.022em;
 }
 
 /* Precision timeline vertical grid with minor + major divisions */
@@ -323,41 +355,41 @@ input[type="range"].studio-slider:disabled {
 }
 
 
-/* DRIX workstation finish — unified Apple Liquid Glass × Suno ambient surfaces. */
+/* DRIX workstation finish — unified liquid crimson-dark glass surfaces. */
 .audio-workstation,
 .video-workstation {
   --ws-bg: transparent;
-  --ws-panel: rgba(20, 20, 26, 0.56);
-  --ws-panel-raised: rgba(28, 28, 36, 0.62);
-  --ws-well: rgba(6, 6, 10, 0.62);
-  --ws-line: rgba(255, 255, 255, 0.095);
-  --ws-line-soft: rgba(255, 255, 255, 0.06);
-  --ws-text: #f5f5f7;
-  --ws-muted: #a1a1aa;
+  --ws-panel: rgba(24, 14, 18, 0.56);
+  --ws-panel-raised: rgba(34, 20, 26, 0.64);
+  --ws-well: rgba(10, 6, 9, 0.62);
+  --ws-line: rgba(255, 255, 255, 0.10);
+  --ws-line-soft: rgba(255, 255, 255, 0.065);
+  --ws-text: #fbf9fc;
+  --ws-muted: #b3aab6;
   color: var(--ws-text);
-  font-family: var(--font-sans);
+  font-family: var(--font-drix-interface);
   font-kerning: normal;
   font-feature-settings: "kern", "liga", "tnum";
 }
 
 .audio-workstation .studio-toolbar,
 .video-workstation > header {
-  background: linear-gradient(180deg, rgba(28, 28, 34, 0.62) 0%, rgba(16, 16, 22, 0.56) 100%);
-  border-color: rgba(255, 255, 255, 0.10);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(8px) saturate(135%);
-  -webkit-backdrop-filter: blur(8px) saturate(135%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(22, 12, 16, 0.66) 100%);
+  border-color: rgba(255, 255, 255, 0.105);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 12px 30px -16px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
 }
 
 .audio-workstation .studio-card,
 .video-workstation aside,
 .video-workstation .studio-panel {
-  background: rgba(20, 20, 26, 0.56);
-  border-color: rgba(255, 255, 255, 0.09);
-  border-radius: 12px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 28px rgba(0, 0, 0, 0.26);
-  backdrop-filter: blur(8px) saturate(135%);
-  -webkit-backdrop-filter: blur(8px) saturate(135%);
+  background: rgba(22, 12, 16, 0.58);
+  border-color: rgba(255, 255, 255, 0.095);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 14px 34px -18px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
 }
 
 .audio-workstation .studio-well,
