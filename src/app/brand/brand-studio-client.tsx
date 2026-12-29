@@ -80,6 +80,12 @@ const SECTIONS = [
 
 type Section = (typeof SECTIONS)[number][0];
 
+const SIDEBAR_GROUPS: Array<{ title: string; ids: Section[] }> = [
+  { title: "FOUNDATION", ids: ["overview", "identity", "colours", "type", "strategy", "patterns"] },
+  { title: "LIBRARY", ids: ["logos", "artboards", "templates", "brand-book", "guidelines"] },
+  { title: "REVIEW & DELIVER", ids: ["guardian", "broadcast", "governance", "export"] }
+];
+
 const TEMPLATE_PRESETS: Array<[string, string]> = [
   ["Broadcast", "lower-third"],
   ["Broadcast", "ticker"],
@@ -743,125 +749,162 @@ export function BrandStudioClient({
       `}</style>
 
       {/* Main Workspace Grid */}
-      <div className="brand-no-print grid items-start gap-3 xl:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="brand-no-print grid items-start gap-3 xl:grid-cols-[224px_minmax(0,1fr)]">
         {/* Left Navigation & Kit Switcher */}
-        <aside className="flex flex-col rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 xl:sticky xl:top-[64px]">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-[#f5f5f7]">Identities</span>
-            <span className="font-mono text-[10px] text-[#71717a]">{kits.length}</span>
-          </div>
-          {kits.length > 3 && (
-            <div className="relative mt-2">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#71717a]" />
-              <input
-                value={kitSearch}
-                onChange={(e) => setKitSearch(e.target.value)}
-                placeholder="Search kits…"
-                className="h-7 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] pl-7 pr-2 text-[11px] text-[#f5f5f7] outline-none focus:border-white/[0.13]"
+        <aside className="flex flex-col rounded-[18px] border border-white/[0.08] bg-[#120d0f]/80 p-2.5 backdrop-blur-xl xl:sticky xl:top-[64px]">
+          {/* Active Kit Switcher Pill */}
+          {active && (
+            <div className="flex items-center gap-2.5 rounded-[12px] bg-white/[0.05] p-2.5 shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)]">
+              <span
+                className="h-[30px] w-[30px] shrink-0 rounded-[8px] border border-white/15"
+                style={{ backgroundColor: active.identity.accentColor }}
               />
+              <div className="min-w-0">
+                <div className="truncate text-[12px] font-semibold text-[#f6f2f3]">{active.name}</div>
+                <div className="truncate text-[10.5px] text-[#aea1a5]">
+                  {brandStatusLabel(active.status)} · v{active.version}
+                </div>
+              </div>
             </div>
           )}
 
-          <div className="mt-2 max-h-[240px] space-y-1 overflow-y-auto pr-0.5">
-            {visibleKits.map((k) => {
-              const selected = k.id === activeId;
-              const dirty = serializeKit(k) !== (savedSnapshots[k.id] ?? "");
-              return (
-                <div
-                  key={k.id}
-                  className={`group rounded border transition-colors ${
-                    selected ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)]" : "border-transparent hover:bg-[rgba(8,8,12,0.68)]"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveId(k.id);
-                      setProjectId(k.project_id ?? projects[0]?.id ?? "");
-                      setConfirmDeleteId(null);
-                    }}
-                    className="flex w-full items-center gap-2 px-2.5 py-2 text-left"
-                  >
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-sm border border-white/20"
-                      style={{ backgroundColor: k.identity.accentColor }}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-[11px] font-medium text-[#f5f5f7]">{k.name}</span>
-                        {dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d11a2a]" />}
-                      </div>
-                      <div className="mt-0.5 font-mono text-[9px] text-[#71717a]">
-                        {brandStatusLabel(k.status)} · v{k.version}
-                      </div>
-                    </div>
-                  </button>
-                  {selected && confirmDeleteId === k.id && (
-                    <div className="flex items-center justify-between border-t border-white/[0.09] px-2.5 py-1.5 text-[10px]">
-                      <span className="text-[#a1a1aa]">Delete?</span>
-                      <div className="flex gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded border border-white/[0.09] px-1.5 py-0.5 text-[#a1a1aa] hover:text-white"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void deleteKit(k.id)}
-                          className="rounded bg-[#d11a2a] px-1.5 py-0.5 text-white hover:bg-[#d11a2a]"
-                        >
-                          Confirm
-                        </button>
-                      </div>
-                    </div>
-                  )}
+          {kits.length > 1 && (
+            <div className="mt-2">
+              {kits.length > 3 && (
+                <div className="relative mb-1.5">
+                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#71717a]" />
+                  <input
+                    value={kitSearch}
+                    onChange={(e) => setKitSearch(e.target.value)}
+                    placeholder="Search kits…"
+                    className="h-7 w-full rounded-[8px] border border-white/[0.09] bg-[#0b0809] pl-7 pr-2 text-[11px] text-[#f5f5f7] outline-none focus:border-white/[0.16]"
+                  />
                 </div>
-              );
-            })}
-            {!kits.length && (
-              <p className="px-2 py-4 text-[11px] text-[#71717a]">Create your first brand identity to begin.</p>
-            )}
+              )}
+              <div className="max-h-[140px] space-y-0.5 overflow-y-auto pr-0.5">
+                {visibleKits.map((k) => {
+                  const selected = k.id === activeId;
+                  const dirty = serializeKit(k) !== (savedSnapshots[k.id] ?? "");
+                  return (
+                    <div
+                      key={k.id}
+                      className={`rounded-[8px] transition-colors ${
+                        selected ? "bg-white/[0.07]" : "hover:bg-white/[0.04]"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveId(k.id);
+                          setProjectId(k.project_id ?? projects[0]?.id ?? "");
+                          setConfirmDeleteId(null);
+                        }}
+                        className="flex w-full items-center gap-2 px-2 py-1.5 text-left"
+                      >
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-[3px] border border-white/20"
+                          style={{ backgroundColor: k.identity.accentColor }}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-[11px] text-[#e8dfe2]">{k.name}</span>
+                        {dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff3b50]" />}
+                      </button>
+                      {selected && confirmDeleteId === k.id && (
+                        <div className="flex items-center justify-between border-t border-white/[0.08] px-2 py-1 text-[10px]">
+                          <span className="text-[#aea1a5]">Delete?</span>
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded border border-white/[0.10] px-1.5 py-0.5 text-[#aea1a5] hover:text-white"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void deleteKit(k.id)}
+                              className="rounded bg-[#d3112e] px-1.5 py-0.5 text-white hover:bg-[#e0203a]"
+                            >
+                              Confirm
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {!kits.length && (
+            <p className="px-2 py-4 text-[11px] text-[#aea1a5]">Create your first brand identity to begin.</p>
+          )}
+
+          {/* Grouped Navigation Matching DRIX Brand Studio Mockup */}
+          <div className="mt-1 space-y-1">
+            {SIDEBAR_GROUPS.map((group) => (
+              <div key={group.title}>
+                <div className="mb-1 mt-3 px-2.5 text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#aea1a5]">
+                  {group.title}
+                </div>
+                <div className="space-y-0.5">
+                  {group.ids.map((id) => {
+                    const entry = SECTIONS.find((s) => s[0] === id);
+                    if (!entry) return null;
+                    const [, rawLabel, Icon] = entry;
+                    const label = id === "artboards" ? "Brand world" : rawLabel;
+                    const isActive = section === id;
+                    const countBadge =
+                      id === "logos"
+                        ? logos.length
+                        : id === "artboards"
+                          ? 15
+                          : id === "templates"
+                            ? active
+                              ? templates.filter((t) => t.brand_kit_id === active.id).length
+                              : templates.length
+                            : null;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setSection(id)}
+                        className={`flex h-[30px] w-full items-center gap-2.5 rounded-[9px] px-2.5 text-left text-[12px] transition-colors cursor-pointer ${
+                          isActive
+                            ? "bg-[#3a1a22] font-medium text-white shadow-[inset_3px_0_#ff3b50]"
+                            : "text-[#cfc3c7] hover:bg-white/[0.06] hover:text-white"
+                        }`}
+                      >
+                        <Icon className="h-[14px] w-[14px] shrink-0" />
+                        <span className="truncate">{label}</span>
+                        {countBadge !== null && (
+                          <span className="ml-auto font-mono text-[10px] text-[#aea1a5]">{countBadge}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
-          <div className="mt-3 space-y-0.5 border-t border-white/[0.09] pt-3">
-            {SECTIONS.map(([id, label, Icon]) => {
-              const isActive = section === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setSection(id)}
-                  className={`flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-[11px] transition-colors ${
-                    isActive
-                      ? "bg-[rgba(18,18,24,0.58)] font-medium text-[#f5f5f7]"
-                      : "text-[#a1a1aa] hover:bg-[rgba(8,8,12,0.68)] hover:text-[#f5f5f7]"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{label}</span>
-                  {isActive && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#d11a2a]" />}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-3 border-t border-white/[0.09] pt-3">
-            <div className="font-mono text-[9px] uppercase tracking-wider text-[#71717a]">Connected Studios</div>
-            <div className="mt-2 space-y-1">
-              <Link href="/templates/graphics" className="block text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
-                Graphics Studio ↗
+          <div className="mt-4 border-t border-white/[0.08] pt-3">
+            <div className="px-2.5 text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#aea1a5]">
+              CONNECTED STUDIOS
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1 px-1">
+              <Link href="/templates/graphics" className="rounded-[8px] px-2 py-1 text-[11px] text-[#cfc3c7] hover:bg-white/[0.07] hover:text-white">
+                Graphics ↗
               </Link>
-              <Link href="/live" className="block text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
-                Live Studio ↗
+              <Link href="/live" className="rounded-[8px] px-2 py-1 text-[11px] text-[#cfc3c7] hover:bg-white/[0.07] hover:text-white">
+                Live ↗
               </Link>
-              <Link href="/podcast" className="block text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
-                Podcast Studio ↗
+              <Link href="/podcast" className="rounded-[8px] px-2 py-1 text-[11px] text-[#cfc3c7] hover:bg-white/[0.07] hover:text-white">
+                Podcast ↗
               </Link>
               {projectId && (
-                <Link href={`/editor/${projectId}`} className="block text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
-                  Video Editor ↗
+                <Link href={`/editor/${projectId}`} className="rounded-[8px] px-2 py-1 text-[11px] text-[#cfc3c7] hover:bg-white/[0.07] hover:text-white">
+                  Video ↗
                 </Link>
               )}
             </div>
@@ -888,18 +931,18 @@ export function BrandStudioClient({
           ) : (
             <>
               {/* Unified Sticky Active Identity & Action Bar */}
-              <div className="sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3.5 py-2.5 backdrop-blur-md">
+              <div className="sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-[16px] border border-white/[0.08] bg-[#140e10]/85 px-4 py-2.5 backdrop-blur-xl">
                 <div className="min-w-[180px] flex-1">
                   <div className="flex items-center gap-2">
                     <input
                       value={active.name}
                       onChange={(e) => patchKit({ name: e.target.value })}
-                      className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#f5f5f7] outline-none"
+                      className="min-w-0 flex-1 bg-transparent text-[20px] font-bold tracking-[-0.025em] text-[#f6f2f3] outline-none"
                       aria-label="Brand identity name"
                     />
                     {isDirty && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#ff453a]">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#d11a2a]" /> Unsaved
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[7px] border border-[#ff3b50]/45 bg-[#3a1a22] px-2 py-0.5 font-mono text-[9.5px] uppercase text-[#ff7a89]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#ff3b50]" /> Unsaved
                       </span>
                     )}
                   </div>
@@ -907,12 +950,12 @@ export function BrandStudioClient({
                     value={active.description}
                     onChange={(e) => patchKit({ description: e.target.value })}
                     placeholder="Add a concise production description…"
-                    className="mt-0.5 w-full bg-transparent text-[11px] text-[#71717a] outline-none"
+                    className="mt-0.5 w-full max-w-[380px] bg-transparent text-[11.5px] text-[#aea1a5] outline-none placeholder:text-[#aea1a5]/70"
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 py-1 font-mono text-[10px] uppercase text-[#f5f5f7]">
-                    {brandStatusLabel(active.status)} · v{active.version}
+                  <span className="rounded-[7px] bg-black/55 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#6ee7a0] backdrop-blur-sm">
+                    {brandStatusLabel(active.status)} · V{active.version}
                   </span>
                   <select
                     value={active.project_id ?? ""}
@@ -920,7 +963,7 @@ export function BrandStudioClient({
                       setProjectId(e.target.value || projects[0]?.id || "");
                       patchKit({ project_id: e.target.value || null });
                     }}
-                    className="max-w-[155px] rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 py-1 text-[11px] text-[#f5f5f7] outline-none [color-scheme:dark]"
+                    className="h-[28px] max-w-[160px] rounded-full bg-white/[0.06] px-3 text-[11.5px] text-[#f6f2f3] outline-none [color-scheme:dark]"
                   >
                     <option value="">Personal library</option>
                     {projects.map((p) => (
@@ -933,152 +976,349 @@ export function BrandStudioClient({
                     type="button"
                     onClick={undoIdentity}
                     disabled={undoStack.length === 0}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.13] disabled:opacity-30"
+                    className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[9px] text-[#cfc3c7] hover:bg-white/[0.09] hover:text-white disabled:opacity-30 cursor-pointer"
                     title="Undo (Ctrl+Z)"
                   >
-                    <Undo2 className="h-3.5 w-3.5" />
+                    <Undo2 className="h-[15px] w-[15px]" />
                   </button>
                   <button
                     type="button"
                     onClick={redoIdentity}
                     disabled={redoStack.length === 0}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.13] disabled:opacity-30"
+                    className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[9px] text-[#cfc3c7] hover:bg-white/[0.09] hover:text-white disabled:opacity-30 cursor-pointer"
                     title="Redo (Ctrl+Shift+Z)"
                   >
-                    <Redo2 className="h-3.5 w-3.5" />
+                    <Redo2 className="h-[15px] w-[15px]" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setWorkspaceTheme((t) => (t === "dark" ? "light" : "dark"))}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.13]"
+                    className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[9px] text-[#cfc3c7] hover:bg-white/[0.09] hover:text-white cursor-pointer"
                     title={workspaceTheme === "dark" ? "Switch to light studio mode" : "Switch to dark studio mode"}
                   >
-                    {workspaceTheme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                    {workspaceTheme === "dark" ? <Sun className="h-[15px] w-[15px]" /> : <Moon className="h-[15px] w-[15px]" />}
                   </button>
                   <button
                     type="button"
                     onClick={() => void createKit(active)}
-                    className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7] hover:border-white/[0.13] hover:text-white"
+                    className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[9px] text-[#cfc3c7] hover:bg-white/[0.09] hover:text-white cursor-pointer"
                     title="Duplicate identity"
                   >
-                    <Copy className="h-3 w-3" />
+                    <Copy className="h-[15px] w-[15px]" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(confirmDeleteId === active.id ? null : active.id)}
-                    className="h-7 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-[#71717a] hover:border-white/[0.13] hover:text-[#ff453a]"
+                    className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[9px] text-[#cfc3c7] hover:bg-white/[0.09] hover:text-[#ff453a] cursor-pointer"
                     title="Delete identity"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-[15px] w-[15px]" />
                   </button>
                   <button
                     type="button"
                     onClick={() => void saveKit()}
                     disabled={saving}
-                    className={`inline-flex h-7 items-center gap-1 rounded px-3 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
-                      isDirty
-                        ? "bg-[#d11a2a] text-white hover:bg-[#d11a2a]"
-                        : "border border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.13]"
-                    }`}
+                    className="inline-flex h-[32px] items-center gap-1.5 rounded-[9px] bg-white/[0.06] px-3 text-[12px] font-medium text-[#f6f2f3] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.15)] hover:bg-white/[0.12] disabled:opacity-50 cursor-pointer"
                   >
                     {saving ? "Saving…" : "Save"}
                   </button>
                   <button
                     type="button"
                     onClick={() => void createKit()}
-                    className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.13]"
+                    className="inline-flex h-[32px] items-center gap-1.5 rounded-[9px] bg-gradient-to-b from-[#ff3b5c] to-[#c30e2c] px-3.5 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(224,24,60,0.4)] hover:brightness-110 cursor-pointer"
                   >
-                    <Plus className="h-3 w-3" /> New
+                    <Plus className="h-[15px] w-[15px]" /> New
                   </button>
                 </div>
               </div>
 
-              {/* OVERVIEW */}
-              {section === "overview" && (
-                <div className="space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    {[
-                      ["Readiness score", `${health?.score ?? 0}%`, `${health?.checks.filter((c) => c.pass).length ?? 0}/${health?.checks.length ?? 0} checks passed`],
-                      ["Brand assets", String(logos.length), "Images & marks in vault"],
-                      ["Templates", String(templates.filter((t) => t.brand_kit_id === active.id).length), "Linked graphic layouts"],
-                      ["Text / Surface", `${currentContrast.toFixed(2)}:1`, currentContrast >= 7 ? "WCAG AAA" : currentContrast >= 4.5 ? "WCAG AA" : "Needs contrast review"]
-                    ].map(([label, value, sub]) => (
-                      <div key={label} className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
-                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#71717a]">{label}</div>
-                        <div className="mt-1.5 text-2xl font-semibold text-[#f5f5f7]">{value}</div>
-                        <div className="mt-0.5 text-[10px] text-[#71717a]">{sub}</div>
-                      </div>
-                    ))}
-                  </div>
+              {/* OVERVIEW — Exact DRIX Brand Studio Bento Layout */}
+              {section === "overview" && (() => {
+                const score = health?.score ?? 0;
+                const checks = health?.checks ?? [];
+                const passedCount = checks.filter((c) => c.pass).length;
+                const openChecks = checks.filter((c) => !c.pass);
+                const templateCount = templates.filter((t) => t.brand_kit_id === active.id).length;
+                const swatchCards: Array<[string, string, string]> = [
+                  ["Primary", i.primaryColor, "Foundation tone"],
+                  ["Accent", i.accentColor, contrastRatio(i.accentColor, "#FFFFFF") >= 4.5 ? "Safe with white text" : "Use dark or large text"],
+                  ["Surface", i.surfaceColor, "Background"],
+                  ["Text", i.textColor, "On dark surfaces"]
+                ];
+                const onColor = (hex: string) =>
+                  contrastRatio(hex, "#111111") >= contrastRatio(hex, "#FFFFFF") ? "#111111" : "#FFFFFF";
+                const displayWordmark = i.lowerThirdTitle || active.name;
+                const displaySub = i.lowerThirdSubtitle || "Executive Production";
 
-                  <div className="grid gap-3 lg:grid-cols-[1.25fr_1fr]">
-                    <section className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-semibold text-[#f5f5f7]">Identity Snapshot</h3>
-                        <button
-                          type="button"
-                          onClick={() => setSection("artboards")}
-                          className="text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]"
-                        >
-                          Open artboards ↗
-                        </button>
-                      </div>
-                      <div className="mt-3 flex gap-2">
-                        {i.palette.slice(0, 6).map((c, idx) => (
-                          <button
-                            key={`${idx}-${c.name}`}
-                            type="button"
-                            onClick={() => copy(c.hex, `${c.name} HEX`)}
-                            className="min-w-0 flex-1 text-left"
-                            title={`Copy ${c.hex}`}
-                          >
-                            <div className="h-16 rounded border border-white/10" style={{ backgroundColor: c.hex }} />
-                            <div className="mt-1.5 truncate text-[10px] text-[#f5f5f7]">{c.name}</div>
-                            <div className="font-mono text-[9px] text-[#71717a]">{c.hex}</div>
-                          </button>
-                        ))}
-                      </div>
-                      <div
-                        className="mt-4 rounded border border-white/[0.09] p-4"
-                        style={{ backgroundColor: i.surfaceColor, fontFamily: resolveFontStack(i.typography.heading) }}
+                return (
+                  <div className="space-y-3.5">
+                    {/* Row 1: Hero Brand Card + Readiness Donut Card */}
+                    <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px]">
+                      <section
+                        className="flex min-h-[248px] flex-col justify-between overflow-hidden rounded-[18px] border border-white/[0.08] p-7 shadow-[inset_0_0.5px_0_rgba(255,255,255,0.18),0_18px_44px_rgba(0,0,0,0.5)]"
+                        style={{
+                          background: `radial-gradient(420px 300px at 100% 0, ${i.accentColor}66, transparent), linear-gradient(135deg, #171214, ${i.surfaceColor || "#0e0e0e"})`
+                        }}
                       >
-                        <div className="font-mono text-[9px] uppercase tracking-[0.18em]" style={{ color: i.accentColor }}>
+                        <span
+                          className="text-[11px] font-semibold uppercase tracking-[0.22em]"
+                          style={{ color: i.accentColor }}
+                        >
                           {i.typography.heading} · {i.typography.body} · {i.typography.caption}
+                        </span>
+                        <div className="my-4" style={{ fontFamily: resolveFontStack(i.typography.heading) }}>
+                          <div
+                            className="break-words text-[44px] font-bold leading-none tracking-[-0.04em] sm:text-[58px]"
+                            style={{ color: i.textColor }}
+                          >
+                            {displayWordmark}
+                          </div>
+                          <div
+                            className="mt-2 text-[17px] font-medium"
+                            style={{ color: i.primaryColor, opacity: 0.85, fontFamily: resolveFontStack(i.typography.body) }}
+                          >
+                            {displaySub}
+                          </div>
                         </div>
-                        <div className="mt-2 text-2xl font-bold" style={{ color: i.textColor }}>
-                          {i.lowerThirdTitle || active.name}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSection("artboards")}
+                            className="inline-flex h-[32px] items-center gap-1.5 rounded-[9px] bg-white/[0.08] px-3.5 text-[12px] font-medium text-white shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.18)] hover:bg-white/[0.15] cursor-pointer"
+                          >
+                            Open artboards ↗
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSection("brand-book")}
+                            className="inline-flex h-[32px] items-center gap-1.5 rounded-[9px] bg-white/[0.08] px-3.5 text-[12px] font-medium text-white shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.18)] hover:bg-white/[0.15] cursor-pointer"
+                          >
+                            Living Brand Book
+                          </button>
                         </div>
-                        <div className="mt-1 text-xs" style={{ color: i.primaryColor, opacity: 0.85 }}>
-                          {i.lowerThirdSubtitle || "Consistent visual identity across every broadcast frame."}
-                        </div>
-                      </div>
-                    </section>
+                      </section>
 
-                    <section className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-semibold text-[#f5f5f7]">Production Readiness</h3>
-                        <span className="font-mono text-[10px] text-[#a1a1aa]">{health?.score ?? 0}%</span>
-                      </div>
-                      <ul className="mt-3 space-y-1.5">
-                        {(health?.checks ?? []).map((chk) => (
-                          <li key={chk.label}>
+                      <section className="flex flex-col justify-between gap-3 rounded-[18px] border border-white/[0.08] bg-[#1a1316] p-4 shadow-[inset_0_0.5px_0_rgba(255,255,255,0.18),0_18px_44px_rgba(0,0,0,0.5)]">
+                        <div className="flex items-center gap-4">
+                          <div
+                            role="img"
+                            aria-label={`Readiness ${score} percent`}
+                            className="flex h-[122px] w-[122px] shrink-0 items-center justify-center rounded-full"
+                            style={{
+                              background: `conic-gradient(${score === 100 ? "#34d373" : "#ff3b5c"} 0 ${score}%, rgba(255,255,255,0.10) 0)`
+                            }}
+                          >
+                            <div className="flex h-[102px] w-[102px] flex-col items-center justify-center rounded-full bg-[#171013]">
+                              <b className="text-[28px] font-bold leading-none tracking-[-0.04em] text-white">{score}%</b>
+                              <span className="mt-1 text-[11px] text-[#aea1a5]">
+                                {passedCount} of {checks.length}
+                              </span>
+                            </div>
+                          </div>
+                          <div>
+                            <h3 className="text-[14px] font-semibold text-white">
+                              {score === 100 ? "Production ready" : score >= 60 ? "Almost production ready" : "Brand setup in progress"}
+                            </h3>
+                            <p className="mt-1 text-[11.5px] leading-[1.45] text-[#aea1a5]">
+                              {openChecks.length === 0
+                                ? `All ${checks.length} checks pass for v${active.version}.`
+                                : `${openChecks.length} check${openChecks.length === 1 ? " is" : "s are"} still open for ${brandStatusLabel(active.status).toLowerCase()} · v${active.version}.`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          {openChecks.slice(0, 2).map((chk) => (
+                            <div key={chk.label} className="flex items-center gap-2 rounded-[10px] bg-[#2a1a10] px-2.5 py-2 text-[11.5px] text-[#f6f2f3]">
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-[#ffb02e]" />
+                              <span className="min-w-0 flex-1 truncate">{chk.label}</span>
+                              <button
+                                type="button"
+                                onClick={() => setSection(chk.section as Section)}
+                                className="h-[26px] rounded-[7px] bg-white/[0.08] px-2.5 text-[11px] font-medium text-white hover:bg-white/[0.16] cursor-pointer"
+                              >
+                                Fix
+                              </button>
+                            </div>
+                          ))}
+                          {openChecks.length === 0 && (
+                            <div className="flex items-center gap-2 rounded-[10px] bg-[#102619] px-2.5 py-2.5 text-[11.5px] text-[#86efac]">
+                              <Check className="h-3.5 w-3.5 shrink-0" />
+                              <span>Everything is verified for broadcast export.</span>
+                            </div>
+                          )}
+                        </div>
+                      </section>
+                    </div>
+
+                    {/* Row 2: Colour System + Brand in Use | Production Readiness Checklist */}
+                    <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px]">
+                      <div className="min-w-0 space-y-3.5">
+                        {/* Colour System (4 Tall Copy Swatches) */}
+                        <div className="space-y-2.5">
+                          <div className="flex items-center gap-2.5">
+                            <h3 className="text-[14px] font-semibold text-white">Colour system</h3>
+                            <span className="text-[11.5px] text-[#aea1a5]">
+                              Text on surface {currentContrast.toFixed(2)}:1 · {currentContrast >= 7 ? "WCAG AAA" : currentContrast >= 4.5 ? "WCAG AA" : "Needs contrast"}
+                            </span>
                             <button
                               type="button"
-                              onClick={() => setSection(chk.section as Section)}
-                              className="flex w-full items-center justify-between rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 py-2 text-left text-[11px] hover:border-white/[0.09]"
+                              onClick={() => setSection("colours")}
+                              className="ml-auto text-[11.5px] text-[#cfc3c7] hover:text-white cursor-pointer"
                             >
-                              <span className={chk.pass ? "text-[#f5f5f7]" : "text-[#a1a1aa]"}>
-                                {chk.pass ? "✓" : "○"} {chk.label}
-                              </span>
-                              {!chk.pass && <span className="font-mono text-[9px] uppercase text-[#a1a1aa]">Fix ↗</span>}
+                              Colour studio ↗
                             </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                            {swatchCards.map(([name, hex, hint]) => (
+                              <button
+                                key={name}
+                                type="button"
+                                onClick={() => copy(hex, `${name} HEX`)}
+                                title={`Click to copy ${hex}`}
+                                className="flex h-[128px] flex-col justify-end rounded-[14px] border border-white/[0.14] p-3 text-left transition-transform hover:-translate-y-0.5 cursor-pointer"
+                                style={{ backgroundColor: hex, color: onColor(hex) }}
+                              >
+                                <b className="text-[13px] font-bold">{name}</b>
+                                <span className="font-mono text-[11px] font-semibold opacity-90">{hex.toUpperCase()}</span>
+                                <span className="mt-0.5 text-[10px] opacity-80">{hint}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Your Brand in Use — 3 Live Mini-Mockups */}
+                        <div className="space-y-2.5 pt-1">
+                          <div className="flex items-center gap-2.5">
+                            <h3 className="text-[14px] font-semibold text-white">Your brand in use</h3>
+                            <span className="rounded-[7px] bg-black/60 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.04em] text-[#ffd27a]">
+                              LIVE PREVIEW
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSection("broadcast")}
+                              className="ml-auto text-[11.5px] text-[#cfc3c7] hover:text-white cursor-pointer"
+                            >
+                              Broadcast monitor ↗
+                            </button>
+                          </div>
+                          <div className="grid gap-2.5 sm:grid-cols-3">
+                            {/* Lower Third Preview */}
+                            <figure>
+                              <div className="relative h-[148px] overflow-hidden rounded-[14px] border border-white/[0.11] bg-gradient-to-br from-[#3b3336] to-[#121011]">
+                                <span
+                                  className="absolute bottom-[30px] left-4 max-w-[85%] truncate px-3.5 py-1.5 text-[15px] font-bold"
+                                  style={{ backgroundColor: i.accentColor, color: onColor(i.accentColor), fontFamily: resolveFontStack(i.typography.heading) }}
+                                >
+                                  {displayWordmark}
+                                </span>
+                                <span
+                                  className="absolute bottom-3 left-4 max-w-[80%] truncate px-3.5 py-0.5 text-[10px] font-medium"
+                                  style={{ backgroundColor: i.primaryColor, color: onColor(i.primaryColor), fontFamily: resolveFontStack(i.typography.body) }}
+                                >
+                                  {displaySub}
+                                </span>
+                              </div>
+                              <figcaption className="mt-1.5 text-[11.5px] text-[#aea1a5]">Broadcast lower third</figcaption>
+                            </figure>
+
+                            {/* Social Post Preview */}
+                            <figure>
+                              <div
+                                className="relative h-[148px] overflow-hidden rounded-[14px] border border-white/[0.11]"
+                                style={{ backgroundColor: i.surfaceColor }}
+                              >
+                                <span
+                                  className="absolute -right-[30px] -top-[30px] h-[126px] w-[126px] rounded-full"
+                                  style={{ backgroundColor: i.accentColor }}
+                                />
+                                <span
+                                  className="absolute bottom-4 left-4 text-[26px] font-bold leading-none"
+                                  style={{ color: i.textColor, fontFamily: resolveFontStack(i.typography.heading) }}
+                                >
+                                  Now in<br />production.
+                                </span>
+                              </div>
+                              <figcaption className="mt-1.5 text-[11.5px] text-[#aea1a5]">Social post</figcaption>
+                            </figure>
+
+                            {/* Business Card Preview */}
+                            <figure>
+                              <div
+                                className="relative h-[148px] overflow-hidden rounded-[14px] border border-white/[0.11]"
+                                style={{ backgroundColor: i.surfaceColor }}
+                              >
+                                <div
+                                  className="absolute left-1/2 top-1/2 w-[184px] -translate-x-1/2 -translate-y-1/2 -rotate-[5deg] rounded-[8px] border-l-[8px] p-4 shadow-[0_14px_30px_rgba(0,0,0,0.65)]"
+                                  style={{ backgroundColor: i.primaryColor, borderLeftColor: i.accentColor, color: onColor(i.primaryColor), fontFamily: resolveFontStack(i.typography.heading) }}
+                                >
+                                  <div className="truncate text-[14px] font-bold">{displayWordmark}</div>
+                                  <div className="mt-1 truncate text-[10px] opacity-80" style={{ fontFamily: resolveFontStack(i.typography.body) }}>
+                                    {displaySub}
+                                  </div>
+                                </div>
+                              </div>
+                              <figcaption className="mt-1.5 text-[11.5px] text-[#aea1a5]">Business card</figcaption>
+                            </figure>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Right Production Readiness Checklist + Stat Chips */}
+                      <section className="rounded-[18px] border border-white/[0.08] bg-[#1a1316] px-4 py-4 shadow-[inset_0_0.5px_0_rgba(255,255,255,0.18),0_18px_44px_rgba(0,0,0,0.5)]">
+                        <div className="flex items-center justify-between pb-1">
+                          <h3 className="text-[14px] font-semibold text-white">Production readiness</h3>
+                          <span className="font-mono text-[11px] text-[#aea1a5]">{score}%</span>
+                        </div>
+                        <ul className="divide-y divide-white/[0.05]">
+                          {checks.map((chk) => (
+                            <li key={chk.label} className="flex h-[36px] items-center gap-2.5 text-[12px]">
+                              {chk.pass ? (
+                                <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[#14532d] text-[#86efac]">
+                                  <Check className="h-[11px] w-[11px]" />
+                                </span>
+                              ) : (
+                                <span className="h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] border-[#ffb02e]" />
+                              )}
+                              <span className={`min-w-0 flex-1 truncate ${chk.pass ? "text-[#f6f2f3]" : "text-[#e5dcdf]"}`}>
+                                {chk.label}
+                              </span>
+                              {!chk.pass && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSection(chk.section as Section)}
+                                  className="shrink-0 text-[11px] font-medium text-[#cfc3c7] hover:text-white cursor-pointer"
+                                >
+                                  Fix ↗
+                                </button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="mt-3.5 grid grid-cols-3 gap-2">
+                          <div className="rounded-[12px] bg-white/[0.04] p-2.5">
+                            <span className="text-[10.5px] text-[#aea1a5]">Assets</span>
+                            <div className="mt-0.5 text-[20px] font-bold leading-tight text-white">{logos.length}</div>
+                          </div>
+                          <div className="rounded-[12px] bg-white/[0.04] p-2.5">
+                            <span className="text-[10.5px] text-[#aea1a5]">Templates</span>
+                            <div className="mt-0.5 text-[20px] font-bold leading-tight text-white">{templateCount}</div>
+                          </div>
+                          <div className="rounded-[12px] bg-white/[0.04] p-2.5">
+                            <span className="text-[10.5px] text-[#aea1a5]">Contrast</span>
+                            <div className="mt-0.5 text-[20px] font-bold leading-tight text-white">{currentContrast.toFixed(1)}:1</div>
+                          </div>
+                        </div>
+                      </section>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] text-[#aea1a5]">
+                      <span>{statusMessage || "Ready."}</span>
+                      <span>Ctrl+S to save · Cloud persistence · Private storage</span>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* BRAND GUARDIAN */}
               {section === "guardian" && (

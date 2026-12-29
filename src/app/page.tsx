@@ -6,21 +6,19 @@ import {
   ArrowUpRight,
   AudioLines,
   CheckCircle2,
-  Clock,
   Download,
   Film,
   Mic2,
   Plus,
   Radio,
   Scissors,
-  Upload,
-  XCircle
+  Upload
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DrixWordmark, StudioShell } from "@/components/studio-shell";
+import { OverviewDashboard } from "@/components/overview/overview-dashboard";
 import { getEntitlements } from "@/lib/entitlements";
-import { formatBytes, formatRelativeDate } from "@/lib/timecode";
-import { parseProjectDescription, PROJECT_TYPE_LABELS } from "@/lib/types";
+import { parseProjectDescription } from "@/lib/types";
 
 type RenderJobRow = {
   id: string;
@@ -273,8 +271,6 @@ export default async function HomePage() {
     Math.round((totalStorageBytes / entitlements.limits.storageBytes) * 100)
   );
 
-  const activeProjects = projectList.filter(p => p.status === "active").length;
-  const queuedOrRunningJobs = jobList.filter(j => ["queued", "running"].includes(j.status)).length;
   const completedJobs = jobList.filter(j => j.status === "succeeded");
 
   const projectMap = new Map(projectList.map(p => [p.id, p.name]));
@@ -308,6 +304,37 @@ export default async function HomePage() {
     })
   );
 
+  const videoCount = assetList.filter(a => a.media_type === "video").length;
+  const audioCount = assetList.filter(a => a.media_type === "audio").length;
+  const imageCount = assetList.filter(a => a.media_type === "image").length;
+
+  const overviewProjects = projectList.map(project => {
+    const { specs } = parseProjectDescription(project.description);
+    return {
+      id: project.id,
+      name: project.name,
+      type: specs.type,
+      aspectRatio: specs.aspectRatio,
+      resolution: specs.resolution,
+      fps: specs.fps,
+      status: project.status,
+      updatedAt: project.updated_at,
+      createdAt: project.created_at,
+      mediaCount: assetCountByProject.get(project.id) ?? 0
+    };
+  });
+
+  const overviewJobs = jobList.map(job => ({
+    id: job.id,
+    projectId: job.project_id,
+    projectName: projectMap.get(job.project_id) ?? "Project Export",
+    status: job.status,
+    progress: job.progress,
+    outputSizeBytes: job.output_size_bytes,
+    createdAt: job.created_at,
+    downloadUrl: exportDownloadMap.get(job.id) ?? null
+  }));
+
   return (
     <StudioShell
       userEmail={user.email ?? ""}
@@ -317,14 +344,14 @@ export default async function HomePage() {
         <>
           <Link
             href="/media"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-3 text-[12.5px] font-medium text-[#f5f5f7] transition-colors hover:border-white/[0.11] hover:text-white"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.06] px-3.5 text-[12px] font-medium text-[#fbf9fc] transition hover:bg-white/[0.12]"
           >
-            <Upload className="h-3.5 w-3.5 text-[#a1a1aa]" />
+            <Upload className="h-3.5 w-3.5 text-[#b3aab6]" />
             <span className="hidden sm:inline">Import</span>
           </Link>
           <Link
             href="/projects?new=1"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] transition-colors "
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#ff8090]/55 bg-gradient-to-b from-[#ff5468] to-[#c4122f] px-3.5 text-[12px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_18px_-4px_rgba(224,32,58,0.6)] transition hover:brightness-110"
           >
             <Plus className="h-3.5 w-3.5" />
             New project
@@ -332,310 +359,19 @@ export default async function HomePage() {
         </>
       }
     >
-      <div className="mx-auto max-w-[1380px] space-y-7">
-        {/* Apple Pro-App Studio Hero Banner & Quick-Launch Suite */}
-        <section className="studio-panel overflow-hidden rounded-md border border-white/[0.11] p-6">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
-            <div>
-              <p className="text-[12px] font-medium text-[#71717a]">DRIX STUDIO Workspace</p>
-              <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-white">
-                Welcome back{displayName ? `, ${displayName}` : ""}
-              </h1>
-              <p className="mt-1 text-[13px] text-[#a1a1aa]">
-                Jump straight into a studio module or resume one of your recent productions.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/templates"
-                className="studio-keycap inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-[12.5px] font-medium text-[#f5f5f7]"
-              >
-                Browse templates
-              </Link>
-              <Link
-                href="/projects?new=1"
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a]"
-              >
-                <Plus className="h-3.5 w-3.5" /> New production
-              </Link>
-            </div>
-          </div>
-
-          {/* 5 Core Studio Modules Quick-Launch Dock */}
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {[
-              { href: projectList[0] ? `/editor/${projectList[0].id}` : "/editor", title: "Video Editor", sub: "Timeline, Grade & Export", icon: Film },
-              { href: "/audio", title: "Audio Studio", sub: "DAW, EQ, Auto-Tune & FX", icon: AudioLines },
-              { href: "/live", title: "Live Broadcast", sub: "Multi-Cam, IP & Record", icon: Radio },
-              { href: "/podcast", title: "Podcast Studio", sub: "Multi-Angle Switcher", icon: Mic2 },
-              { href: "/shorts", title: "Shorts Factory", sub: "9:16 Reframe & Export", icon: Scissors }
-            ].map(mod => {
-              const Icon = mod.icon;
-              return (
-                <Link
-                  key={mod.title}
-                  href={mod.href}
-                  className="studio-card group flex flex-col justify-between rounded-md p-3.5 transition-colors hover:border-white/[0.16]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.11] bg-white/[0.06] text-white">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[#71717a] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white" />
-                  </div>
-                  <div className="mt-3.5">
-                    <div className="text-[13.5px] font-semibold text-white">{mod.title}</div>
-                    <div className="mt-0.5 text-[11.5px] text-[#71717a]">{mod.sub}</div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Quiet Horizontal Metrics Strip */}
-        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="studio-card rounded-md p-4">
-            <div className="text-[12px] text-[#71717a]">Projects</div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="text-[24px] font-semibold tracking-tight text-white">
-                {projectList.length}
-              </span>
-              <span className="text-[12px] text-[#71717a]">{activeProjects} active</span>
-            </div>
-          </div>
-
-          <div className="studio-card rounded-md p-4">
-            <div className="text-[12px] text-[#71717a]">Media assets</div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="text-[24px] font-semibold tracking-tight text-white">
-                {assetList.length}
-              </span>
-              <span className="text-[12px] text-[#71717a]">private files</span>
-            </div>
-          </div>
-
-          <div className="studio-card rounded-md p-4">
-            <div className="text-[12px] text-[#71717a]">Render queue</div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="text-[24px] font-semibold tracking-tight text-white">
-                {queuedOrRunningJobs}
-              </span>
-              <span className="text-[12px] text-[#71717a]">
-                {completedJobs.length} exported
-              </span>
-            </div>
-          </div>
-
-          <div className="studio-card rounded-md p-4">
-            <div className="flex items-center justify-between text-[12px] text-[#71717a]">
-              <span>Cloud storage</span>
-              <span className="font-mono text-[11px] text-[#a1a1aa]">{storagePercent}%</span>
-            </div>
-            <div className="mt-1.5 text-[20px] font-semibold tracking-tight text-white">
-              {formatBytes(totalStorageBytes)}
-            </div>
-            <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
-              <div
-                className="h-full rounded-full bg-white/[0.11]"
-                style={{ width: `${Math.max(2, storagePercent)}%` }}
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Recent Productions — Resolve / Frame.io 16:9 Cinema Grid */}
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-[14px] font-medium text-[#f5f5f7]">Recent projects</h2>
-            <Link
-              href="/projects"
-              className="inline-flex items-center gap-1 text-[12.5px] text-[#a1a1aa] transition-colors hover:text-white"
-            >
-              View all <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          {projectsError ? (
-            <div className="rounded-md border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] p-4 text-[13px] text-[#ff453a]">
-              Could not load projects: {projectsError.message}
-            </div>
-          ) : projectList.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {projectList.slice(0, 8).map(project => {
-                const { specs } = parseProjectDescription(project.description);
-                const mediaCount = assetCountByProject.get(project.id) ?? 0;
-                return (
-                  <article
-                    key={project.id}
-                    className="group overflow-hidden rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] transition-colors hover:border-white/[0.11]"
-                  >
-                    <Link
-                      href={`/editor/${project.id}`}
-                      className="relative flex aspect-video items-center justify-center bg-[rgba(18,18,24,0.58)] border-b border-white/[0.08]"
-                    >
-                      {/* Subtle cinema frame crop corner ticks */}
-                      <span className="absolute left-3 top-3 h-2.5 w-2.5 border-l border-t border-white/[0.11]" />
-                      <span className="absolute right-3 top-3 h-2.5 w-2.5 border-r border-t border-white/[0.11]" />
-                      <span className="absolute bottom-3 left-3 h-2.5 w-2.5 border-b border-l border-white/[0.11]" />
-                      <span className="absolute bottom-3 right-3 h-2.5 w-2.5 border-b border-r border-white/[0.11]" />
-
-                      <Film className="h-6 w-6 text-[#71717a] transition-colors group-hover:text-[#a1a1aa]" />
-
-                      <span className="absolute bottom-2.5 left-3 font-mono text-[10px] text-[#71717a]">
-                        {specs.aspectRatio}
-                      </span>
-                      <span className="absolute bottom-2.5 right-3 font-mono text-[10px] text-[#71717a]">
-                        {specs.resolution.toUpperCase()} · {specs.fps}p
-                      </span>
-                    </Link>
-
-                    <div className="p-3.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <Link
-                          href={`/editor/${project.id}`}
-                          className="truncate text-[13.5px] font-medium text-[#f5f5f7] hover:text-white"
-                        >
-                          {project.name}
-                        </Link>
-                      </div>
-                      <div className="mt-1 flex items-center justify-between text-[11.5px] text-[#71717a]">
-                        <span>{PROJECT_TYPE_LABELS[specs.type]}</span>
-                        <span>
-                          {mediaCount} file{mediaCount === 1 ? "" : "s"} ·{" "}
-                          {formatRelativeDate(project.updated_at)}
-                        </span>
-                      </div>
-
-                      <div className="mt-3 flex items-center gap-1.5 border-t border-white/[0.08] pt-2.5 text-[11.5px]">
-                        <Link
-                          href={`/editor/${project.id}`}
-                          className="rounded-md bg-white/[0.06] px-2.5 py-1 font-medium text-[#f5f5f7] transition-colors hover:bg-white/[0.06]"
-                        >
-                          Edit
-                        </Link>
-                        <Link
-                          href={`/audio?project=${project.id}`}
-                          className="rounded-md px-2 py-1 text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-white"
-                        >
-                          Audio
-                        </Link>
-                        <Link
-                          href={`/podcast?project=${project.id}`}
-                          className="rounded-md px-2 py-1 text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-white"
-                        >
-                          Podcast
-                        </Link>
-                        <Link
-                          href={`/shorts?project=${project.id}`}
-                          className="rounded-md px-2 py-1 text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-white"
-                        >
-                          Shorts
-                        </Link>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-6 py-14 text-center">
-              <p className="text-[14px] font-medium text-white">No projects yet</p>
-              <p className="mt-1 max-w-sm text-[13px] text-[#71717a]">
-                Create your first project to upload source media, cut timelines and render MP4
-                exports.
-              </p>
-              <Link
-                href="/projects?new=1"
-                className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Create project
-              </Link>
-            </div>
-          )}
-        </section>
-
-        {/* Render Queue & Recent Exports */}
-        <section className="rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)]">
-          <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
-            <h2 className="text-[13.5px] font-medium text-[#f5f5f7]">Render queue & exports</h2>
-            <Link
-              href="/publishing"
-              className="text-[12px] text-[#a1a1aa] transition-colors hover:text-white"
-            >
-              Publishing →
-            </Link>
-          </div>
-
-          {jobList.length > 0 ? (
-            <div className="divide-y divide-white/[0.08]">
-              {jobList.map(job => {
-                const dl = exportDownloadMap.get(job.id);
-                return (
-                  <div
-                    key={job.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-[13px] font-medium text-[#f5f5f7]">
-                        {projectMap.get(job.project_id) ?? "Project Export"}
-                      </div>
-                      <div className="mt-0.5 text-[11.5px] text-[#71717a]">
-                        {formatRelativeDate(job.created_at)}
-                        {job.output_size_bytes ? ` · ${formatBytes(job.output_size_bytes)}` : ""}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      {job.status === "succeeded" ? (
-                        <span className="inline-flex items-center gap-1.5 text-[12px] text-[#30d158]">
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Complete
-                        </span>
-                      ) : job.status === "failed" ? (
-                        <span className="inline-flex items-center gap-1.5 text-[12px] text-[#ff453a]">
-                          <XCircle className="h-3.5 w-3.5" /> Failed
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 font-mono text-[12px] text-[#f5f5f7]">
-                          <Clock className="h-3.5 w-3.5" /> {job.status} {job.progress}%
-                        </span>
-                      )}
-
-                      {dl && (
-                        <a
-                          href={dl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-7 items-center gap-1.5 rounded-md border border-white/[0.11] bg-white/[0.06] px-2.5 text-[12px] font-medium text-[#f5f5f7] hover:border-white/[0.11]"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          Download MP4
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="px-5 py-10 text-center text-[13px] text-[#71717a]">
-              No exports queued yet. Open any project in the Video Editor to render an MP4 master.
-            </div>
-          )}
-        </section>
-
-        {/* Quiet Platform Legal Footer */}
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-4 text-[11.5px] text-[#71717a]">
-          <span>DRIX STUDIO · Professional Multimedia Production Platform</span>
-          <div className="flex items-center gap-4">
-            <Link href="/legal/terms" className="hover:text-white">Terms &amp; Conditions</Link>
-            <Link href="/legal/privacy" className="hover:text-white">Privacy Policy</Link>
-            <Link href="/legal/cookies" className="hover:text-white">Cookies</Link>
-            <Link href="/settings" className="hover:text-white">Account Settings</Link>
-          </div>
-        </footer>
-      </div>
+      <OverviewDashboard
+        displayName={displayName}
+        projects={overviewProjects}
+        projectsErrorMessage={projectsError?.message ?? null}
+        assetCount={assetList.length}
+        videoCount={videoCount}
+        audioCount={audioCount}
+        imageCount={imageCount}
+        totalStorageBytes={totalStorageBytes}
+        storageLimitBytes={entitlements.limits.storageBytes}
+        storagePercent={storagePercent}
+        jobs={overviewJobs}
+      />
     </StudioShell>
   );
 }

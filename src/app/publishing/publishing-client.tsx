@@ -73,6 +73,12 @@ export function PublishingClient({
 
   const selectedExport = exportsList.find((e) => e.id === selectedExportId) ?? exportsList[0] ?? null;
   const youtubeConnection = connections.find((c) => c.platform === "youtube");
+  const activePlatformMeta =
+    PUBLISHING_PLATFORM_LIST.find((p) => p.id === platform) ?? PUBLISHING_PLATFORM_LIST[0];
+  const activeConnection = connections.find((c) => c.platform === platform);
+  const fullPreviewDesc = [description.trim(), platform === "youtube" ? chapters.trim() : "", hashtags.trim()]
+    .filter(Boolean)
+    .join("\n\n");
   const validation = validateReleaseMetadata({
     platform,
     title,
@@ -80,6 +86,23 @@ export function PublishingClient({
     sizeBytes: selectedExport?.sizeBytes,
     scheduledFor: scheduleAt || null
   });
+  const tagMatches = hashtags.match(/#[\p{L}\p{N}_]+/gu) ?? [];
+  const readinessChecks: Array<[boolean, string]> = [
+    [Boolean(selectedExport), "Master export selected"],
+    [title.trim().length >= 10, "Title of 10 characters or more"],
+    [description.trim().length >= 60, "Description of 60 characters or more"],
+    [tagMatches.length >= 2, "Two or more hashtags"],
+    [Boolean(thumbnailDataUrl), "Thumbnail attached"],
+    [validation.valid, validation.valid ? "Within platform limits" : "Review platform warnings"]
+  ];
+  const readinessPassed = readinessChecks.filter(([ok]) => ok).length;
+  const readinessPct = Math.round((readinessPassed / readinessChecks.length) * 100);
+  const ringCircumference = 2 * Math.PI * 32;
+  const isTallPlatform = platform === "instagram" || platform === "tiktok";
+  const maxTitleLen = activePlatformMeta.maxTitleChars;
+  const maxDescLen = activePlatformMeta.maxDescriptionChars;
+  const titleOver = maxTitleLen > 0 && title.length > maxTitleLen;
+  const descOver = maxDescLen > 0 && fullPreviewDesc.length > maxDescLen;
 
   async function prepareReleaseCopy() {
     setPreparing(true);
@@ -186,42 +209,57 @@ export function PublishingClient({
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-4">
-      {/* Unified Navigation Tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-1.5">
+    <div className="mx-auto max-w-[1460px] space-y-4">
+      {/* Liquid Glass Pill Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="Publishing sections"
+        className="flex w-max max-w-full gap-1 overflow-x-auto rounded-full border border-white/[0.10] bg-gradient-to-br from-white/[0.09] via-white/[0.03] to-white/[0.02] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_20px_40px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl"
+      >
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
           return (
             <button
               key={t.id}
+              role="tab"
+              aria-selected={active}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                active ? "bg-[rgba(18,18,24,0.58)] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#f5f5f7]"
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-medium transition-all cursor-pointer ${
+                active
+                  ? "bg-gradient-to-b from-[#ff5468] to-[#c4122f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_20px_-6px_#e0203a]"
+                  : "text-[#b3aab6] hover:bg-white/[0.07] hover:text-white"
               }`}
             >
               <Icon className="h-3.5 w-3.5" /> {t.label}
-              {active && <span className="h-1.5 w-1.5 rounded-full bg-[#d11a2a]" />}
+              {t.id === "schedule" && exportsList.length > 0 && (
+                <span className="ml-0.5 rounded-full bg-white/[0.22] px-1.5 text-[10px] font-semibold">
+                  {exportsList.length}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
       {/* Keep SocialConnectPanel mounted silently so account status stays fresh */}
-      <div className={tab === "accounts" ? "rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4" : "hidden"}>
+      <div className={tab === "accounts" ? "rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl" : "hidden"}>
         <SocialConnectPanel mode="publishing" returnTo="/publishing" onConnectionsChange={setConnections} />
       </div>
 
       {tab === "publish" && (
-        <div className="grid items-start gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-          {/* Exports */}
-          <section className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
-            <div className="border-b border-white/[0.09] px-4 py-3 text-xs font-semibold text-[#f5f5f7]">
-              Master Exports ({exportsList.length})
+        <div className="grid items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)_330px]">
+          {/* Column 1: Master Exports */}
+          <section className="space-y-3 rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-[#fbf9fc]">Master exports</h2>
+              <span className="rounded-[8px] bg-white/[0.10] px-2 py-0.5 text-[10px] font-bold text-white">
+                {exportsList.length}
+              </span>
             </div>
             {exportsList.length > 0 ? (
-              <div className="divide-y divide-white/[0.08]">
+              <div className="max-h-[520px] space-y-1.5 overflow-y-auto pr-0.5">
                 {exportsList.map((exp) => {
                   const active = selectedExport?.id === exp.id;
                   return (
@@ -232,42 +270,52 @@ export function PublishingClient({
                         setSelectedExportId(exp.id);
                         setTitle(exp.projectName);
                       }}
-                      className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer ${
-                        active ? "bg-[rgba(18,18,24,0.58)]" : "hover:bg-[rgba(8,8,12,0.68)]"
+                      className={`flex w-full items-center gap-2.5 rounded-[14px] border p-2 text-left transition cursor-pointer ${
+                        active
+                          ? "border-[#ff5468]/60 bg-[#ff5468]/15 text-white"
+                          : "border-transparent bg-white/[0.03] text-[#e4dce6] hover:bg-white/[0.07]"
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-medium text-[#f5f5f7]">{exp.projectName}</div>
-                        <div className="mt-0.5 font-mono text-[10px] text-[#71717a]">
+                      <div className="flex h-[44px] w-[72px] shrink-0 items-center justify-center rounded-[10px] bg-black/50 text-[#b3aab6]">
+                        <Send className="h-3.5 w-3.5 opacity-70" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[12px] font-medium text-[#fbf9fc]">{exp.projectName}</div>
+                        <div className="mt-0.5 truncate text-[10.5px] text-[#b3aab6]">
                           {formatBytes(exp.sizeBytes ?? 0)} · {formatRelativeDate(exp.createdAt)}
                         </div>
                       </div>
-                      {active && <span className="h-2 w-2 shrink-0 rounded-full bg-[#d11a2a]" />}
                     </button>
                   );
                 })}
               </div>
             ) : (
-              <div className="p-8 text-center text-xs text-[#71717a]">Render an MP4 export first to publish or deliver.</div>
+              <div className="flex flex-col items-center gap-2.5 rounded-[18px] border border-dashed border-white/[0.18] px-4 py-8 text-center">
+                <span className="grid h-12 w-12 place-items-center rounded-[16px] bg-gradient-to-br from-[#ff5468] to-[#9b0e26] text-white shadow-[0_12px_26px_-8px_#e0203a]">
+                  <Download className="h-5 w-5" />
+                </span>
+                <p className="text-[12px] font-medium text-[#fbf9fc]">No exports ready yet</p>
+                <p className="text-[11px] text-[#b3aab6]">Render an MP4 export from the Video Editor first.</p>
+              </div>
             )}
           </section>
 
-          {/* Release Composer */}
-          <section className="space-y-3 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+          {/* Column 2: Release Composer */}
+          <section className="space-y-3.5 rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold text-[#f5f5f7]">Release Composer</h2>
+              <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#fbf9fc]">Release composer</h2>
               <button
                 type="button"
                 disabled={preparing}
                 onClick={() => void prepareReleaseCopy()}
-                className="rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-2.5 py-1 text-[10.5px] text-[#f5f5f7] hover:border-white/[0.13] disabled:opacity-50 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-white/[0.07] px-3 text-[11.5px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] hover:bg-white/[0.14] disabled:opacity-50 cursor-pointer"
               >
-                {preparing ? "Preparing your publication…" : "Suggest release details"}
+                {preparing ? "Preparing…" : "Suggest release details"}
               </button>
             </div>
 
-            {/* Honest Destination Picker */}
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
+            {/* 7 Platform Pill Selector */}
+            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
               {PUBLISHING_PLATFORM_LIST.map((p) => {
                 const selected = platform === p.id;
                 return (
@@ -275,64 +323,114 @@ export function PublishingClient({
                     key={p.id}
                     type="button"
                     onClick={() => setPlatform(p.id)}
-                    className={`rounded border px-2 py-1.5 text-center transition-colors cursor-pointer ${
-                      selected ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"
-                    }`}
                     title={p.statusSummary}
+                    className={`flex flex-col items-center justify-center rounded-[15px] border px-1 py-2.5 text-center transition cursor-pointer ${
+                      selected
+                        ? "border-[#ff5468]/70 bg-gradient-to-b from-[#ff5468]/40 to-[#c4122f]/25 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_22px_-12px_#e0203a]"
+                        : "border-white/[0.10] bg-white/[0.04] text-[#d4ccd6] hover:bg-white/[0.09]"
+                    }`}
                   >
-                    <div className="font-mono text-[10px] font-bold">{p.shortLabel}</div>
-                    <div className="mt-0.5 text-[8.5px] text-[#71717a]">
+                    <b className="text-[13.5px] font-bold tracking-tight">{p.shortLabel}</b>
+                    <small className="mt-0.5 text-[9px] text-[#b3aab6]">
                       {p.directUploadStatus === "ready" ? "Direct" : p.directUploadStatus === "live_only" ? "Live" : "Package"}
-                    </div>
+                    </small>
                   </button>
                 );
               })}
             </div>
 
-            <label className="block text-[10px] text-[#a1a1aa]">
-              Title
-              <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-xs text-white outline-none" />
+            <label className="block space-y-1 text-[11px] text-[#b3aab6]">
+              <div className="flex items-center justify-between">
+                <span>Title</span>
+                <span className={titleOver ? "font-semibold text-[#ff7b8a]" : "font-mono text-[10px]"}>
+                  {maxTitleLen > 0 ? `${title.length} / ${maxTitleLen}` : title.length}
+                </span>
+              </div>
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Name this release"
+                className="h-9 w-full rounded-[12px] border border-white/[0.10] bg-black/35 px-3 text-[12.5px] text-white outline-none focus:border-[#ff5468]/60"
+              />
             </label>
-            <label className="block text-[10px] text-[#a1a1aa]">
-              Description
-              <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 min-h-20 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5 text-xs text-white outline-none" />
+
+            <label className="block space-y-1 text-[11px] text-[#b3aab6]">
+              <div className="flex items-center justify-between">
+                <span>Description</span>
+                <span className={descOver ? "font-semibold text-[#ff7b8a]" : "font-mono text-[10px]"}>
+                  {maxDescLen > 0 ? `${fullPreviewDesc.length} / ${maxDescLen}` : fullPreviewDesc.length}
+                </span>
+              </div>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={4}
+                placeholder="What is it about, and why should someone watch?"
+                className="w-full rounded-[14px] border border-white/[0.10] bg-black/35 p-3 text-[12.5px] text-white outline-none focus:border-[#ff5468]/60"
+              />
             </label>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <label className="block text-[10px] text-[#a1a1aa]">
-                Chapters (optional)
-                <textarea value={chapters} onChange={(e) => setChapters(e.target.value)} placeholder="00:00 Intro" className="mt-1 min-h-14 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2 font-mono text-[11px] text-white outline-none" />
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1 text-[11px] text-[#b3aab6]">
+                <span>Chapters (optional)</span>
+                <textarea
+                  value={chapters}
+                  onChange={(e) => setChapters(e.target.value)}
+                  rows={3}
+                  placeholder="00:00 Intro"
+                  className="w-full rounded-[14px] border border-white/[0.10] bg-black/35 p-2.5 font-mono text-[11.5px] text-white outline-none focus:border-[#ff5468]/60"
+                />
               </label>
-              <label className="block text-[10px] text-[#a1a1aa]">
-                Tags / Hashtags
-                <textarea value={hashtags} onChange={(e) => setHashtags(e.target.value)} className="mt-1 min-h-14 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2 text-xs text-white outline-none" />
+              <label className="block space-y-1 text-[11px] text-[#b3aab6]">
+                <span>Tags / hashtags</span>
+                <textarea
+                  value={hashtags}
+                  onChange={(e) => setHashtags(e.target.value)}
+                  rows={3}
+                  className="w-full rounded-[14px] border border-white/[0.10] bg-black/35 p-2.5 text-[12px] text-white outline-none focus:border-[#ff5468]/60"
+                />
               </label>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <label className="block text-[10px] text-[#a1a1aa]">
-                Visibility
-                <select value={visibility} onChange={(e) => setVisibility(e.target.value as "unlisted" | "private" | "public")} className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-xs text-white outline-none [color-scheme:dark]">
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1 text-[11px] text-[#b3aab6]">
+                <span>Visibility</span>
+                <select
+                  value={visibility}
+                  onChange={(e) => setVisibility(e.target.value as "unlisted" | "private" | "public")}
+                  className="h-9 w-full rounded-[12px] border border-white/[0.10] bg-black/35 px-3 text-[12.5px] text-white outline-none [color-scheme:dark]"
+                >
                   <option value="unlisted">Unlisted</option>
                   <option value="private">Private</option>
                   <option value="public">Public</option>
                 </select>
               </label>
-              <label className="block text-[10px] text-[#a1a1aa]">
-                Schedule publish (optional)
-                <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-[11px] text-white outline-none [color-scheme:dark]" />
+              <label className="block space-y-1 text-[11px] text-[#b3aab6]">
+                <span>Schedule publish (optional)</span>
+                <input
+                  type="datetime-local"
+                  value={scheduleAt}
+                  onChange={(e) => setScheduleAt(e.target.value)}
+                  className="h-9 w-full rounded-[12px] border border-white/[0.10] bg-black/35 px-3 font-mono text-[11.5px] text-white outline-none [color-scheme:dark]"
+                />
               </label>
             </div>
 
             {validation.warnings.map((w) => (
-              <div key={w} className="rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 py-1.5 text-[10.5px] text-[#a1a1aa]">{w}</div>
+              <div key={w} className="rounded-[12px] border border-[#ffb340]/30 bg-[#ffb340]/10 px-3 py-2 text-[11px] text-[#ffd28a]">
+                {w}
+              </div>
             ))}
             {publishError && (
-              <div role="alert" className="rounded border border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] px-3 py-2 text-[11px] text-[#ff453a]">{publishError}</div>
+              <div role="alert" className="rounded-[12px] border border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] px-3 py-2 text-[11.5px] text-[#ff8590]">
+                {publishError}
+              </div>
             )}
             {publishMessage && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/20 bg-[rgba(18,18,24,0.58)] px-3 py-2 text-[11px] text-[#f5f5f7]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#34d373]/40 bg-[#34d373]/10 px-3 py-2 text-[11.5px] text-[#9bf0b8]">
                 <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5" /> {publishMessage}</span>
                 {publishedUrl && (
-                  <a href={publishedUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline">
+                  <a href={publishedUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium underline">
                     Open Release <ExternalLink className="h-3 w-3" />
                   </a>
                 )}
@@ -344,16 +442,16 @@ export function PublishingClient({
                 type="button"
                 disabled={publishing || !selectedExport || !validation.valid}
                 onClick={() => void submitRelease()}
-                className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-4 text-xs font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-45 cursor-pointer"
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-[#ff8090]/60 bg-gradient-to-b from-[#ff5468] to-[#c4122f] px-5 text-[12.5px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_10px_28px_-4px_rgba(224,32,58,0.6)] hover:brightness-110 disabled:opacity-40 cursor-pointer"
               >
                 <Send className="h-3.5 w-3.5" />
                 {publishing
-                  ? "Preparing your publication…"
+                  ? "Publishing…"
                   : scheduleAt
                     ? "Schedule Release"
                     : platform === "youtube" && youtubeConnection
                       ? "Publish to YouTube"
-                      : "Save to Release Queue"}
+                      : "Save to release queue"}
               </button>
               <button
                 type="button"
@@ -362,9 +460,9 @@ export function PublishingClient({
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}
-                className="inline-flex h-8 items-center gap-1 rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-xs text-[#f5f5f7] cursor-pointer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.06] px-4 text-[12px] font-medium text-[#fbf9fc] hover:bg-white/[0.12] cursor-pointer"
               >
-                <Copy className="h-3.5 w-3.5" /> {copied ? "Copied" : "Copy Details"}
+                <Copy className="h-3.5 w-3.5" /> {copied ? "Copied" : "Copy details"}
               </button>
               <button
                 type="button"
@@ -377,12 +475,113 @@ export function PublishingClient({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="inline-flex h-8 items-center gap-1 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-xs text-[#f5f5f7] cursor-pointer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.06] px-4 text-[12px] font-medium text-[#fbf9fc] hover:bg-white/[0.12] cursor-pointer"
               >
-                <Download className="h-3.5 w-3.5" /> Release Kit
+                <Download className="h-3.5 w-3.5" /> Release kit
               </button>
             </div>
           </section>
+
+          {/* Column 3: Live Platform Preview + Release Readiness Ring */}
+          <aside className="space-y-4">
+            <section className="space-y-3 rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[15px] font-semibold tracking-[-0.02em] text-[#fbf9fc]">Preview</h3>
+                <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[10.5px] font-medium text-[#d4ccd6]">
+                  {activePlatformMeta.name}
+                </span>
+              </div>
+              <div className="overflow-hidden rounded-[18px] border border-white/[0.12] bg-[#09060a]">
+                <div
+                  className={`relative grid place-items-center bg-black ${
+                    isTallPlatform ? "aspect-[9/12]" : "aspect-video"
+                  }`}
+                >
+                  {selectedExport?.downloadUrl ? (
+                    <video
+                      src={selectedExport.downloadUrl}
+                      poster={thumbnailDataUrl ?? undefined}
+                      controls
+                      playsInline
+                      className="h-full w-full object-cover"
+                    />
+                  ) : thumbnailDataUrl ? (
+                    <img src={thumbnailDataUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-[11px] text-[#b3aab6]">No media selected</span>
+                  )}
+                </div>
+                <div className="p-3.5">
+                  {maxTitleLen > 0 && (
+                    <div className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-white">
+                      {title || "Your title appears here"}
+                    </div>
+                  )}
+                  <div className="mt-2.5 flex items-center gap-2.5">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ff5468] to-[#5c0a1c] text-[10px] font-bold text-white">
+                      {activePlatformMeta.shortLabel}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-[11.5px] font-medium text-[#fbf9fc]">
+                        {activeConnection?.accountName || "Your channel"}
+                      </div>
+                      <div className="text-[10px] capitalize text-[#b3aab6]">
+                        {activePlatformMeta.name} · {visibility}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="mt-2 line-clamp-3 whitespace-pre-line text-[11px] text-[#b3aab6]">
+                    {fullPreviewDesc || "Your description appears here."}
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <section className="space-y-3 rounded-[24px] border border-white/[0.10] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-white/[0.02] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+              <div className="flex items-center gap-3.5">
+                <div className="relative h-[76px] w-[76px] shrink-0">
+                  <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+                    <circle cx="38" cy="38" r="32" fill="none" stroke="rgba(0,0,0,0.45)" strokeWidth="8" />
+                    <circle
+                      cx="38"
+                      cy="38"
+                      r="32"
+                      fill="none"
+                      stroke={readinessPct === 100 ? "#34d373" : readinessPct >= 60 ? "#ffb340" : "#ff5468"}
+                      strokeWidth="8"
+                      strokeLinecap="round"
+                      strokeDasharray={`${(readinessPct / 100) * ringCircumference} ${ringCircumference}`}
+                      transform="rotate(-90 38 38)"
+                    />
+                  </svg>
+                  <b className="absolute inset-0 grid place-items-center text-[18px] font-bold text-white">
+                    {readinessPct}%
+                  </b>
+                </div>
+                <div>
+                  <h3 className="text-[13.5px] font-semibold text-white">Release readiness</h3>
+                  <p className="text-[11px] text-[#b3aab6]">
+                    {readinessPassed} of {readinessChecks.length} checks passed
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {readinessChecks.map(([ok, label]) => (
+                  <div key={label} className={`flex items-center gap-2 text-[11.5px] ${ok ? "text-[#fbf9fc]" : "text-[#b3aab6]"}`}>
+                    <span
+                      className={`grid h-[15px] w-[15px] shrink-0 place-items-center rounded-full border ${
+                        ok ? "border-[#34d373] bg-[#34d373] text-[#04210f]" : "border-white/25"
+                      }`}
+                    >
+                      {ok && <CheckCircle2 className="h-3 w-3" />}
+                    </span>
+                    <span className="truncate">{label}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </aside>
         </div>
       )}
 
