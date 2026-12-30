@@ -47,7 +47,7 @@ export default async function AudioStudioPage({ searchParams }: Props) {
       sectionTitle="Audio Engineering Studio"
       sectionSubtitle="Real-time Web Audio parametric EQ, dynamics compression, VU metering and offline 48 kHz WAV export"
     >
-      <AudioStudioClient assets={assets} initialProjectId={params.project} initialSampleRate={initialSampleRate} />
+      <AudioStudioClient assets={assets} initialProjectId={params.project} initialSampleRate={initialSampleRate} projects={projects ?? []} />
     </StudioShell>
   );
 }

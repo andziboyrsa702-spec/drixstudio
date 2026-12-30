@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -24,24 +24,26 @@ import {
   type PluginChainSlot
 } from "@/lib/audio-plugin-rack-50";
 
-const STORAGE_KEY = "drix_plugin_chain_v1";
 
 function formatParamValue(val: number, unit: string, step: number): string {
   const rounded = step < 1 ? val.toFixed(step < 0.1 ? 2 : 1) : String(Math.round(val));
   return unit ? `${rounded} ${unit}` : rounded;
 }
 
-export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | null }) {
+export function DrixPluginRack({
+  activeBuffer, chain, setChain, chainBypass, setChainBypass, inMix, setInMix
+}: {
+  activeBuffer?: AudioBuffer | null;
+  chain: PluginChainSlot[];
+  setChain: Dispatch<SetStateAction<PluginChainSlot[]>>;
+  chainBypass: boolean;
+  setChainBypass: Dispatch<SetStateAction<boolean>>;
+  inMix: boolean;
+  setInMix: Dispatch<SetStateAction<boolean>>;
+}) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<"All" | AudioPluginCategory>("All");
-  const [chain, setChain] = useState<PluginChainSlot[]>(() => [
-    createPluginSlot("subsculpt-hpf"),
-    createPluginSlot("optolevel-2a"),
-    createPluginSlot("tubewarmth-12ax7"),
-    createPluginSlot("plategold-140")
-  ]);
   const [selectedSlotId, setSelectedSlotId] = useState<string>("");
-  const [chainBypass, setChainBypass] = useState(false);
   const [auditioning, setAuditioning] = useState(false);
   const [localFileName, setLocalFileName] = useState("");
   const [localBuffer, setLocalBuffer] = useState<AudioBuffer | null>(null);
@@ -56,27 +58,8 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as PluginChainSlot[];
-        if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(s => PLUGIN_BY_ID.has(s.pluginId))) {
-          setChain(parsed);
-        }
-      }
-    } catch {
-      // ignore corrupted saved chain
-    }
-  }, []);
-
-  useEffect(() => {
     if (chain.length > 0 && !chain.some(s => s.slotId === selectedSlotId)) {
       setSelectedSlotId(chain[0].slotId);
-    }
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(chain));
-    } catch {
-      // ignore storage quota errors
     }
   }, [chain, selectedSlotId]);
 
@@ -295,6 +278,19 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
           >
             <Power className="h-3.5 w-3.5" />
             {chainBypass ? "Chain Bypassed (Dry)" : "Chain Active (Wet)"}
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={inMix}
+            onClick={() => setInMix(v => !v)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-semibold cursor-pointer ${
+              inMix
+                ? "border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] text-[#63e884]"
+                : "border-[var(--hairline-strong)] bg-[var(--elevated)] text-white"
+            }`}
+          >
+            {inMix ? "In master mix and export" : "Add chain to master mix"}
           </button>
 
           <input
