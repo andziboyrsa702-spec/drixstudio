@@ -77,6 +77,35 @@ a:is([class*="bg-[#d11a2a]"], [class*="bg-[#d3112e]"]):not([class*="bg-[#d11a2a]
 .audio-workstation .studio-channel-strip,
 .audio-workstation .studio-master-strip { border-radius: 14px; }
 
+/* 5b. The Overview look, everywhere else: large soft cards, deep blur,
+   pill buttons, a crimson gradient for the main action and a soft gradient title. */
+:root { --glass-blur: 28px; }
+
+:is(section, aside, article, form, .rounded-xl, .rounded-2xl, .rounded-lg):is([class*="bg-[rgba(8,8,12,"], [class*="bg-[rgba(12,12,16,"], [class*="bg-[rgba(18,18,24,"],
+    [class*="bg-[var(--surface)]"], [class*="bg-[var(--elevated)]"], .studio-card, .studio-panel, .glass-panel):is([class*="border"], .studio-card, .studio-panel, .glass-panel):not(.audio-workstation, .video-workstation, .audio-workstation *, .video-workstation *, button, a, input, select, textarea, [data-poster-artboard] *, [data-slide-canvas] *) {
+  border-radius: 24px;
+}
+
+:is(button, a):is([class*="rounded"]):is([class*="px-"]):not([class*="flex-col"], [class*="text-left"], [class*="w-full"], [class*="h-full"], [data-poster-artboard] *, [data-slide-canvas] *, [data-video-track] *, [data-audio-track] *) {
+  border-radius: 999px;
+}
+
+button:is([class*=" bg-[#d11a2a] "], [class*=" bg-[#d3112e] "]),
+a:is([class*=" bg-[#d11a2a] "], [class*=" bg-[#d3112e] "]) {
+  background-image: linear-gradient(180deg, #ff5468, #c4122f);
+  border-color: rgba(255, 128, 144, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 10px 28px -4px rgba(224, 32, 58, 0.65);
+}
+
+.drix-studio-main h1:not([class*="text-transparent"], [data-poster-artboard] *, [data-slide-canvas] *),
+.drix-public-doc h1 {
+  background: linear-gradient(180deg, #fff 45%, #ffc2ca);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: -0.035em;
+}
+
 /* 6. Readability fallbacks. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root { --surface: rgba(30, 18, 23, 0.94); --elevated: rgba(40, 24, 30, 0.96); }
@@ -95,6 +124,7 @@ a:is([class*="bg-[#d11a2a]"], [class*="bg-[#d3112e]"]):not([class*="bg-[#d11a2a]
   body, .drix-public-doc, .drix-public-doc * {
     background-color: #fff;
     color: #1d1d1f;
+    background-image: none;
     box-shadow: none;
     backdrop-filter: none;
   }
