@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { TemplateFontsLoader } from "@/components/template-fonts-loader";
 import { getSiteUrl } from "@/lib/site-config";
 import "./globals.css";
+import "./glass.css";
 
 const siteUrl = getSiteUrl();
 

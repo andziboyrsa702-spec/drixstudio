@@ -2,8 +2,8 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#000000] p-6 text-[#f5f5f7]">
-      <div className="w-full max-w-md rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-8 text-center">
+    <div className="flex min-h-screen items-center justify-center p-6 text-[#f5f5f7]">
+      <div className="glass-panel w-full max-w-md rounded-2xl p-8 text-center">
         <div className="font-mono text-xs uppercase tracking-[0.22em] text-[#ff453a]">404</div>
         <h1 className="mt-2 text-lg font-semibold text-white">Page not found</h1>
         <p className="mt-1.5 text-xs text-[#a1a1aa]">

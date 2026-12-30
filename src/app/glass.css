@@ -1,0 +1,103 @@
+/* DRIX Liquid Glass: the single theme layer for every route.
+   Loaded after globals.css and uses its tokens. Unlayered, so it wins over
+   Tailwind utilities without !important. Artwork (posters, slide canvases)
+   and black video monitors are deliberately left alone. */
+
+/* 1. Cards and panels, on every page, with or without the sidebar shell. */
+:is(section, aside, article, form, div, details, header, nav, li, ul):is([class^="bg-[rgba(8,8,12,"], [class*=" bg-[rgba(8,8,12,"],
+    [class^="bg-[rgba(12,12,16,"], [class*=" bg-[rgba(12,12,16,"],
+    [class^="bg-[rgba(14,14,18,"], [class*=" bg-[rgba(14,14,18,"],
+    [class^="bg-[rgba(18,18,24,"], [class*=" bg-[rgba(18,18,24,"],
+    [class^="bg-[rgba(24,24,30,"], [class*=" bg-[rgba(24,24,30,"],
+    [class^="bg-[var(--surface)]"], [class*=" bg-[var(--surface)]"],
+    [class^="bg-[var(--elevated)]"], [class*=" bg-[var(--elevated)]"]):not([data-poster-artboard] *, [data-slide-canvas] *) {
+  background-image: var(--glass-surface);
+  border-color: var(--hairline);
+}
+
+/* Blur only on real cards. Skipped when a card holds a fixed overlay, because
+   backdrop-filter would trap that overlay inside the card. */
+:is(section, aside, article, form, .rounded-xl, .rounded-2xl, .rounded-3xl):is([class*="bg-[rgba(8,8,12,"], [class*="bg-[rgba(12,12,16,"], [class*="bg-[rgba(18,18,24,"],
+    [class*="bg-[var(--surface)]"], [class*="bg-[var(--elevated)]"]):not(:has(.fixed), .fixed, [data-poster-artboard] *, [data-slide-canvas] *) {
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+}
+
+/* 2. Page wrappers let the ambient mesh show through. */
+[class*="min-h-screen"]:is([class*="bg-[var(--canvas)]"], [class*="bg-[rgba(8,8,12,"]),
+.video-workstation {
+  background-color: transparent;
+  background-image: none;
+}
+
+/* Full-screen workspaces cover the page, so they carry their own mesh. */
+.fixed.inset-0.h-screen:is([class*="bg-[#060608]"], [class*="bg-[#060606]"]),
+.fixed.inset-0.flex-col[class*="bg-[#060608]"] {
+  background:
+    radial-gradient(66vw 62vw at 12% 10%, rgba(196, 18, 47, 0.3), transparent 70%),
+    radial-gradient(68vw 64vw at 90% 88%, rgba(110, 36, 88, 0.22), transparent 70%),
+    var(--canvas);
+}
+
+/* 3. Dialogs: blurred scrim behind, frosted sheet in front. */
+.fixed.inset-0:is([class*="bg-black/6"], [class*="bg-black/7"], [class*="bg-black/8"]) {
+  backdrop-filter: blur(10px) saturate(130%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+}
+.fixed.inset-0[class*="bg-black/"] > :is(div, form, section)[class*="bg-"] {
+  background-color: rgba(30, 18, 23, 0.82);
+  background-image: var(--glass-surface);
+  border-color: var(--hairline-strong);
+  border-radius: 20px;
+  box-shadow: var(--glass-shadow);
+}
+
+/* 4. Controls: one shape and material everywhere. */
+:is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]):is([class*="bg-[rgba("], [class*="bg-[var("], [class*="bg-black"], [class*="bg-white/["]) {
+  background-color: var(--well);
+  border-color: var(--hairline-strong);
+  border-radius: 10px;
+}
+button:is([class*="bg-[#d11a2a]"], [class*="bg-[#d3112e]"]):not([class*="bg-[#d11a2a]/"], [class*="bg-[#d3112e]/"]),
+a:is([class*="bg-[#d11a2a]"], [class*="bg-[#d3112e]"]):not([class*="bg-[#d11a2a]/"], [class*="bg-[#d3112e]/"]) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+:is(button, a):is(.rounded, .rounded-sm, .rounded-md):not([data-poster-artboard] *, [data-slide-canvas] *, [data-video-track] *, [data-audio-track] *) {
+  border-radius: 10px;
+}
+
+/* 5. Editor and audio desk used near-square corners; match the rest. */
+.video-workstation button { border-radius: 8px; }
+.video-workstation aside,
+.video-workstation .studio-panel { border-radius: 14px; }
+.audio-workstation .studio-mixer,
+.audio-workstation .studio-instrument { border-radius: 12px; }
+.audio-workstation .studio-channel-strip,
+.audio-workstation .studio-master-strip { border-radius: 14px; }
+
+/* 6. Readability fallbacks. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --surface: rgba(30, 18, 23, 0.94); --elevated: rgba(40, 24, 30, 0.96); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  *, *::before, *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  :root { --surface: rgba(30, 18, 23, 0.96); --elevated: rgba(40, 24, 30, 0.98); }
+}
+
+/* Shared documents (brand book, delivery) still print dark-on-white. */
+@media print {
+  .drix-ambient-bg, .drix-ambient-orb-top { display: none; }
+  body, .drix-public-doc, .drix-public-doc * {
+    background-color: #fff;
+    color: #1d1d1f;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  /* Swatches use inline styles, so their colours survive the reset above. */
+  .drix-public-doc [style] { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

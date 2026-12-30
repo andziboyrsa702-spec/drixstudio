@@ -16,8 +16,8 @@ export default function AppError({
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#000000] p-6 text-[#f5f5f7]">
-      <div className="w-full max-w-md rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-6 text-center">
+    <div className="flex min-h-screen items-center justify-center p-6 text-[#f5f5f7]">
+      <div className="glass-panel w-full max-w-md rounded-2xl p-6 text-center">
         <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)]">
           <AlertTriangle className="h-5 w-5 text-[#ff453a]" />
         </div>

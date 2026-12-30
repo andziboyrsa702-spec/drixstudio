@@ -9,7 +9,7 @@ export function StudioPageSkeleton({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(8,8,12,0.68)] text-[#f5f5f7]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--canvas)] text-[#f5f5f7]"
       role="status"
       aria-live="polite"
       aria-label={label}
