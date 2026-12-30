@@ -6,11 +6,11 @@
   <meta name="color-scheme" content="dark">
   <title>DRIX STUDIO</title>
   <style>
-    :root { color-scheme: dark; font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif; background: #000000; color: #ffffff; }
+    :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", sans-serif; background: #0a0608; color: #fbf9fc; }
     * { box-sizing: border-box; }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-    body { display: grid; place-items: center; background: #000000; }
-    .frame { width: min(440px, 90vw); text-align: center; padding: 34px 26px; }
+    body { display: grid; place-items: center; background: radial-gradient(66vw 62vw at 12% 10%, rgba(196,18,47,.34), transparent 72%), radial-gradient(68vw 64vw at 90% 88%, rgba(110,36,88,.22), transparent 72%), #0a0608; }
+    .frame { width: min(440px, 90vw); text-align: center; padding: 34px 26px; border: 1px solid rgba(255,255,255,.12); border-radius: 24px; background: rgba(255,255,255,.05); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 24px 50px -18px rgba(0,0,0,.82); backdrop-filter: blur(18px) saturate(155%); }
     .mark { width: 76px; height: 76px; margin: 0 auto 22px; display: grid; place-items: center; }
     .mark img { width: 76px; height: 76px; object-fit: contain; display: block; }
     .brand { font-size: 22px; font-weight: 750; letter-spacing: .2em; }
@@ -18,8 +18,8 @@
     .track { width: 230px; height: 3px; margin: 34px auto 14px; overflow: hidden; border-radius: 10px; background: #252a35; }
     .track::after { content: ""; display: block; width: 38%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #c91522, #ed1c2b); animation: load 1.4s ease-in-out infinite; }
     .status { min-height: 18px; color: #7f8999; font-size: 11px; letter-spacing: .04em; line-height: 1.5; }
-    .retry { display: none; margin-top: 18px; background: #2d8cff; color: #fff; border: 0; border-radius: 4px; padding: 8px 18px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .retry:hover { background: #4199ff; }
+    .retry { display: none; margin-top: 18px; background: linear-gradient(180deg, #ff5468, #c4122f); color: #fff; border: 0; border-radius: 10px; padding: 8px 18px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .retry:hover { filter: brightness(1.1); }
     .footer { margin-top: 36px; color: #535c6a; font-size: 10px; letter-spacing: .08em; }
     @keyframes load { from { transform: translateX(-110%); } to { transform: translateX(370%); } }
     @media (prefers-reduced-motion: reduce) { .track::after { animation: none; width: 65%; } }
