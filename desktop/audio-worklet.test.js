@@ -124,3 +124,17 @@ test("PCM capture worklet emits stereo float chunks and never monitors the micro
   assert.ok(outL.every(value => value === 0));
   assert.ok(outR.every(value => value === 0));
 });
+
+test("offline sidechain ducks stereo, releases and never mixes in the trigger", () => {
+  const Processor = processors.get("drix-offline-sidechain");
+  const node = new Processor({ processorOptions: { thresholdDb: -30, amount: 0.75, attackMs: 2, releaseMs: 50 } });
+  const block = new Float32Array(128).fill(1);
+  const out = [new Float32Array(128), new Float32Array(128)];
+  node.process([[], [block]], [out]);
+  assert.equal(rms(out[0]), 0);
+  for (let i = 0; i < 10; i++) node.process([[block, block], [block]], [out]);
+  assert.ok(Math.abs(out[0][127] - 0.25) < 0.001);
+  assert.deepEqual(out[0], out[1]);
+  for (let i = 0; i < 100; i++) node.process([[block], []], [out]);
+  assert.ok(out[1][127] > 0.99);
+});

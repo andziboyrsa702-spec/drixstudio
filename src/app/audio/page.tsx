@@ -1,11 +1,11 @@
 import { requireStudioUser } from "@/lib/studio-data";
-import { StudioShell } from "@/components/studio-shell";
+import "./studio.css";
 import { AudioStudioClient, type StudioAudioAsset } from "./audio-studio-client";
 
 type Props = { searchParams: Promise<{ project?: string }> };
 
 export default async function AudioStudioPage({ searchParams }: Props) {
-  const { supabase, user, displayName } = await requireStudioUser();
+  const { supabase, user } = await requireStudioUser();
   const params = await searchParams;
 
   const [{ data: projects }, { data: media }, { data: preferenceRow }] = await Promise.all([
@@ -41,13 +41,6 @@ export default async function AudioStudioPage({ searchParams }: Props) {
   }));
 
   return (
-    <StudioShell
-      userEmail={user.email ?? ""}
-      displayName={displayName}
-      sectionTitle="Audio Engineering Studio"
-      sectionSubtitle="Real-time Web Audio parametric EQ, dynamics compression, VU metering and offline 48 kHz WAV export"
-    >
-      <AudioStudioClient assets={assets} initialProjectId={params.project} initialSampleRate={initialSampleRate} projects={projects ?? []} />
-    </StudioShell>
+    <AudioStudioClient assets={assets} initialProjectId={params.project} initialSampleRate={initialSampleRate} projects={projects ?? []} />
   );
 }

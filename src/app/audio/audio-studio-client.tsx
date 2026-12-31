@@ -56,7 +56,7 @@ import { Vst3SubstitutionPanel } from "@/components/audio/vst3-substitution-pane
 import { formatDuration } from "@/lib/timecode";
 import { normalizeToLufs, processStereoDynamics, processStereoDynamicEq, processStereoTransientDesigner } from "@/lib/audio-engine-pro";
 import { processMasterRack } from "@/lib/mastering-suite";
-import { MASTER_HARDWARE_LIBRARY, DEFAULT_MASTER_HARDWARE, createMasterHardwareSlot, processMasterHardwareRack, type MasterHardwareSlot } from "@/lib/master-hardware";
+import { MASTER_HARDWARE_LIBRARY, createMasterHardwareSlot, processMasterHardwareRack } from "@/lib/master-hardware";
 import {
   applyPitchCorrectionAsync,
   detectPitchAutocorrelation,
@@ -136,6 +136,8 @@ export type StudioAudioAsset = {
 const PLUGIN_CHAIN_KEY = "drix_plugin_chain_v1";
 
 type SavedWorkspace = {
+  exportSampleRate?: ExportSampleRate;
+  exportBitDepth?: WavBitDepth;
   rackTab?: RackTab;
   arrangementMarkers?: { id: string; name: string; time: number }[];
   channelProcessing?: Record<string, ChannelProcessingSettings>;
@@ -166,6 +168,8 @@ type SavedWorkspace = {
   pluginsInMix?: boolean;
   savedTracks?: {
     trackId?: string;
+    laneKey?: string;
+    frozen?: boolean;
     assetId?: string;
     localAudioKey?: string;
     name?: string;
@@ -266,7 +270,6 @@ export function AudioStudioClient({
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; trackId: string | null; timeSec?: number } | null>(null);
   const [clipClipboard, setClipClipboard] = useState<DawTrack | null>(null);
   const [loopRange, setLoopRange] = useState<{ start: number; end: number } | null>(null);
-  const [deliveryPreset, setDeliveryPreset] = useState<string>("-14");
   const rulerDragRef = useRef<{ startSec: number; startX: number; dragging: boolean } | null>(null);
   const clipDragRef = useRef<{
     id: string;
@@ -356,7 +359,10 @@ export function AudioStudioClient({
   const pluginDisposeRef = useRef<(() => void) | null>(null);
   const chainLoadedRef = useRef(false);
   const [historyEpoch, setHistoryEpoch] = useState(0);
-  const [studioMode, setStudioMode] = useState<StudioMode>("mix");
+  const [studioMode, setStudioMode] = useState<StudioMode>("edit");
+  const exportDialog = useRef<HTMLDialogElement>(null);
+  const [dockSize, setDockSize] = useState(32);
+  const [draggingFiles, setDraggingFiles] = useState(false);
   const [cloudProjectId, setCloudProjectId] = useState(initialProjectId ?? projects[0]?.id ?? "");
   const [cloudBusy, setCloudBusy] = useState(false);
   useEffect(() => {
@@ -390,6 +396,8 @@ export function AudioStudioClient({
   const [bpm, setBpm] = useState(120);
   const [playhead, setPlayhead] = useState(0);
   const pendingSeekResumeRef = useRef(false);
+  const loopRef = useRef({ enabled: loopEnabled, range: loopRange });
+  useEffect(() => { loopRef.current = { enabled: loopEnabled, range: loopRange }; }, [loopEnabled, loopRange]);
   const pendingSeekTimeRef = useRef<number | null>(null);
   const [arrangementMarkers, setArrangementMarkers] = useState<{id:string;name:string;time:number}[]>([]);
   const [markerName,setMarkerName]=useState("Verse");
@@ -410,7 +418,7 @@ export function AudioStudioClient({
   const [exportSampleRate, setExportSampleRate] = useState<ExportSampleRate>(initialSampleRate);
   const [exporting, setExporting] = useState(false);
   const [savingToProject, setSavingToProject] = useState(false);
-  const [status, setStatus] = useState("Load a project track, import audio, or record from your microphone to begin mastering.");
+  const [status, setStatus] = useState("Space to play or pause · S to split · B to bypass master effects");
 
   // Custom presets
   const [customPresets, setCustomPresets] = useState<SavedCustomPreset[]>([]);
@@ -454,8 +462,8 @@ export function AudioStudioClient({
   const liveRecRafRef = useRef(0);
   const liveRecAutoStartedPlayRef = useRef(false);
   const togglePlayRef = useRef<(() => Promise<void>) | null>(null);
-  const dspWorkletContextRef = useRef<BaseAudioContext | null>(null);
-  const dspWorkletLoadRef = useRef<Promise<boolean> | null>(null);
+  const workletLoads = useRef(new WeakMap<BaseAudioContext, Promise<boolean>>());
+  const recorderBusy = useRef(false);
   const workletReadyRef = useRef(false);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -498,6 +506,9 @@ export function AudioStudioClient({
     }
   }, [channelProcessing]);
 
+  // Reschedule only on mix edits, not on each animation frame.
+  const automationPosition = useRef(playhead);
+  useEffect(() => { automationPosition.current = playhead; }, [playhead]);
   useEffect(() => {
     const ctx = audioCtxRef.current;
     if (!ctx || trackNodesRef.current.size === 0) return;
@@ -506,13 +517,14 @@ export function AudioStudioClient({
     for (const track of tracks) {
       const nodes = trackNodesRef.current.get(track.id);
       if (!nodes) continue;
+      nodes.panner.channelCount = track.mono ? 1 : 2;
       const audible = !track.muted && (!anySolo || track.solo);
       nodes.gain.gain.setTargetAtTime(audible ? 1 : 0, now, 0.015);
       const automation = trackAutomation[track.id];
-      if (automation?.volume?.length) scheduleTrackAutomation(nodes.automationGain.gain, automation.volume, playhead, now, track.volume, 0, 2);
+      if (automation?.volume?.length) scheduleTrackAutomation(nodes.automationGain.gain, automation.volume, automationPosition.current, now, track.volume, 0, 2);
       else nodes.automationGain.gain.setTargetAtTime(track.volume, now, 0.015);
-      if (automation?.pan?.length) scheduleTrackAutomation(nodes.panner.pan, automation.pan, playhead, now, track.pan, -1, 1);
-      else nodes.panner.pan.setTargetAtTime(track.mono ? 0 : track.pan, now, 0.015);
+      if (automation?.pan?.length) scheduleTrackAutomation(nodes.panner.pan, automation.pan, automationPosition.current, now, track.pan, -1, 1);
+      else nodes.panner.pan.setTargetAtTime(track.pan, now, 0.015);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
       nodes.delaySendPre.gain.setTargetAtTime(send.preFader ? send.delay : 0, now, 0.015);
       nodes.delaySendPost.gain.setTargetAtTime(send.preFader ? 0 : send.delay, now, 0.015);
@@ -575,6 +587,8 @@ export function AudioStudioClient({
   const playheadPct = timelineDuration > 0 ? Math.max(0, Math.min(100, (playhead / timelineDuration) * 100)) : 0;
 
   const restoredWorkspaceRef = useRef(false);
+  const [restoring, setRestoring] = useState(false);
+  const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
     try {
@@ -586,7 +600,9 @@ export function AudioStudioClient({
   }, []);
 
   // Auto-restore saved Audio Studio workspace (EQ, Dynamics, FX, Auto-Tune, Master & project tracks)
-  function applyWorkspace(saved: SavedWorkspace) {
+  const applyWorkspace = useCallback((saved: SavedWorkspace) => {
+    if (saved.exportSampleRate && [44100, 48000, 96000].includes(saved.exportSampleRate)) setExportSampleRate(saved.exportSampleRate);
+    if (saved.exportBitDepth && [16, 24, 32].includes(saved.exportBitDepth)) setExportBitDepth(saved.exportBitDepth);
     if (saved.rackTab) setRackTab(saved.rackTab);
     if (saved.arrangementMarkers) setArrangementMarkers(saved.arrangementMarkers);
     if (saved.channelProcessing) setChannelProcessing(saved.channelProcessing);
@@ -617,6 +633,7 @@ export function AudioStudioClient({
     if (typeof saved.pluginsInMix === "boolean") setPluginsInMix(saved.pluginsInMix);
 
     if (saved.savedTracks?.length) {
+      setRestoring(true);
       void (async () => {
         const restored: DawTrack[] = [];
         const AC =
@@ -651,7 +668,8 @@ export function AudioStudioClient({
               mono: st.mono,
               muted: st.muted,
               solo: st.solo,
-              frozen: false,
+              frozen: st.frozen ?? false,
+              laneKey: st.laneKey,
               trimStart: Math.min(st.trimStart, decoded.duration),
               trimEnd: Math.min(st.trimEnd || decoded.duration, decoded.duration),
               offset: st.offset,
@@ -663,24 +681,29 @@ export function AudioStudioClient({
             // skip unreadable track
           }
         }
+        if (restored.length !== saved.savedTracks?.length) {
+          setStatus(`Recovered ${restored.length} of ${saved.savedTracks?.length} clips. Some source audio is unavailable.`);
+        }
         if (restored.length > 0) {
           setTracks(restored);
           setActiveTrackId(restored[0].id);
-          setStatus(`Restored your previous Audio Studio session (${restored.length} track${restored.length > 1 ? "s" : ""} + DSP settings).`);
+          if (restored.length === saved.savedTracks?.length) setStatus(`Restored your previous Audio Studio session (${restored.length} track${restored.length > 1 ? "s" : ""} + DSP settings).`);
         }
-      })();
+      })().catch(() => setStatus("Session audio could not be restored.")).finally(() => setRestoring(false));
+    } else if (saved.savedTracks) {
+      setTracks([]);
+      setActiveTrackId("");
+      setStatus("Opened an empty session.");
     }
-  }
+  }, [assets]);
 
   useEffect(() => {
     if (restoredWorkspaceRef.current) return;
+    setInitialized(true);
     try {
       const raw = localStorage.getItem(WORKSPACE_STATE_KEY);
       if (!raw) { restoredWorkspaceRef.current = true; return; }
       const saved = JSON.parse(raw) as SavedWorkspace;
-      // Wait for project media metadata when this workspace references server assets.
-      // Local-only sessions can restore immediately from IndexedDB without project assets.
-      if (assets.length === 0 && saved.savedTracks?.some(track => track.assetId && !track.localAudioKey)) return;
       restoredWorkspaceRef.current = true;
       applyWorkspace(saved);
       // Restoring is not an edit, so it must not appear in Undo.
@@ -689,10 +712,11 @@ export function AudioStudioClient({
       restoredWorkspaceRef.current = true;
       // ignore invalid saved state
     }
-  }, [assets]);
+  }, [assets, applyWorkspace]);
 
-  function buildWorkspacePayload() {
+  const buildWorkspacePayload = useCallback(() => {
     return {
+        exportSampleRate, exportBitDepth,
         rackTab,
         channelProcessing,
         channelFxRacks,
@@ -724,7 +748,7 @@ export function AudioStudioClient({
         savedTracks: tracks
           .filter(t => t.assetId || t.localAudioKey)
           .map(t => ({
-            trackId: t.id,
+            trackId: t.id, laneKey: t.laneKey, frozen: t.frozen,
             assetId: t.assetId,
             localAudioKey: t.localAudioKey,
             name: t.name,
@@ -740,20 +764,8 @@ export function AudioStudioClient({
             crossfadeSec: t.crossfadeSec, clipGainDb: t.clipGainDb, fadeInSec: t.fadeInSec, fadeOutSec: t.fadeOutSec
           }))
       };
-  }
-
-  // Continuously persist Audio Studio workspace (debounced so slider drags stay silky smooth)
-  useEffect(() => {
-    const saveTimer = window.setTimeout(() => {
-      try {
-        const payload = buildWorkspacePayload();
-        localStorage.setItem(WORKSPACE_STATE_KEY, JSON.stringify(payload));
-      } catch {
-        // ignore storage quota errors
-      }
-    }, 400);
-    return () => window.clearTimeout(saveTimer);
   }, [
+    exportSampleRate, exportBitDepth,
     rackTab,
     channelProcessing,
     channelFxRacks,
@@ -784,6 +796,34 @@ export function AudioStudioClient({
     arrangementMarkers,
     tracks,
   ]);
+
+  // Keep slider updates debounced, but flush the latest take on reload or navigation.
+  const pendingSave = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const flush = () => pendingSave.current?.();
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
+  useEffect(() => {
+    if (!initialized || restoring || !restoredWorkspaceRef.current) {
+      pendingSave.current = null;
+      return;
+    }
+    const save = () => {
+      try {
+        localStorage.setItem(WORKSPACE_STATE_KEY, JSON.stringify(buildWorkspacePayload()));
+        pendingSave.current = null;
+      } catch {
+        setStatus("Local session storage is full or unavailable. Save to a project before leaving.");
+      }
+    };
+    pendingSave.current = save;
+    const timer = window.setTimeout(save, 400);
+    return () => window.clearTimeout(timer);
+  }, [buildWorkspacePayload, restoring, initialized]);
 
   const getAudioContext = useCallback(() => {
     if (!audioCtxRef.current) {
@@ -902,6 +942,12 @@ export function AudioStudioClient({
     }
   }
 
+  async function importFiles(files: File[]) {
+    if (!files.length || loadingAsset || restoring) return;
+    pushTrackHistory();
+    for (const file of files) await handleImportLocalFile(file);
+  }
+
   async function handleImportLocalFile(file: File) {
     setLoadingAsset(true);
     setStatus(`Importing ${file.name}…`);
@@ -939,17 +985,36 @@ export function AudioStudioClient({
 
   async function ensureAudioWorklet(ctx: BaseAudioContext): Promise<boolean> {
     if (!ctx.audioWorklet || typeof AudioWorkletNode === "undefined") return false;
-    if (dspWorkletContextRef.current !== ctx) {
-      dspWorkletContextRef.current = ctx;
-      dspWorkletLoadRef.current = ctx.audioWorklet
-        .addModule("/audio/drix-live-dsp.js")
-        .then(() => true)
-        .catch(() => false);
-    }
-    return (await dspWorkletLoadRef.current) ?? false;
+    const cached = workletLoads.current.get(ctx);
+    if (cached) return cached;
+    const load = ctx.audioWorklet.addModule("/audio/drix-live-dsp.js")
+      .then(() => true)
+      .catch(() => { workletLoads.current.delete(ctx); return false; });
+    workletLoads.current.set(ctx, load);
+    return load;
   }
 
+  useEffect(() => () => {
+    if (recTimerRef.current) clearInterval(recTimerRef.current);
+    micRecorderRef.current?.port.close();
+    micStreamRef.current?.getTracks().forEach(track => track.stop());
+    void micContextRef.current?.close();
+    micContextRef.current = null;
+    void audioCtxRef.current?.close();
+    audioCtxRef.current = null;
+  }, []);
+
   async function handleToggleMicRecording() {
+    if (recorderBusy.current) return;
+    recorderBusy.current = true;
+    try {
+      await toggleRecorder();
+    } finally {
+      recorderBusy.current = false;
+    }
+  }
+
+  async function toggleRecorder() {
     if (recordingMic) {
       if (liveRecRafRef.current) cancelAnimationFrame(liveRecRafRef.current);
       liveRecRafRef.current = 0;
@@ -993,6 +1058,7 @@ export function AudioStudioClient({
         const wav = encodeWavWithFormat([left, right], sampleRate, 24);
         try {
           const decoded = await getAudioContext().decodeAudioData(wav.slice(0));
+          pushTrackHistory();
           await appendPersistentLocalBuffer(
             `Vocal Take ${tracks.length + 1}`,
             decoded,
@@ -1006,6 +1072,7 @@ export function AudioStudioClient({
           setStatus(`Could not decode the recorded PCM take: ${err instanceof Error ? err.message : "Decode error"}`);
         }
       }
+      if (!total) setStatus("No microphone audio was captured. Check the input and try again.");
       if (context && context.state !== "closed") await context.close();
       micContextRef.current = null;
       return;
@@ -1028,10 +1095,15 @@ export function AudioStudioClient({
         }),
         ensureAudioWorklet(context)
       ]);
+      if (micContextRef.current !== context) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      micStreamRef.current = stream;
       if (!loaded) throw new Error("This browser does not support the DRIX PCM recording worklet.");
       await context.resume();
 
-      micStreamRef.current = stream;
+      if (micContextRef.current !== context) return;
       const source = context.createMediaStreamSource(stream);
       micSourceRef.current = source;
       const recorder = new AudioWorkletNode(context, "drix-pcm-recorder", {
@@ -1316,7 +1388,7 @@ export function AudioStudioClient({
       }
 
       // 5. Master Bus (Glue Compressor + Lookahead Peak Limiter + Master Gain)
-      if (mastering.masterComp) {
+      if (captureRefs && mastering.masterComp) {
         const mComp = ctx.createDynamicsCompressor();
         mComp.threshold.value = -10;
         mComp.ratio.value = 2.0;
@@ -1444,12 +1516,16 @@ export function AudioStudioClient({
 
       const tick = (nowMs: number) => {
         const rawElapsed = startOffsetRef.current + (ctx.currentTime - startWallRef.current);
-        if (!loopEnabled && rawElapsed >= duration) {
-          setPlayhead(0);
+        const { enabled, range } = loopRef.current;
+        const end = enabled && range && range.start < duration ? Math.min(range.end, duration) : duration;
+        if (rawElapsed >= end) {
+          // Restart the arrangement as one unit so shorter clips retain their offsets.
+          pendingSeekResumeRef.current = enabled;
+          setPlayhead(enabled && range && range.start < end ? range.start : 0);
           stopPlayback();
           return;
         }
-        const elapsed = loopEnabled && duration > 0 ? rawElapsed % duration : rawElapsed;
+        const elapsed = rawElapsed;
 
         // External sidechain ducking: a trigger track's stereo RMS drives a smoothed
         // gain reduction stage on the destination track, without feeding detector audio.
@@ -1515,9 +1591,9 @@ export function AudioStudioClient({
             const stereoRms = Math.sqrt(stereoEnergy / Math.max(1, timeL.length));
             const monoRms = Math.sqrt(monoEnergy / Math.max(1, timeL.length));
             const monoCompatibilityDb = stereoRms > 1e-8 ? 20 * Math.log10(Math.max(1e-8, monoRms) / stereoRms) : 0;
-            if (activeWorkspaceRef.current === "analysis") {
+            if (sessionSpectrumCanvasRef.current || activeWorkspaceRef.current === "analysis" || activeWorkspaceRef.current === "processing") {
               const fieldSamples: Array<{ left: number; right: number }> = [];
-              for (let sample = 0; sample < timeL.length; sample += 16) fieldSamples.push({ left: timeL[sample], right: timeR[sample] });
+              for (let sample = 0; sample < timeL.length; sample += 4) fieldSamples.push({ left: timeL[sample], right: timeR[sample] });
               setStereoFieldSamples(fieldSamples);
             }
             const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
@@ -1723,7 +1799,7 @@ export function AudioStudioClient({
 
       rafRef.current = requestAnimationFrame(tick);
     },
-    [eqBands, eqBypass, soloEqBandId, loopEnabled, stopPlayback]
+    [eqBands, eqBypass, soloEqBandId, stopPlayback]
   );
 
   const handleTogglePlay = useCallback(async () => {
@@ -1787,7 +1863,9 @@ export function AudioStudioClient({
     auxReturnNodesRef.current = { delay: delayNode, feedback: delayFeedback, delayReturn, reverbReturn };
 
     const sources: AudioBufferSourceNode[] = [];
-    const offset = playhead >= totalDuration - 0.05 ? 0 : playhead;
+    const range = loopEnabled && loopRange && loopRange.start < totalDuration ? loopRange : null;
+    const offset = range && (playhead < range.start || playhead >= Math.min(range.end, totalDuration))
+      ? range.start : playhead >= totalDuration ? 0 : playhead;
 
     for (const track of tracks) {
       const clipLen = Math.max(0.05, track.trimEnd - track.trimStart);
@@ -1805,7 +1883,9 @@ export function AudioStudioClient({
       gain.gain.value = isAudible ? 1 : 0;
 
       const panner = ctx.createStereoPanner();
-      panner.pan.value = track.mono ? 0 : track.pan;
+      panner.channelCountMode = "explicit";
+      panner.channelCount = track.mono ? 1 : 2;
+      panner.pan.value = track.pan;
       const splitter = ctx.createChannelSplitter(2);
       const analyserL = ctx.createAnalyser();
       const analyserR = ctx.createAnalyser();
@@ -1820,8 +1900,9 @@ export function AudioStudioClient({
       const compressor = ctx.createDynamicsCompressor(); compressor.knee.value = 6;
       const inserts = { low, mid, high, compressor };
       configureChannelInsertNodes(inserts, channelProcessing[track.id], ctx.currentTime);
-      src.connect(low); low.connect(mid); mid.connect(high); high.connect(compressor);
-      const channelFxOutput = buildFxChain(ctx, compressor, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, ctx.currentTime, [], workletReadyRef.current);
+      if (!track.frozen) src.connect(low);
+      low.connect(mid); mid.connect(high); high.connect(compressor);
+      const channelFxOutput = track.frozen ? src : buildFxChain(ctx, compressor, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, ctx.currentTime, [], workletReadyRef.current);
       channelFxOutput.connect(gain);
       const clipEnvelope = ctx.createGain();
       clipEnvelope.gain.value = Math.pow(10, track.clipGainDb / 20);
@@ -1838,8 +1919,8 @@ export function AudioStudioClient({
       const delaySendPost = ctx.createGain(); delaySendPost.gain.value = send.preFader ? 0 : send.delay;
       const reverbSendPre = ctx.createGain(); reverbSendPre.gain.value = send.preFader ? send.reverb : 0;
       const reverbSendPost = ctx.createGain(); reverbSendPost.gain.value = send.preFader ? 0 : send.reverb;
-      channelFxOutput.connect(delaySendPre); sidechainGain.connect(delaySendPost);
-      channelFxOutput.connect(reverbSendPre); sidechainGain.connect(reverbSendPost);
+      clipEnvelope.connect(delaySendPre); sidechainGain.connect(delaySendPost);
+      clipEnvelope.connect(reverbSendPre); sidechainGain.connect(reverbSendPost);
       delaySendPre.connect(delayNode); delaySendPost.connect(delayNode);
       reverbSendPre.connect(reverbInput); reverbSendPost.connect(reverbInput);
       const routeGains = new Map<string, GainNode>();
@@ -1859,7 +1940,7 @@ export function AudioStudioClient({
       const automation = trackAutomation[track.id];
       const automationStart = ctx.currentTime + delay;
       scheduleTrackAutomation(automationGain.gain, automation?.volume ?? [], offset + delay, automationStart, track.volume, 0, 2);
-      scheduleTrackAutomation(panner.pan, automation?.pan ?? [], offset + delay, automationStart, track.mono ? 0 : track.pan, -1, 1);
+      scheduleTrackAutomation(panner.pan, automation?.pan ?? [], offset + delay, automationStart, track.pan, -1, 1);
       trackNodesRef.current.set(track.id, { gain, clipEnvelope, automationGain, sidechainGain, panner, analyserL, analyserR, inserts, delaySendPre, delaySendPost, reverbSendPre, reverbSendPost, routeGains });
 
       // Apply smooth crossfade envelope when audible
@@ -1880,14 +1961,7 @@ export function AudioStudioClient({
         gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + delay + playLen);
       }
 
-      if (loopEnabled) {
-        src.loop = true;
-        src.loopStart = track.trimStart;
-        src.loopEnd = Math.max(track.trimStart + 0.1, track.trimEnd);
-        src.start(ctx.currentTime + delay, startInClip);
-      } else {
-        src.start(ctx.currentTime + delay, startInClip, playLen);
-      }
+      src.start(ctx.currentTime + delay, startInClip, playLen);
       sources.push(src);
     }
 
@@ -1901,6 +1975,7 @@ export function AudioStudioClient({
     buildProcessingGraph,
     getAudioContext,
     loopEnabled,
+    loopRange,
     playhead,
     playing,
     startTelemetryLoop,
@@ -2057,7 +2132,7 @@ export function AudioStudioClient({
       nodes.gain.gain.cancelScheduledValues(now);
       nodes.gain.gain.setTargetAtTime(isAudible ? 1 : 0, now, 0.015);
       if (!trackAutomation[track.id]?.volume?.length) nodes.automationGain.gain.setTargetAtTime(track.volume, now, 0.015);
-      if (!trackAutomation[track.id]?.pan?.length) nodes.panner.pan.setTargetAtTime(track.mono ? 0 : track.pan, now, 0.015);
+      if (!trackAutomation[track.id]?.pan?.length) nodes.panner.pan.setTargetAtTime(track.pan, now, 0.015);
     }
   }, [playing, tracks, trackAutomation]);
 
@@ -2091,6 +2166,7 @@ export function AudioStudioClient({
   // Pro DAW Keyboard Shortcuts (matches prototype hotkeys)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (restoring || exportDialog.current?.open || e.defaultPrevented) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       // Sliders are inputs too: let Undo work straight after moving one.
       const isSlider = (e.target as HTMLInputElement | null)?.type === "range";
@@ -2098,7 +2174,17 @@ export function AudioStudioClient({
       if ((tag === "INPUT" && !(isSlider && isUndoKey)) || tag === "TEXTAREA" || tag === "SELECT") return;
       const key = e.key.toLowerCase();
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && (key === "z" || key === "y")) {
+      if (e.repeat && [" ", "r", "s", "l", "b"].includes(key)) return;
+      if (key === " " && !mod) {
+        e.preventDefault();
+        if (recordingMic) void handleToggleMicRecording();
+        else void handleTogglePlay();
+      } else if (mod && key === "d" && activeTrack) {
+        e.preventDefault();
+        handleDuplicateTrack(activeTrack);
+      } else if (key === "delete" && activeTrack) {
+        deleteClip(activeTrack);
+      } else if (mod && (key === "z" || key === "y")) {
         e.preventDefault();
         if (key === "y" || e.shiftKey) historyRef.current.redo();
         else historyRef.current.undo();
@@ -2124,11 +2210,7 @@ export function AudioStudioClient({
       } else if (key === "r" && !mod) {
         void handleToggleMicRecording();
       } else if (key === "s" && !mod) {
-        if (activeTrackId) {
-          setUndoStack(u => [...u.slice(-29), tracks]);
-          setRedoStack([]);
-          handleSplitActiveTrack();
-        }
+        handleSplitActiveTrack();
       } else if (key === "m" && !mod) {
         setArrangementMarkers(v => [...v, { id: crypto.randomUUID(), name: `M${v.length + 1}`, time: playhead }].sort((a, b) => a.time - b.time));
       } else if (e.key === "Home") {
@@ -2145,7 +2227,7 @@ export function AudioStudioClient({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handleTogglePlay, tracks, activeTrackId, playhead]);
+  }, [handleTogglePlay, tracks, activeTrackId, playhead, recordingMic, armedTrackIds, restoring]);
 
   function handleResetAllEffects() {
     setEqBands(EQ_PRESETS.flat.bands.map(b => ({ ...b })));
@@ -2244,10 +2326,19 @@ export function AudioStudioClient({
     setTracks(prev => prev.map(t => (t.id === id ? { ...t, ...patch } : t)));
   }
 
+  function deleteClip(track: DawTrack) {
+    stopPlayback();
+    pushTrackHistory();
+    setTracks(prev => prev.filter(t => t.id !== track.id));
+    setStatus(`Deleted "${track.name}"`);
+  }
+
   function handleDuplicateTrack(track: DawTrack) {
+    pushTrackHistory();
     const copy: DawTrack = {
       ...track,
       id: crypto.randomUUID(),
+      laneKey: undefined,
       name: `${track.name} (Copy)`
     };
     if (channelProcessing[track.id]) setChannelProcessing(previous => ({ ...previous, [copy.id]: { ...previous[track.id] } }));
@@ -2314,10 +2405,14 @@ export function AudioStudioClient({
     const dur = baseDuration + (hasAuxReturns ? 3 : 0);
 
     const frameCount = Math.ceil(dur * exportSampleRate);
+    if (frameCount * 2 * (exportBitDepth / 8) > 0xffffffff - 36) {
+      throw new Error("WAV exceeds 4 GB. Choose a lower sample rate or bit depth.");
+    }
     const offline = new OfflineAudioContext(2, frameCount, exportSampleRate);
     const offlineWorkletReady = await ensureAudioWorklet(offline);
     const mixBus = offline.createGain();
-    buildProcessingGraph(offline, mixBus, offline.destination, 0, false, offlineWorkletReady);
+    // The master transient shaper and compressor run once on rendered PCM.
+    buildProcessingGraph(offline, mixBus, offline.destination, 0, false, false);
     const groupBuses = new Map<string, GainNode>();
     for (const group of AUDIO_GROUPS) {
       const bus = offline.createGain();
@@ -2336,6 +2431,9 @@ export function AudioStudioClient({
     const reverbReturn = offline.createGain(); reverbReturn.gain.value = auxReturnSettings.reverbLevel;
     reverbInput.connect(reverb); reverb.connect(reverbReturn); reverbReturn.connect(mixBus);
 
+    // Tap pre-duck faders to avoid feedback even when two channels key each other.
+    const faders = new Map<string, GainNode>();
+    const detectors = new Map<AudioWorkletNode, string>();
     for (const track of targetTracks) {
       if (!singleTrack && (track.muted || (anySolo && !track.solo))) continue;
       const src = offline.createBufferSource();
@@ -2343,9 +2441,11 @@ export function AudioStudioClient({
       const g = offline.createGain();
       g.gain.value = 1;
       const pan = offline.createStereoPanner();
-      pan.pan.value = track.mono ? 0 : track.pan;
-      const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
-      const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0, [], offlineWorkletReady);
+      pan.channelCountMode = "explicit";
+      pan.channelCount = track.mono ? 1 : 2;
+      pan.pan.value = track.pan;
+      const channelInput = track.frozen ? src : connectChannelProcessing(offline, src, channelProcessing[track.id]);
+      const fxOutput = track.frozen ? src : buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0, [], offlineWorkletReady);
       const clipEnvelope = offline.createGain();
       const clipGain = Math.pow(10, track.clipGainDb / 20);
       const fadeIn = Math.min(track.fadeInSec, Math.max(0.05, track.trimEnd-track.trimStart)/2);
@@ -2355,14 +2455,29 @@ export function AudioStudioClient({
       if (fadeOut > 0) { const start=(singleTrack ? 0 : track.offset)+Math.max(0.05,track.trimEnd-track.trimStart); clipEnvelope.gain.setValueAtTime(clipGain,start-fadeOut); clipEnvelope.gain.linearRampToValueAtTime(0.0001,start); }
       const automationGain = offline.createGain();
       automationGain.gain.value = track.volume;
-      fxOutput.connect(g); g.connect(clipEnvelope); clipEnvelope.connect(automationGain); automationGain.connect(pan);
+      fxOutput.connect(g);
+      g.connect(clipEnvelope);
+      clipEnvelope.connect(automationGain);
+      faders.set(track.id, automationGain);
+      let postFader: AudioNode = automationGain;
+      const key = sidechainSettings[track.id];
+      if (!singleTrack && key?.sourceTrackId && key.sourceTrackId !== track.id && key.amount > 0) {
+        if (!offlineWorkletReady) throw new Error("Sidechain export requires AudioWorklet support.");
+        const duck = new AudioWorkletNode(offline, "drix-offline-sidechain", {
+          numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: key
+        });
+        automationGain.connect(duck, 0, 0);
+        detectors.set(duck, key.sourceTrackId);
+        postFader = duck;
+      }
+      postFader.connect(pan);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
       const delaySendPre = offline.createGain(); delaySendPre.gain.value = send.preFader ? send.delay : 0;
       const delaySendPost = offline.createGain(); delaySendPost.gain.value = send.preFader ? 0 : send.delay;
       const reverbSendPre = offline.createGain(); reverbSendPre.gain.value = send.preFader ? send.reverb : 0;
       const reverbSendPost = offline.createGain(); reverbSendPost.gain.value = send.preFader ? 0 : send.reverb;
-      fxOutput.connect(delaySendPre); automationGain.connect(delaySendPost);
-      fxOutput.connect(reverbSendPre); automationGain.connect(reverbSendPost);
+      clipEnvelope.connect(delaySendPre); postFader.connect(delaySendPost);
+      clipEnvelope.connect(reverbSendPre); postFader.connect(reverbSendPost);
       delaySendPre.connect(delayNode); delaySendPost.connect(delayNode);
       reverbSendPre.connect(reverbInput); reverbSendPost.connect(reverbInput);
       const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
@@ -2370,70 +2485,73 @@ export function AudioStudioClient({
       const timelineOffset = track.offset;
       const contextStart = singleTrack ? 0 : track.offset;
       scheduleTrackAutomation(automationGain.gain, trackAutomation[track.id]?.volume ?? [], timelineOffset, contextStart, track.volume, 0, 2);
-      scheduleTrackAutomation(pan.pan, trackAutomation[track.id]?.pan ?? [], timelineOffset, contextStart, track.mono ? 0 : track.pan, -1, 1);
+      scheduleTrackAutomation(pan.pan, trackAutomation[track.id]?.pan ?? [], timelineOffset, contextStart, track.pan, -1, 1);
 
       const startAt = singleTrack ? 0 : track.offset;
       const len = Math.max(0.05, track.trimEnd - track.trimStart);
       src.start(startAt, track.trimStart, len);
     }
 
+    for (const [detector, source] of detectors) faders.get(source)?.connect(detector, 0, 1);
     const rendered = await offline.startRendering();
     let channels: Float32Array<ArrayBufferLike>[] = [rendered.getChannelData(0), rendered.getChannelData(1)];
-    const dynamicBands = eqBands.filter(band => !eqBypass && band.enabled && band.type === "peaking" && (!soloEqBandId || band.id === soloEqBandId)).map(band => ({ frequency: band.freq, q: band.q, enabled: true }));
-    if (dynamicEq.enabled && dynamicBands.length) {
-      const shaped = processStereoDynamicEq(
-        { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
-        dynamicBands,
-        { thresholdDb: dynamicEq.thresholdDb, rangeDb: dynamicEq.rangeDb, attackMs: dynamicEq.attackMs, releaseMs: dynamicEq.releaseMs }
-      );
-      channels = [shaped.left, shaped.right];
-    }
-    const transientSlot = fxRack.find(slot => slot.type === "transient" && slot.enabled);
-    if (transientSlot && transientSlot.mix > 0) {
-      const shaped = processStereoTransientDesigner(
-        { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
-        { attackDb: (transientSlot.param1 * 24) - 12, sustainDb: (transientSlot.param2 * 24) - 12, attackMs: 2, releaseMs: 120 }
-      );
-      const mix = Math.max(0, Math.min(1, transientSlot.mix));
-      const parallelMix = transientSlot.routingMode === "parallel"
-        ? Math.max(0, Math.min(1, transientSlot.parallelMix ?? 0.5))
-        : 1;
-      channels = [
-        Float32Array.from(channels[0], (sample, index) => {
-          const processed = sample * (1 - mix) + shaped.left[index] * mix;
-          return sample * (1 - parallelMix) + processed * parallelMix;
-        }),
-        Float32Array.from(channels[1], (sample, index) => {
-          const processed = sample * (1 - mix) + shaped.right[index] * mix;
-          return sample * (1 - parallelMix) + processed * parallelMix;
-        })
-      ];
-    }
-    // Gate and de-esser are evaluated on the rendered stereo program, using linked detection.
-    if (dynamics.gateEnabled || dynamics.deEsserEnabled) {
-      const cleaned = processStereoDynamics(
-        { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
-        {
-          thresholdDb: 0, ratio: 1, attackMs: 5, releaseMs: 100, kneeDb: 0,
-          gateThresholdDb: dynamics.gateEnabled ? dynamics.gateThreshold : undefined,
-          gateRangeDb: -48,
-          deEsserFrequency: dynamics.deEsserFreq,
-          deEsserReductionDb: dynamics.deEsserEnabled ? dynamics.deEsserAmount : 0
-        }
-      );
-      channels = [cleaned.left, cleaned.right];
-    }
-    const masterRackOutput = processMasterRack({ left: channels[0], right: channels[1], sampleRate: exportSampleRate }, { ...mastering, compEnabled: mastering.masterComp, limiterEnabled: mastering.masterLimiter });
-    const hardwareOutput = processMasterHardwareRack(masterRackOutput, mastering.hardwareRack);
-    channels = [hardwareOutput.left, hardwareOutput.right];
-    // Target loudness is applied only when the Master Limiter is enabled; no hidden auto-normalization.
-    if (mastering.masterLimiter) {
-      const mastered = normalizeToLufs(
-        { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
-        mastering.targetLufs,
-        mastering.limiterCeilingDb
-      );
-      channels = [mastered.left, mastered.right];
+    if (!bypassAll) {
+      const dynamicBands = eqBands.filter(band => !eqBypass && band.enabled && band.type === "peaking" && (!soloEqBandId || band.id === soloEqBandId)).map(band => ({ frequency: band.freq, q: band.q, enabled: true }));
+      if (dynamicEq.enabled && dynamicBands.length) {
+        const shaped = processStereoDynamicEq(
+          { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
+          dynamicBands,
+          { thresholdDb: dynamicEq.thresholdDb, rangeDb: dynamicEq.rangeDb, attackMs: dynamicEq.attackMs, releaseMs: dynamicEq.releaseMs }
+        );
+        channels = [shaped.left, shaped.right];
+      }
+      const transientSlot = fxRack.find(slot => slot.type === "transient" && slot.enabled);
+      if (transientSlot && transientSlot.mix > 0) {
+        const shaped = processStereoTransientDesigner(
+          { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
+          { attackDb: (transientSlot.param1 * 24) - 12, sustainDb: (transientSlot.param2 * 24) - 12, attackMs: 2, releaseMs: 120 }
+        );
+        const mix = Math.max(0, Math.min(1, transientSlot.mix));
+        const parallelMix = transientSlot.routingMode === "parallel"
+          ? Math.max(0, Math.min(1, transientSlot.parallelMix ?? 0.5))
+          : 1;
+        channels = [
+          Float32Array.from(channels[0], (sample, index) => {
+            const processed = sample * (1 - mix) + shaped.left[index] * mix;
+            return sample * (1 - parallelMix) + processed * parallelMix;
+          }),
+          Float32Array.from(channels[1], (sample, index) => {
+            const processed = sample * (1 - mix) + shaped.right[index] * mix;
+            return sample * (1 - parallelMix) + processed * parallelMix;
+          })
+        ];
+      }
+      // Gate and de-esser are evaluated on the rendered stereo program, using linked detection.
+      if (dynamics.gateEnabled || dynamics.deEsserEnabled) {
+        const cleaned = processStereoDynamics(
+          { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
+          {
+            thresholdDb: 0, ratio: 1, attackMs: 5, releaseMs: 100, kneeDb: 0,
+            gateThresholdDb: dynamics.gateEnabled ? dynamics.gateThreshold : undefined,
+            gateRangeDb: -48,
+            deEsserFrequency: dynamics.deEsserFreq,
+            deEsserReductionDb: dynamics.deEsserEnabled ? dynamics.deEsserAmount : 0
+          }
+        );
+        channels = [cleaned.left, cleaned.right];
+      }
+      const masterRackOutput = processMasterRack({ left: channels[0], right: channels[1], sampleRate: exportSampleRate }, { ...mastering, compEnabled: mastering.masterComp, limiterEnabled: false });
+      const hardwareOutput = processMasterHardwareRack(masterRackOutput, mastering.hardwareRack);
+      channels = [hardwareOutput.left, hardwareOutput.right];
+      // Target loudness is applied only when the Master Limiter is enabled; no hidden auto-normalization.
+      if (mastering.masterLimiter) {
+        const mastered = normalizeToLufs(
+          { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
+          mastering.targetLufs,
+          mastering.limiterCeilingDb
+        );
+        channels = [mastered.left, mastered.right];
+      }
     }
     const wavBuf = encodeWavWithFormat(channels, exportSampleRate, exportBitDepth);
     const blob = new Blob([wavBuf], { type: "audio/wav" });
@@ -2447,7 +2565,7 @@ export function AudioStudioClient({
   }
 
   async function handleExportWav(singleTrack?: DawTrack) {
-    if (tracks.length === 0) return;
+    if (tracks.length === 0 || exporting || savingToProject) return;
     setExporting(true);
     setStatus(
       `Rendering ${exportSampleRate / 1000} kHz / ${exportBitDepth}-bit ${exportBitDepth === 32 ? "Float " : ""}WAV…`
@@ -2458,7 +2576,9 @@ export function AudioStudioClient({
       const a = document.createElement("a");
       a.href = url;
       a.download = filename;
+      document.body.append(a);
       a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       setStatus(`Exported ${filename} (${(blob.size / (1024 * 1024)).toFixed(2)} MB)`);
     } catch (err) {
@@ -2469,10 +2589,10 @@ export function AudioStudioClient({
   }
 
   async function handleSaveMasterToProject() {
-    const projectId =
-      initialProjectId ?? assets.find(a => a.id === selectedAssetId)?.project_id ?? assets[0]?.project_id;
+    if (exporting || savingToProject) return;
+    const projectId = cloudProjectId;
     if (!projectId || tracks.length === 0) {
-      setStatus("Select a project asset first to save master WAV back to your DRIX STUDIO project.");
+      setStatus("Select a project first to save master WAV back to your DRIX STUDIO project.");
       return;
     }
     setSavingToProject(true);
@@ -2499,7 +2619,10 @@ export function AudioStudioClient({
         size_bytes: blob.size,
         metadata: { folder: "Mastered Audio", sampleRate: exportSampleRate, bitDepth: exportBitDepth }
       });
-      if (dbErr) throw new Error(dbErr.message);
+      if (dbErr) {
+        await supabase.storage.from("project-media").remove([objectPath]);
+        throw new Error(dbErr.message);
+      }
       setStatus(`Saved ${filename} to DRIX STUDIO Media Library.`);
     } catch (err) {
       setStatus(`Save failed: ${err instanceof Error ? err.message : "Error"}`);
@@ -2509,6 +2632,7 @@ export function AudioStudioClient({
   }
 
   async function handleFreezeTrack(track: DawTrack) {
+    if (track.frozen) { setStatus("This clip is already frozen. Undo the freeze to edit its inserts."); return; }
     setStatus(`Freezing "${track.name}" through its channel inserts and track FX…`);
     try {
       const dur = Math.max(0.1, track.trimEnd - track.trimStart);
@@ -2532,7 +2656,14 @@ export function AudioStudioClient({
       fade.connect(offline.destination);
       src.start(0, track.trimStart, dur);
       const rendered = await offline.startRendering();
+      const localAudioKey = crypto.randomUUID();
+      await saveLocalAudioBlob(localAudioKey, audioBufferToPcmWav(rendered));
+      stopPlayback();
+      pushTrackHistory();
       updateTrack(track.id, {
+        localAudioKey,
+        assetId: undefined,
+        originalBuffer: rendered,
         buffer: rendered,
         frozen: true,
         trimStart: 0,
@@ -2627,10 +2758,10 @@ export function AudioStudioClient({
   const reaperDeviceBadge = recordingMic
     ? "48 kHz · Recording"
     : playing
-      ? "48 kHz · Active"
+      ? `${(audioCtxRef.current?.sampleRate ?? initialSampleRate) / 1000} kHz · Active`
       : audioOutputDevices.find(d => d.deviceId === selectedAudioOutputId)?.label
-        ? `48 kHz · ${audioOutputDevices.find(d => d.deviceId === selectedAudioOutputId)?.label?.slice(0, 22)}`
-        : "48 kHz · Ready";
+        ? `Output · ${audioOutputDevices.find(d => d.deviceId === selectedAudioOutputId)?.label?.slice(0, 22)}`
+        : "System output · Ready";
 
   const mixSnapshot: MixSnapshot = {
     eqBands, eqBypass, activeEqPreset, dynamics, dynamicEq, fxRack, fxModulation, mastering,
@@ -2781,7 +2912,12 @@ export function AudioStudioClient({
   }
 
   function handleApplyDeliveryPreset(targetValue: string) {
-    setDeliveryPreset(targetValue);
+    if (!targetValue) {
+      setMastering(m => ({ ...m, masterLimiter: false }));
+      setStatus("Delivery normalization off. Mix levels preserved.");
+      return;
+    }
+    setBypassAll(false);
     const targetLufs = Number(targetValue);
     const ceiling = targetLufs <= -20 ? -2.0 : targetLufs <= -15 ? -1.0 : -1.0;
     setMastering(m => ({ ...m, targetLufs, limiterCeilingDb: ceiling, masterLimiter: true }));
@@ -2835,7 +2971,7 @@ export function AudioStudioClient({
         { label: "Import Audio File…", hint: "WAV/MP3/FLAC", onClick: () => { setOpenMenu(null); fileInputRef.current?.click(); } },
         { label: "Load 5-Track Demo Session", hint: "Synth", onClick: () => { setOpenMenu(null); handleLoadDemoSession(); } },
         { label: "Add Selected Project Media", disabled: loadingAsset || !selectedAssetId, onClick: () => { setOpenMenu(null); void handleLoadProjectAsset(); } },
-        { label: "Export Master WAV…", disabled: tracks.length === 0 || exporting, onClick: () => { setOpenMenu(null); void handleExportWav(); } },
+        { label: "Export Master WAV…", disabled: tracks.length === 0 || exporting, onClick: () => { setOpenMenu(null); exportDialog.current?.showModal(); } },
         { label: "Batch Stem Export…", onClick: () => openTool("editing") },
         { label: "Save Master to Project", disabled: tracks.length === 0 || savingToProject, onClick: () => { setOpenMenu(null); void handleSaveMasterToProject(); } }
       ]
@@ -2846,12 +2982,12 @@ export function AudioStudioClient({
       items: [
         { label: "Undo", hint: "Ctrl Z", onClick: () => { setOpenMenu(null); handleUndoTracks(); } },
         { label: "Redo", hint: "Ctrl Y", disabled: redoStack.length === 0, onClick: () => { setOpenMenu(null); handleRedoTracks(); } },
-        { label: "Split Active Track at Playhead", hint: "S", disabled: !activeTrack, onClick: () => { setOpenMenu(null); pushTrackHistory(); handleSplitActiveTrack(); } },
+        { label: "Split Active Track at Playhead", hint: "S", disabled: !activeTrack, onClick: () => { setOpenMenu(null); handleSplitActiveTrack(); } },
         { label: "Normalize Active Track to −1 dB", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) handleNormalizeTrack(activeTrack); } },
         { label: "Duplicate Active Track", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) handleDuplicateTrack(activeTrack); } },
         { label: "Freeze / Render Track DSP", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) void handleFreezeTrack(activeTrack); } },
-        { label: "Delete Active Track", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) setTracks(prev => prev.filter(t => t.id !== activeTrack.id)); } },
-        { label: bypassAll ? "Enable Global FX" : "Bypass All FX (Dry)", onClick: () => { setOpenMenu(null); setBypassAll(b => !b); } },
+        { label: "Delete Active Track", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) deleteClip(activeTrack); } },
+        { label: bypassAll ? "Enable master FX" : "Bypass master FX", onClick: () => { setOpenMenu(null); setBypassAll(b => !b); } },
         { label: "Reset All FX & EQ to Flat", onClick: () => { setOpenMenu(null); handleResetAllEffects(); } }
       ]
     },
@@ -2914,7 +3050,7 @@ export function AudioStudioClient({
       id: "help",
       label: "Help",
       items: [
-        { label: "Shortcuts: Space=Play · L=Loop · M/S=Mute/Solo", onClick: () => setOpenMenu(null) },
+        { label: "Shortcuts: Space=Play · L=Loop · M=Marker · S=Split", onClick: () => setOpenMenu(null) },
         { label: "Tip: Click FX or Plugins (50) for full DSP rack", onClick: () => setOpenMenu(null) },
         { label: "Tip: Double-click ruler to jump to start", onClick: () => { setOpenMenu(null); seekToPlayhead(0); } }
       ]
@@ -2987,7 +3123,7 @@ export function AudioStudioClient({
       const payload = buildWorkspacePayload();
       // Include every track, also ones that exist only in memory.
       const savedTracks = tracks.map(t => ({
-        trackId: t.id, assetId: t.assetId, localAudioKey: t.localAudioKey, name: t.name, group: t.group,
+        trackId: t.id, laneKey: t.laneKey, frozen: t.frozen, assetId: t.assetId, localAudioKey: t.localAudioKey, name: t.name, group: t.group,
         volume: t.volume, pan: t.pan, mono: t.mono, muted: t.muted, solo: t.solo, trimStart: t.trimStart,
         trimEnd: t.trimEnd, offset: t.offset, crossfadeSec: t.crossfadeSec, clipGainDb: t.clipGainDb,
         fadeInSec: t.fadeInSec, fadeOutSec: t.fadeOutSec
@@ -3042,12 +3178,28 @@ export function AudioStudioClient({
 
   return (
     <div
-      className="audio-workstation flex h-[calc(100vh-116px)] min-h-[600px] flex-col overflow-hidden rounded-[12px] border border-white/[0.10] bg-[rgba(11,8,9,0.92)] shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+      className="audio-workstation studio-desktop"
+      onDragOver={e => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDraggingFiles(true);
+      }}
+      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDraggingFiles(false); }}
+      onDrop={e => {
+        e.preventDefault();
+        setDraggingFiles(false);
+        void importFiles(Array.from(e.dataTransfer.files));
+      }}
       onClick={() => { if (openMenu) setOpenMenu(null); }}
     >
+      {restoring && <div className="studio-drop restoring">Restoring session…</div>}
+      {draggingFiles && <div className="studio-drop">Drop files to add tracks</div>}
       <StudioModeBar
         mode={studioMode}
         onMode={handleMode}
+        onExport={() => exportDialog.current?.showModal()}
+        canExport={!!tracks.length && !exporting && !savingToProject}
+        onError={setStatus}
         projects={projects}
         projectId={cloudProjectId}
         onProject={setCloudProjectId}
@@ -3055,22 +3207,40 @@ export function AudioStudioClient({
         onSave={() => void handleCloudSave()}
         onOpen={() => void handleCloudOpen()}
       />
+      <dialog ref={exportDialog} aria-labelledby="render-title" className="render-sheet">
+        <form method="dialog">
+          <div className="render-title"><AudioLines size={24}/><h2 id="render-title">Export master</h2>
+            <button aria-label="Close export" className="ml-auto">✕</button>
+          </div>
+          <p>Stereo WAV · {formatTimeMs(totalDuration)} timeline · {bypassAll ? "Master FX bypassed" : mastering.masterLimiter ? `${mastering.targetLufs} LUFS target` : "Original mix level"}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <label>Sample rate<select value={exportSampleRate} onChange={e => setExportSampleRate(Number(e.target.value) as ExportSampleRate)}>
+              {[44100,48000,96000].map(rate => <option key={rate} value={rate}>{rate / 1000} kHz</option>)}
+            </select></label>
+            <label>Bit depth<select value={exportBitDepth} onChange={e => setExportBitDepth(Number(e.target.value) as WavBitDepth)}>
+              {[16,24,32].map(depth => <option key={depth} value={depth}>{depth}-bit {depth === 32 ? "Float" : "PCM"}</option>)}
+            </select></label>
+          </div>
+          {cloudProjectId && <button className="render-project" onClick={() => void handleSaveMasterToProject()}>Save to {projects.find(p => p.id === cloudProjectId)?.name ?? "project"}</button>}
+          <button className="studio-export" onClick={() => void handleExportWav()}><Download size={16}/> Download WAV</button>
+        </form>
+      </dialog>
       {/* Hidden global audio importer */}
       <input
+        multiple
         ref={fileInputRef}
         type="file"
         accept="audio/*,video/*"
         className="hidden"
         onChange={e => {
-          const f = e.target.files?.[0];
-          if (f) void handleImportLocalFile(f);
+          void importFiles(Array.from(e.target.files ?? []));
           e.target.value = "";
         }}
       />
 
       {/* 1. CLASSIC DESKTOP MENU BAR */}
       <div
-        className="relative z-40 flex h-[28px] shrink-0 items-center gap-0.5 border-b border-white/[0.09] bg-white/[0.03] px-2.5 text-[11px] backdrop-blur-md"
+        className="studio-menus relative z-40 flex h-[28px] shrink-0 items-center gap-0.5 border-b border-white/[0.09] bg-white/[0.03] px-2.5 text-[11px] backdrop-blur-md"
         onClick={e => e.stopPropagation()}
       >
         {dawMenus.map(menu => {
@@ -3111,7 +3281,7 @@ export function AudioStudioClient({
       </div>
 
       {/* 2. UNIFIED GLASS ACTION & DOCK-TAB TOOLBAR */}
-      <div className="flex min-h-[40px] shrink-0 items-center gap-1.5 overflow-x-auto border-b border-white/[0.09] bg-white/[0.025] px-2.5 py-1 backdrop-blur-md">
+      <div className="studio-actions flex min-h-[40px] shrink-0 items-center gap-1.5 overflow-x-auto border-b border-white/[0.09] bg-white/[0.025] px-2.5 py-1 backdrop-blur-md">
         {/* Import / Media / Export */}
         <div className="inline-flex shrink-0 items-center gap-[3px] rounded-[10px] border border-white/[0.08] bg-black/25 p-[2px]">
           <button
@@ -3146,22 +3316,17 @@ export function AudioStudioClient({
           )}
           <select
             aria-label="Delivery preset"
-            value={deliveryPreset}
+            value={mastering.masterLimiter && !bypassAll ? String(mastering.targetLufs) : ""}
             onChange={e => handleApplyDeliveryPreset(e.target.value)}
             className="h-[26px] max-w-[138px] rounded-[7px] border border-white/[0.08] bg-white/[0.05] px-1.5 text-[10.5px] text-[#f5f5f7] outline-none"
           >
+            <option value="" className="bg-[#1c1a1d]">Mix level</option>
+            {![-14, -16, -23].includes(mastering.targetLufs) && <option value={mastering.targetLufs}>Custom ({mastering.targetLufs} LUFS)</option>}
             <option value="-14" className="bg-[#1c1a1d]">YouTube 4K (−14)</option>
             <option value="-16" className="bg-[#1c1a1d]">Podcast (−16)</option>
             <option value="-23" className="bg-[#1c1a1d]">Broadcast (−23)</option>
           </select>
-          <button
-            type="button"
-            onClick={() => void handleExportWav()}
-            disabled={tracks.length === 0 || exporting}
-            className="inline-flex h-[26px] items-center gap-1 rounded-[7px] px-2 text-[11px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-40 cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" /> Export
-          </button>
+
         </div>
 
         {/* Edit Tools */}
@@ -3192,8 +3357,8 @@ export function AudioStudioClient({
             S
           </button>
           <button type="button" onClick={() => activeTrack && handleDuplicateTrack(activeTrack)} disabled={!activeTrack} title="Duplicate track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Copy className="h-3.5 w-3.5" /></button>
-          <button type="button" onClick={() => activeTrack && void handleFreezeTrack(activeTrack)} disabled={!activeTrack} title="Freeze track with FX" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Snowflake className="h-3.5 w-3.5" /></button>
-          <button type="button" onClick={() => activeTrack && setTracks(prev => prev.filter(t => t.id !== activeTrack.id))} disabled={!activeTrack} title="Delete track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#a1a1a8] hover:bg-white/[0.12] hover:text-[#ff453a] disabled:opacity-35 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => activeTrack && void handleFreezeTrack(activeTrack)} disabled={!activeTrack || activeTrack.frozen} title={activeTrack?.frozen ? "Already frozen" : "Freeze track with FX"} className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Snowflake className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => activeTrack && deleteClip(activeTrack)} disabled={!activeTrack} title="Delete track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#a1a1a8] hover:bg-white/[0.12] hover:text-[#ff453a] disabled:opacity-35 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
           <button
             type="button"
             onClick={() => setGridSnap(v => !v)}
@@ -3231,15 +3396,15 @@ export function AudioStudioClient({
           })}
         </div>
 
-        <span className="min-w-0 flex-1 truncate px-1 text-[10.5px] text-[#a1a1a8]" aria-live="polite">
-          {status}
-        </span>
+        <span className="flex-1" />
 
         {/* Right FX & Meters toggles */}
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setBypassAll(b => !b)}
+            title="Toggle master effects (B)"
+            aria-pressed={!bypassAll}
             className={`inline-flex h-[28px] items-center gap-1 rounded-[8px] border px-2.5 text-[11px] font-medium cursor-pointer ${
               bypassAll
                 ? "border-[#ff375f]/50 bg-[#ff375f]/20 text-[#ffd5dd]"
@@ -3268,11 +3433,11 @@ export function AudioStudioClient({
         {/* Left/Center Column: TCP + Timeline + Dock */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Unified scrollable TCP + Lanes Grid */}
-          <div className="min-h-0 flex-1 overflow-auto bg-[#0a0a0d]">
+          <div className="studio-arrange min-h-0 flex-1 overflow-auto">
             <div
               className="relative"
               style={{
-                minWidth: timelineZoom > 100 ? `${372 + Math.round((timelineZoom / 100) * 940)}px` : "100%"
+                minWidth: timelineZoom > 100 ? `${372 + Math.round((timelineZoom / 100) * 940)}px` : "max(100%, 710px)"
               }}
             >
               {/* Sticky Overview + Dual-Line Ruler */}
@@ -3927,7 +4092,7 @@ export function AudioStudioClient({
                           );
                         }) : (
                           <div className="pointer-events-none flex h-full items-center gap-3 px-3 text-[12px] text-white/[0.28]">
-                            <span>Click to import audio onto Track {idx + 1}, or press record</span>
+                            <span>{idx === 0 && !tracks.length ? "Drop audio here or click to import" : ""}</span>
                             {idx === 0 && tracks.length === 0 && (
                               <button
                                 type="button"
@@ -3975,6 +4140,23 @@ export function AudioStudioClient({
             </div>
           </div>
 
+          {drawerOpen && !dockExpanded && (
+            <div className="dock-grip" role="separator" aria-label="Resize tools" tabIndex={0}
+              aria-valuemin={15} aria-valuemax={70} aria-valuenow={dockSize}
+              onDoubleClick={() => setDockSize(32)}
+              onKeyDown={event => {
+                if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+                event.preventDefault();
+                setDockSize(size => Math.min(70, Math.max(15, size + (event.key === "ArrowUp" ? 3 : -3))));
+              }}
+              onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)}
+              onPointerMove={event => {
+                if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                const bottom = event.currentTarget.parentElement!.getBoundingClientRect().bottom;
+                setDockSize(Math.min(70, Math.max(15, Math.round((bottom - event.clientY) * 100 / window.innerHeight))));
+              }}
+            />
+          )}
           {/* Pinned Bottom Dock (#dock) — Editor waveform OR full real DRIX tool panel */}
           <section
             className={
@@ -3984,6 +4166,7 @@ export function AudioStudioClient({
                   ? "fixed inset-4 z-50 flex flex-col overflow-hidden rounded-[14px] border border-white/[0.18] bg-[rgba(12,12,16,0.97)] shadow-[0_24px_90px_rgba(0,0,0,0.85)] backdrop-blur-md"
                   : "flex h-[clamp(170px,30vh,270px)] shrink-0 flex-col overflow-hidden border-t border-white/[0.12] bg-gradient-to-b from-[#171216]/95 to-[#100f12]/95"
             }
+            style={dockExpanded ? undefined : { height: `min(${dockSize}dvh, max(100px, 100dvh - 330px))` }}
             aria-label="Audio Studio dock panel"
           >
             <div className="flex h-[28px] shrink-0 items-center justify-between border-b border-white/[0.08] bg-white/[0.03] px-3">
@@ -4033,8 +4216,14 @@ export function AudioStudioClient({
                     onSeek={t => seekToPlayhead(t)}
                   />
                 ) : (
-                  <div className="flex h-full items-center rounded-[12px] bg-[#08080a]/75 px-4 text-[12px] text-white/45">
-                    Select a track with audio to see its waveform up close.
+                  <div className="studio-start">
+                    <AudioLines size={36} strokeWidth={1.6}/>
+                    <h2>Start a session</h2>
+                    <p>Drop audio files onto the timeline, or record a new take.</p>
+                    <div>
+                      <button onClick={() => fileInputRef.current?.click()}><Upload size={15}/> Import files</button>
+                      <button onClick={() => handleMode("record")}><Disc size={15}/> Set up recording</button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -4103,7 +4292,8 @@ export function AudioStudioClient({
                   )}
                 </div>
               )}
-      <div data-audio-workspaces="editing" className={activeWorkspace === "editing" ? "space-y-4" : "hidden"}>
+      {drawerOpen && dockView === "tool" && (activeWorkspace === "editing") && (
+      <div data-audio-workspaces="editing" className="space-y-4">
       <section className="studio-panel overflow-hidden rounded-md border border-white/[0.13]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.13] px-4 py-3">
           <div><div className="text-[13px] font-semibold text-white">Production Workstation</div><div className="text-[10px] text-[#a1a1aa]">Arrangement · Vocal Comping · Clip Envelopes · Reference · Inserts · Stem Delivery</div></div>
@@ -4130,7 +4320,9 @@ export function AudioStudioClient({
         </div>
       </section>
       </div>
-      <div data-audio-workspaces="processing mastering" className={activeWorkspace === "processing" || activeWorkspace === "mastering" ? "space-y-4" : "hidden"}>
+      )}
+      {drawerOpen && dockView === "tool" && (activeWorkspace === "processing" || activeWorkspace === "mastering") && (
+      <div data-audio-workspaces="processing mastering" className="space-y-4">
       {/* PRO DSP CONSOLE RACK TABS */}
       <div className="studio-panel overflow-hidden rounded-md border border-white/[0.13]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] px-3 py-2">
@@ -4147,7 +4339,7 @@ export function AudioStudioClient({
               <button
                 key={id}
                 type="button"
-                onClick={() => setRackTab(id)}
+                onClick={() => openTool(id === "master" ? "mastering" : "processing", id)}
                 className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] font-medium cursor-pointer ${
                   rackTab === id
                     ? "bg-[#d11a2a] text-white hover:bg-[#d11a2a]"
@@ -5110,7 +5302,6 @@ export function AudioStudioClient({
                   const normalizedDistance = distance / 5;
                   const x = 100 + Math.sin(azimuth) * normalizedDistance * 66;
                   const y = 80 - Math.sin(elevation) * 43 + Math.cos(azimuth) * normalizedDistance * 16;
-                  const depth = Math.cos(azimuth);
                   return (
                     <svg viewBox="0 0 200 160" role="img" aria-label={`HRTF source at ${Math.round(spatialSlot?.param3 ?? 0)} degrees azimuth and ${Math.round(elevation * 57.2958)} degrees elevation`} className="my-3 h-44 w-full max-w-[230px]">
                       <ellipse cx="100" cy="80" rx="76" ry="25" fill="none" stroke="#374053" strokeWidth="1"/>
@@ -5249,7 +5440,7 @@ export function AudioStudioClient({
                 <div className="space-y-2 pt-1">
                   <button
                     type="button"
-                    disabled={tracks.length === 0 || exporting}
+                    disabled={tracks.length === 0 || exporting || savingToProject}
                     onClick={() => void handleExportWav()}
                     className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#d11a2a] text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
                   >
@@ -5258,7 +5449,7 @@ export function AudioStudioClient({
                   </button>
                   <button
                     type="button"
-                    disabled={tracks.length === 0 || savingToProject}
+                    disabled={tracks.length === 0 || savingToProject || exporting || !cloudProjectId}
                     onClick={() => void handleSaveMasterToProject()}
                     className="studio-keycap flex h-9 w-full items-center justify-center gap-1.5 rounded text-[12px] text-[#f5f5f7] disabled:opacity-40 cursor-pointer"
                   >
@@ -5272,6 +5463,7 @@ export function AudioStudioClient({
         </div>
       </div>
       </div>
+      )}
       <div data-audio-workspaces="recording" className={activeWorkspace === "recording" ? "space-y-5" : "hidden"}>
         <RecordingSuite onRecorded={(blob, name) => {
           const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "DRIX Take"}-${Date.now()}.wav`, { type: "audio/wav" });
@@ -5302,9 +5494,10 @@ export function AudioStudioClient({
           </div>
         </section>
       </div>
-      <div data-audio-workspaces="plugins" className={activeWorkspace === "plugins" ? "space-y-4" : "hidden"}>
+      {drawerOpen && dockView === "tool" && (activeWorkspace === "plugins") && (
+      <div data-audio-workspaces="plugins" className="space-y-4">
         <DrixPluginRack
-          activeBuffer={tracks[0]?.buffer ?? null}
+          activeBuffer={activeTrack?.buffer ?? null}
           chain={pluginChain}
           setChain={setPluginChain}
           chainBypass={pluginBypass}
@@ -5313,16 +5506,22 @@ export function AudioStudioClient({
           setInMix={setPluginsInMix}
         />
       </div>
-      <div data-audio-workspaces="analysis" className={activeWorkspace === "analysis" ? "space-y-4" : "hidden"}>
+      )}
+      {drawerOpen && dockView === "tool" && (activeWorkspace === "analysis") && (
+      <div data-audio-workspaces="analysis" className="space-y-4">
       <SonicField3D tracks={tracks} analyser={analyserLRef.current} isPlaying={playing} />
       <AudioIntelligenceStudio tracks={intelligenceTracks} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
       <SignalPathAutopilot tracks={signalPathTracks} onApply={(trackId, volume) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume } : track))} />
       </div>
-      <div data-audio-workspaces="processing" className={activeWorkspace === "processing" ? "space-y-4" : "hidden"}>
+      )}
+      {drawerOpen && dockView === "tool" && (activeWorkspace === "processing") && (
+      <div data-audio-workspaces="processing" className="space-y-4">
       <Vst3SubstitutionPanel />
       </div>
 
-      <div data-audio-workspaces="mixing" className={activeWorkspace === "mixing" ? "space-y-4" : "hidden"}>
+      )}
+      {drawerOpen && dockView === "tool" && (activeWorkspace === "mixing") && (
+      <div data-audio-workspaces="mixing" className="space-y-4">
       {/* PROFESSIONAL MIXING CONSOLE — Studio One / Cubase Pro channel-strip architecture */}
       <section className="studio-mixer studio-panel overflow-hidden rounded-md border border-white/[0.13]" aria-label="Professional audio mixer">
         <div className="overflow-hidden border-b border-white/[0.13] bg-[rgba(8,8,12,0.68)]">
@@ -5376,7 +5575,7 @@ export function AudioStudioClient({
               </div>
               <div className="w-full rounded-sm border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2 text-center"><div className="font-mono text-[8px] tracking-widest text-[#a1a1aa]">MASTER OUTPUT</div><div className="mt-1 text-[18px] font-bold text-white">{liveMetrics.peakDb.toFixed(1)} <span className="text-[9px] font-normal text-[#a1a1aa]">dBFS</span></div><div className={`mt-1 font-mono text-[9px] ${liveMetrics.clipping ? "text-[#ff453a]" : "text-[#30d158]"}`}>{liveMetrics.clipping ? "CLIPPING · CHECK LEVELS" : "SIGNAL NOMINAL"}</div><div className="mt-1 font-mono text-[8px] text-[#a1a1aa]">{liveMetrics.lufs.toFixed(1)} LUFS · {liveMetrics.phase.toFixed(2)} PHASE</div></div>
               <div className="w-full rounded-sm border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2"><div className="mb-1 flex items-center justify-between font-mono text-[8px] tracking-widest text-[#a1a1aa]"><span>CROSSFADER · A / B</span><span>{djCrossfade === 0 ? "CENTER" : djCrossfade < 0 ? `A ${Math.round(-djCrossfade * 100)}%` : `B ${Math.round(djCrossfade * 100)}%`}</span></div><input aria-label="DJ crossfader A to B" type="range" min={-1} max={1} step={0.01} value={djCrossfade} onChange={event => applyDjCrossfade(Number(event.target.value))} className="studio-slider w-full"/><div className="flex justify-between font-mono text-[8px] text-[#a1a1aa]"><span>DECK A</span><span>CENTER</span><span>DECK B</span></div></div>
-              <div className="grid w-full grid-cols-2 gap-2"><button type="button" onClick={() => void handleTogglePlay()} disabled={!tracks.length} className="h-9 rounded-sm border border-white/[0.14] bg-[rgba(255,255,255,0.12)] font-mono text-[10px] font-bold text-[#a1a1aa] disabled:opacity-40">{playing ? "PAUSE MIX" : "PLAY MIX"}</button><button type="button" onClick={() => { stopPlayback(); setPlayhead(0); }} className="h-9 rounded-sm border border-white/[0.13] bg-[rgba(255,255,255,0.07)] font-mono text-[10px] font-bold text-[#f5f5f7]">STOP / RESET</button></div>
+              <div className="grid w-full grid-cols-2 gap-2"><button type="button" onClick={() => void handleTogglePlay()} disabled={!tracks.length} className="h-9 rounded-sm border border-white/[0.14] bg-[rgba(255,255,255,0.12)] font-mono text-[10px] font-bold text-[#a1a1aa] disabled:opacity-40">{playing ? "PAUSE MIX" : "PLAY MIX"}</button><button type="button" onClick={() => { if (recordingMic) void handleToggleMicRecording(); stopPlayback(); setPlayhead(0); }} className="h-9 rounded-sm border border-white/[0.13] bg-[rgba(255,255,255,0.07)] font-mono text-[10px] font-bold text-[#f5f5f7]">STOP / RESET</button></div>
               <div className="w-full text-center font-mono text-[8px] leading-relaxed text-[#71717a]">Deck focus, EQ and channel gain control the selected source channels. Transport controls the current multitrack mix.</div>
             </div>
           </div>
@@ -5657,7 +5856,7 @@ export function AudioStudioClient({
                   <span>STEREO</span>
                 </div>
                 <span className="mt-0.5 block text-[13px] font-bold tracking-tight text-white">MASTER BUS</span>
-                <span className="text-[10px] text-[#a1a1aa]">48 kHz · 24/32-bit</span>
+                <span className="text-[10px] text-[#a1a1aa]">{exportSampleRate / 1000} kHz · {exportBitDepth}-bit</span>
               </div>
 
               {/* Master Bus Side-by-Side Output Fader + dB Scale + Stereo Peak Meter */}
@@ -5876,7 +6075,7 @@ export function AudioStudioClient({
                 <div className="mt-3 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-[10px] font-semibold text-[#f5f5f7]">SIDECHAIN DUCKING</span>
-                    <span className="text-[8px] text-[#71717a]">External trigger · live playback</span>
+                    <span className="text-[8px] text-[#71717a]">External trigger · playback & master WAV</span>
                   </div>
                   {(() => {
                     const settings = sidechainSettings[activeTrack.id] ?? { sourceTrackId: "", amount: 0.65, thresholdDb: -28, attackMs: 8, releaseMs: 160 };
@@ -5927,6 +6126,7 @@ export function AudioStudioClient({
         })()}
       </section>
       </div>
+      )}
             </div>
           </section>
         </div>
@@ -5987,6 +6187,7 @@ export function AudioStudioClient({
         </button>
       </div>
 
+      <div className="studio-feedback" role="status" title={status}>{status}</div>
       {/* 5. PINNED FULL-WIDTH HARDWARE TRANSPORT BAR */}
       <footer className="flex h-[48px] shrink-0 items-center gap-2 overflow-x-auto border-t border-white/[0.09] bg-white/[0.03] px-2.5 backdrop-blur-md">
         <button
@@ -6000,7 +6201,7 @@ export function AudioStudioClient({
         </button>
         <button
           type="button"
-          onClick={() => { stopPlayback(); setPlayhead(0); }}
+          onClick={() => { if (recordingMic) void handleToggleMicRecording(); stopPlayback(); setPlayhead(0); }}
           title="Stop"
           aria-label="Stop"
           className="grid h-[32px] w-[38px] shrink-0 place-items-center rounded-[8px] border border-white/[0.10] bg-white/[0.07] text-[#f5f5f7] hover:bg-white/[0.14] cursor-pointer"
@@ -6024,8 +6225,8 @@ export function AudioStudioClient({
         <button
           type="button"
           onClick={() => void handleToggleMicRecording()}
-          title="Record"
-          aria-label="Record"
+          title={recordingMic ? "Finish take (R)" : "Record (R)"}
+          aria-label={recordingMic ? "Finish take" : "Record audio"}
           className={`grid h-[32px] w-[38px] shrink-0 place-items-center rounded-[8px] border transition cursor-pointer ${
             recordingMic
               ? "border-[#ff453a] bg-[#ff453a] text-white"
@@ -6118,16 +6319,16 @@ export function AudioStudioClient({
         const target = contextMenu.trackId ? tracks.find(t => t.id === contextMenu.trackId) ?? null : null;
         const menuItems: Array<[string, string, () => void, boolean?]> = target
           ? [
-              ["Split at playhead", "S", () => { pushTrackHistory(); handleSplitActiveTrack(); }],
+              ["Split at playhead", "S", () => { handleSplitActiveTrack(); }],
               ["Copy", "Ctrl C", () => handleCopyTrack(target)],
               ["Paste", "Ctrl V", () => handlePasteTrack(), !clipClipboard],
-              ["Duplicate", "Ctrl D", () => { pushTrackHistory(); handleDuplicateTrack(target); }],
+              ["Duplicate", "Ctrl D", () => { handleDuplicateTrack(target); }],
               ["Normalise to −1 dB", "", () => handleNormalizeTrack(target)],
               ["Reverse", "", () => handleReverseTrack(target)],
               ["Remove silence", "", () => handleRemoveSilenceTrack(target)],
               ["Freeze with effects", "", () => void handleFreezeTrack(target)],
               ["Export clip as WAV", "", () => void handleExportWav(target)],
-              ["Delete clip", "Del", () => { pushTrackHistory(); setTracks(prev => prev.filter(t => t.id !== target.id)); setStatus(`Deleted "${target.name}"`); }]
+              ["Delete clip", "Del", () => { deleteClip(target); }]
             ]
           : [
               ["Import audio here", "", () => fileInputRef.current?.click()],

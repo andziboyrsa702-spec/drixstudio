@@ -1,6 +1,8 @@
 "use client";
 
-import { CloudDownload, CloudUpload } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { AudioLines, ChevronLeft, Download, Maximize, Minimize, CloudDownload, CloudUpload } from "lucide-react";
 
 export type StudioMode = "record" | "edit" | "mix" | "master";
 
@@ -19,8 +21,11 @@ export function modeForDockKey(key: string): StudioMode | null {
 const LABELS: Record<StudioMode, string> = { record: "Record", edit: "Edit", mix: "Mix", master: "Master" };
 
 export function StudioModeBar({
-  mode, onMode, projects, projectId, onProject, busy, onSave, onOpen
+  mode, onMode, onExport, canExport, onError, projects, projectId, onProject, busy, onSave, onOpen
 }: {
+  onExport: () => void;
+  canExport: boolean;
+  onError: (message: string) => void;
   mode: StudioMode;
   onMode: (mode: StudioMode) => void;
   projects: Array<{ id: string; name: string }>;
@@ -30,9 +35,27 @@ export function StudioModeBar({
   onSave: () => void;
   onOpen: () => void;
 }) {
+  const [full, setFull] = useState(false);
+  const [supported, setSupported] = useState(false);
+  useEffect(() => {
+    const sync = () => setFull(!!document.fullscreenElement);
+    setSupported(document.fullscreenEnabled);
+    sync();
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { onError("Full screen is unavailable in this window."); }
+  }
   const action = "inline-flex h-8 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.08] px-3.5 text-[11.5px] font-medium text-white hover:bg-white/[0.15] disabled:opacity-40 cursor-pointer";
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.10] bg-white/[0.04] px-3 py-2">
+    <header className="studio-titlebar">
+      <Link href="/" aria-label="Back to Overview" title="Back to Overview" className="studio-brand">
+        <ChevronLeft size={16}/><AudioLines size={23}/><span>Audio Studio</span>
+      </Link>
       <div className="flex gap-1 rounded-full border border-white/[0.10] bg-black/30 p-1" role="group" aria-label="Studio mode">
         {(Object.keys(LABELS) as StudioMode[]).map(id => (
           <button
@@ -46,10 +69,8 @@ export function StudioModeBar({
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {projects.length === 0 ? (
-          <span className="text-[11.5px] text-[#b3aab6]">Create a project to save sessions to the cloud</span>
-        ) : (
+      <div className="studio-session">
+        {projects.length > 0 && (
           <>
             <select
               aria-label="Cloud session project"
@@ -59,11 +80,15 @@ export function StudioModeBar({
             >
               {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
             </select>
-            <button type="button" disabled={busy} onClick={onSave} className={action}><CloudUpload className="h-3.5 w-3.5" /> Save session</button>
-            <button type="button" disabled={busy} onClick={onOpen} className={action}><CloudDownload className="h-3.5 w-3.5" /> Open saved</button>
+            <button type="button" disabled={busy} onClick={onSave} className={action}><CloudUpload className="h-3.5 w-3.5" /> Save</button>
+            <button type="button" disabled={busy} onClick={onOpen} className={action}><CloudDownload className="h-3.5 w-3.5" /> Open</button>
           </>
         )}
+        <button type="button" className="studio-export" disabled={!canExport} onClick={onExport}><Download size={15}/>Export</button>
+        {supported && <button type="button" className="studio-focus" title={full ? "Exit full screen" : "Full screen"} aria-label={full ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>
+          {full ? <Minimize size={16}/> : <Maximize size={16}/>}
+        </button>}
       </div>
-    </div>
+    </header>
   );
 }

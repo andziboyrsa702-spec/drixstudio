@@ -374,7 +374,9 @@ export function encodeWavWithFormat(
   let offset = 44;
   for (let i = 0; i < length; i++) {
     for (let ch = 0; ch < numChannels; ch++) {
-      const s = Math.max(-1, Math.min(1, channels[ch]?.[i] ?? 0));
+      const sample = channels[ch]?.[i] ?? 0;
+      // Float WAV carries headroom above 0 dBFS for subsequent mastering.
+      const s = !Number.isFinite(sample) ? 0 : bitDepth === 32 ? sample : Math.max(-1, Math.min(1, sample));
       if (bitDepth === 16) {
         view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
         offset += 2;

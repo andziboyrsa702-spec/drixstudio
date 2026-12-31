@@ -231,3 +231,34 @@ class DrixLookaheadLimiterProcessor extends AudioWorkletProcessor {
 registerProcessor("drix-live-dsp", DrixLiveDspProcessor);
 registerProcessor("drix-lookahead-limiter", DrixLookaheadLimiterProcessor);
 registerProcessor("drix-pcm-recorder", DrixPcmRecorderProcessor);
+
+// During offline rendering there is no animation clock to drive the live RMS
+// detector. Input 1 controls gain only and must never enter the output mix.
+class DrixOfflineSidechain extends AudioWorkletProcessor {
+  constructor({ processorOptions: settings }) {
+    super();
+    this.threshold = settings.thresholdDb;
+    this.amount = Math.max(0, Math.min(0.9, settings.amount));
+    this.attack = Math.exp(-1 / (sampleRate * Math.max(0.001, settings.attackMs / 1000)));
+    this.release = Math.exp(-1 / (sampleRate * Math.max(0.001, settings.releaseMs / 1000)));
+    this.gain = 1;
+  }
+  process([program, trigger], [output]) {
+    let energy = 0;
+    for (const channel of trigger) {
+      for (let i = 0; i < channel.length; i++) energy += channel[i] * channel[i];
+    }
+    const rms = Math.sqrt(energy / Math.max(1, trigger.length * output[0].length));
+    const activity = Math.min(1, Math.max(0, (20 * Math.log10(Math.max(1e-6, rms)) - this.threshold) / 18));
+    const target = 1 - activity * this.amount;
+    const coefficient = target < this.gain ? this.attack : this.release;
+    for (let i = 0; i < output[0].length; i++) {
+      this.gain = target + coefficient * (this.gain - target);
+      for (let ch = 0; ch < output.length; ch++) {
+        output[ch][i] = ((program[ch] || program[0])?.[i] ?? 0) * this.gain;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("drix-offline-sidechain", DrixOfflineSidechain);
