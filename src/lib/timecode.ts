@@ -51,8 +51,9 @@ export function formatRelativeDate(iso: string): string {
 
 function formatSrtTimestamp(seconds: number, separator: "," | "."): string {
   const safe = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
-  const ms = Math.round((safe % 1) * 1000);
-  const totalSec = Math.floor(safe);
+  const ticks = Math.round(safe * 1000);
+  const ms = ticks % 1000;
+  const totalSec = Math.floor(ticks / 1000);
   const s = totalSec % 60;
   const m = Math.floor(totalSec / 60) % 60;
   const h = Math.floor(totalSec / 3600);
@@ -100,8 +101,8 @@ export function parseSubtitles(content: string): CaptionCue[] {
     const timeIdx = lines.findIndex(l => l.includes("-->"));
     if (timeIdx === -1) continue;
     const [startRaw, endRaw] = lines[timeIdx].split("-->");
-    const start = Number(parseTimestampToSeconds(startRaw).toFixed(2));
-    const end = Number(parseTimestampToSeconds((endRaw || "").trim().split(/\s+/)[0] || "0").toFixed(2));
+    const start = Number(parseTimestampToSeconds(startRaw).toFixed(3));
+    const end = Number(parseTimestampToSeconds((endRaw || "").trim().split(/\s+/)[0] || "0").toFixed(3));
     if (end <= start) continue;
 
     let text = lines.slice(timeIdx + 1).join(" ").trim();

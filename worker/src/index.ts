@@ -480,8 +480,9 @@ function buildClipAudioFilters(clip: TimelineClip, clipOutDuration: number): str
 
 function formatAssTime(seconds: number): string {
   const safe = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
-  const cs = Math.floor((safe % 1) * 100);
-  const total = Math.floor(safe);
+  const ticks = Math.round(safe * 100);
+  const cs = ticks % 100;
+  const total = Math.floor(ticks / 100);
   const s = total % 60;
   const m = Math.floor(total / 60) % 60;
   const h = Math.floor(total / 3600);
@@ -716,7 +717,6 @@ async function renderJob(job: RenderJob) {
       const finalArgs = ["-y", "-i", baseMaster];
       const filterParts: string[] = [];
       let vChain = "[0:v]";
-      const aChain = "[0:a]";
       let nextInput = 1;
 
       if (hasOverlay && overlayLayer) {
@@ -748,7 +748,7 @@ async function renderJob(job: RenderJob) {
       finalArgs.push(
         "-filter_complex", filterParts.join(";"),
         "-map", vChain,
-        "-map", aChain,
+        "-map", "0:a:0",
         "-c:v", "libx264",
         "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",

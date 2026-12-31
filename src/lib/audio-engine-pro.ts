@@ -175,8 +175,6 @@ export function processStereoDynamics(pcm: StereoPcm, settings: ProDynamicsSetti
   const gateFloor = clamp(settings.gateRangeDb ?? -48, -96, 0);
   const ess = settings.deEsserReductionDb ?? 0;
   const essFreq = clamp(settings.deEsserFrequency ?? 6500, 2000, sampleRate * 0.45);
-  const essL = runBiquad(left.subarray(0, n), biquadCoefficients("peaking", sampleRate, essFreq, 1.2, 0));
-  const essR = runBiquad(right.subarray(0, n), biquadCoefficients("peaking", sampleRate, essFreq, 1.2, 0));
   const essHigh = biquadCoefficients("highpass", sampleRate, essFreq * 0.72, 0.8);
   const essLow = biquadCoefficients("lowpass", sampleRate, Math.min(sampleRate * 0.45, essFreq * 1.45), 0.8);
   const essBandL = runBiquad(runBiquad(left.subarray(0, n), essHigh), essLow);

@@ -1914,6 +1914,9 @@ export function AudioStudioClient({
     groupBusSettings,
     trackAutomation,
     auxReturnSettings,
+    dynamics.gateEnabled,
+    dynamics.deEsserEnabled,
+    mastering.masterLimiter,
     dynamicEq,
     fxRack
   ]);

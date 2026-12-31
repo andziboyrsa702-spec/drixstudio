@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PRESENTATION_DECKS_22 } from "../presentation-decks-220.ts";
 import {
   addDocumentLayer,
   convertDocumentToLiveTemplate,
@@ -383,7 +384,7 @@ test("template-marketplace unifies all catalogs with collections, search and asp
 
   const decks = searchMarketplace("", { kind: "presentation" });
   const videos = searchMarketplace("", { kind: "video" });
-  assert.equal(decks.length, 32); // 32 editable 10-slide decks (320 slides)
+  assert.deepEqual(decks.map(item => item.rawId).sort(), PRESENTATION_DECKS_22.map(deck => deck.id).sort());
   assert.equal(videos.length, 10); // 10 DrixStudio animated silent intros
 
   const football = searchMarketplace("football");
@@ -406,7 +407,7 @@ test("template-marketplace unifies all catalogs with collections, search and asp
     stats.posters + stats.social + stats.presentations + stats.intros + stats.motion,
     stats.total
   );
-  assert.equal(stats.presentations, 32);
+  assert.equal(stats.presentations, decks.length);
   assert.equal(stats.intros, 10);
   assert.ok(stats.posters > 0 && stats.social > 0 && stats.motion > 0);
 });

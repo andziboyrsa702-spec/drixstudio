@@ -676,14 +676,13 @@ export function computeSpeakerTalkTime(
 
 function toSrtTimestamp(sec: number): string {
   const safe = Math.max(0, sec);
-  const ms = Math.round((safe % 1) * 1000);
-  const total = Math.floor(safe);
+  const ticks = Math.round(safe * 1000);
+  const ms = ticks % 1000;
+  const total = Math.floor(ticks / 1000);
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(
-    Math.min(999, ms)
-  ).padStart(3, "0")}`;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
 }
 
 function toVttTimestamp(sec: number): string {
@@ -766,8 +765,9 @@ export function buildFfmpegSubtitleFilter(
 
 function toAssTimestamp(sec: number): string {
   const safe = Math.max(0, sec);
-  const cs = Math.floor((safe % 1) * 100);
-  const total = Math.floor(safe);
+  const ticks = Math.round(safe * 100);
+  const cs = ticks % 100;
+  const total = Math.floor(ticks / 100);
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
