@@ -1,4 +1,5 @@
 "use client";
+import {clearEditorMediaCache} from "@/lib/drix-media-cache";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1125,7 +1126,7 @@ export function SettingsClient({
                   <h3 className="text-[13.5px] font-semibold text-[#f5f5f7]">Active Sessions</h3>
                   <p className="text-[12px] text-[#a1a1aa]">Sign out of DRIX STUDIO across all browsers and desktop installations.</p>
                 </div>
-                <form action={signOutAllSessions}>
+                <form action={signOutAllSessions} onSubmit={()=>clearEditorMediaCache()}>
                   <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.13] bg-[rgba(209,26,42,0.16)] px-4 text-[12px] font-medium text-[#ff453a] hover:bg-[rgba(209,26,42,0.16)] cursor-pointer">
                     <LogOut className="h-3.5 w-3.5" /> Sign Out Everywhere
                   </button>

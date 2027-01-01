@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld("drixDesktop", {
   updatePreferences: preferences => ipcRenderer.invoke("drix:update-preferences", preferences),
   checkForUpdates: () => ipcRenderer.invoke("drix:check-updates"),
   onUpdateStatus: callback => { const listener = (_event, message) => callback(message); ipcRenderer.on("drix:update-status", listener); return () => ipcRenderer.removeListener("drix:update-status", listener); },
+  encodeStereo: (pcm,rate,format) => ipcRenderer.invoke("drix:encode-stereo",pcm,rate,format),
   getAudioEngineStatus: () => ipcRenderer.invoke("drix:audio-engine-status"),
   startAudioEngine: () => ipcRenderer.invoke("drix:audio-engine-start"),
   sendAudioEngineCommand: (command, args) => ipcRenderer.invoke("drix:audio-engine-command", command, args),

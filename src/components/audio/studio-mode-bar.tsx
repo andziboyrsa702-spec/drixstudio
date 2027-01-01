@@ -21,8 +21,10 @@ export function modeForDockKey(key: string): StudioMode | null {
 const LABELS: Record<StudioMode, string> = { record: "Record", edit: "Edit", mix: "Mix", master: "Master" };
 
 export function StudioModeBar({
-  mode, onMode, onExport, canExport, onError, projects, projectId, onProject, busy, onSave, onOpen
+  mode, onMode, mixer, onEngineering, onExport, canExport, onError, projects, projectId, onProject, busy, onSave, onOpen
 }: {
+  mixer:React.ReactNode;
+  onEngineering: () => void;
   onExport: () => void;
   canExport: boolean;
   onError: (message: string) => void;
@@ -84,6 +86,8 @@ export function StudioModeBar({
             <button type="button" disabled={busy} onClick={onOpen} className={action}><CloudDownload className="h-3.5 w-3.5" /> Open</button>
           </>
         )}
+        {mixer}
+        <button type="button" className={action} onClick={onEngineering}>Engineering</button>
         <button type="button" className="studio-export" disabled={!canExport} onClick={onExport}><Download size={15}/>Export</button>
         {supported && <button type="button" className="studio-focus" title={full ? "Exit full screen" : "Full screen"} aria-label={full ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>
           {full ? <Minimize size={16}/> : <Maximize size={16}/>}

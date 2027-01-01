@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowRightLeft,
   Camera,
@@ -134,24 +134,17 @@ export function MobileRemoteClient() {
   const [deviceLabel, setDeviceLabel] = useState("Mobile Controller");
   const [session, setSession] = useState<StoredSession | null>(null);
   const [approvalStatus, setApprovalStatus] = useState<ApprovalStatus | null>(null);
+  const [operatorRole,setOperatorRole]=useState("observer");
   const [state, setState] = useState<RemoteState | null>(null);
   const [hostConnected, setHostConnected] = useState(false);
   const [tapMode, setTapMode] = useState<"cut" | "preview">("cut");
   const [error, setError] = useState("");
   const [pairing, setPairing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const bcRef = useRef<BroadcastChannel | null>(null);
+
 
   useEffect(() => {
     setDeviceLabel(guessDeviceLabel());
-    try {
-      if (typeof BroadcastChannel !== "undefined") {
-        bcRef.current = new BroadcastChannel("drix-live-remote");
-      }
-    } catch {
-      bcRef.current = null;
-    }
-
     const params = new URLSearchParams(window.location.search);
     const codeParam = cleanPairingCode(params.get("code") || "");
     if (codeParam) {
@@ -172,9 +165,7 @@ export function MobileRemoteClient() {
       // ignore corrupted session
     }
 
-    return () => {
-      bcRef.current?.close();
-    };
+
   }, []);
 
   const clearSession = useCallback((message = "") => {
@@ -197,6 +188,7 @@ export function MobileRemoteClient() {
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         approvalStatus?: ApprovalStatus;
+        operatorRole?:string;
         state?: RemoteState;
         hostConnected?: boolean;
         error?: string;
@@ -218,6 +210,7 @@ export function MobileRemoteClient() {
       setHostConnected(Boolean(json.hostConnected));
       const nextStatus = json.approvalStatus ?? "pending";
       setApprovalStatus(nextStatus);
+      setOperatorRole(json.operatorRole??"full");
       if (nextStatus === "approved" && json.state) {
         setState(json.state);
       }
@@ -261,17 +254,14 @@ export function MobileRemoteClient() {
     mediaId?: string;
   }) {
     if (!session || approvalStatus !== "approved") return;
+    const audio=["mute-mic","mute-master","mute-ext","mute-media","mute-all","set-gain","ftb-mute-audio"].includes(payload.action);
+    if(operatorRole==="observer"||(operatorRole==="director"&&audio)||(operatorRole==="audio"&&!audio)){setError("Your "+operatorRole+" role does not permit this control.");return;}
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function" && payload.action !== "set-gain") {
       try {
         navigator.vibrate(payload.action === "ftb" ? [25, 20, 25] : 16);
       } catch {
         // ignore
       }
-    }
-    try {
-      bcRef.current?.postMessage({ type: "drix-remote-cmd", roomId: session.roomId, ...payload });
-    } catch {
-      // ignore
     }
     if (payload.action !== "set-gain") setBusy(true);
     try {
@@ -288,7 +278,7 @@ export function MobileRemoteClient() {
         state?: RemoteState;
         error?: string;
       };
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401 || (res.status === 403 && !json.error?.includes("Operator role"))) {
         clearSession(json.error || "Device access expired or revoked.");
         return;
       }
@@ -330,6 +320,7 @@ export function MobileRemoteClient() {
         roomId?: string;
         deviceToken?: string;
         approvalStatus?: ApprovalStatus;
+        operatorRole?:string;
         error?: string;
       };
       if (!res.ok || !json.ok || !json.roomId || !json.deviceToken) {
@@ -493,7 +484,7 @@ export function MobileRemoteClient() {
                 STANDBY
               </span>
             )}
-            <span className="text-xs font-medium text-[var(--ink-secondary)]">Paired</span>
+            <span className="text-xs font-medium text-[var(--ink-secondary)]">Paired · {operatorRole}</span>
             {hostConnected ? (
               <Wifi className="h-3.5 w-3.5 text-[#30d158]" />
             ) : (

@@ -12,7 +12,7 @@ export default async function ShortsFactoryPage({ searchParams }: Props) {
     supabase.from("projects").select("id, name").order("updated_at", { ascending: false }),
     supabase
       .from("media_assets")
-      .select("id, project_id, object_path, original_filename, media_type, size_bytes, mime_type")
+      .select("id, project_id, object_path, original_filename, media_type, size_bytes, mime_type,duration_ms")
       .in("media_type", ["video", "audio", "image"])
       .order("created_at", { ascending: false })
       .limit(150)
@@ -42,7 +42,7 @@ export default async function ShortsFactoryPage({ searchParams }: Props) {
       name: item.original_filename,
       url: signedMap.get(item.object_path) ?? null,
       sizeBytes: typeof item.size_bytes === "number" ? item.size_bytes : null,
-      mimeType: item.mime_type ?? "video/mp4"
+      mimeType: item.mime_type ?? "video/mp4", durationSec:typeof item.duration_ms==="number"?item.duration_ms/1000:0
     }));
 
   const assets: ShortsFactoryAsset[] = items

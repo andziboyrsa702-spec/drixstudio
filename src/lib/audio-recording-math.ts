@@ -156,3 +156,21 @@ export function encodeStereoPcm24Wav(left: Float32Array, right: Float32Array, sa
   }
   return buffer;
 }
+
+export type PcmPacket = {left:Float32Array;right:Float32Array;frame:number};
+
+// A single AudioContext frame axis keeps takes aligned even when an input
+// disappears temporarily. Missing samples stay silent instead of shifting time.
+export function alignPackets(packets:PcmPacket[],start:number,end:number) {
+  const size=Math.max(0,end-start);
+  const left=new Float32Array(size),right=new Float32Array(size);
+  let written=0;
+  for(const packet of packets) {
+    const from=Math.max(start,packet.frame),to=Math.min(end,packet.frame+packet.left.length);
+    if(from>=to) continue;
+    left.set(packet.left.subarray(from-packet.frame,to-packet.frame),from-start);
+    right.set(packet.right.subarray(from-packet.frame,to-packet.frame),from-start);
+    written+=to-from;
+  }
+  return {left,right,missing:Math.max(0,size-written)};
+}

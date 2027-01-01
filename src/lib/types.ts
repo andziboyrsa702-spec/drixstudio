@@ -398,6 +398,7 @@ export type TimelineVersionSnapshot = {
   label: string;
   createdAt: string;
   clipCount: number;
+  document?:SavedTimelineItem[];
   clips: Array<{ assetId: string; trimStart: number; trimEnd: number; label?: string }>;
 };
 
@@ -472,7 +473,7 @@ export type MosaicBlurBox = {
   width: number; // 5..80 %
   height: number; // 5..80 %
   strength: number; // 6..32 px
-  mode: "blur" | "pixelate";
+  mode: "blur" | "pixelate" | "solid";
   startTime: number;
   endTime: number;
 };
@@ -703,6 +704,8 @@ export type CanvasShape = {
 };
 
 export type SequenceMeta = {
+  videoFitMode?: "cover"|"contain";
+  reviewNotes?: Array<{id:string;time:number;text:string;author:string;resolved:boolean}>;
   aspectRatio?: AspectRatio;
   fps?: FrameRate;
   resolution?: Resolution;
@@ -741,11 +744,15 @@ export type SequenceMeta = {
     a1Muted?: boolean;
     a2Muted?: boolean;
     a3Muted?: boolean;
+    a1Solo?:boolean; a2Solo?:boolean; a3Solo?:boolean; ccVisible?:boolean; g1Visible?:boolean;
+    v1Locked?:boolean;v2Locked?:boolean;v3Locked?:boolean;g1Locked?:boolean;
   };
   versions?: TimelineVersionSnapshot[];
 };
 
 export type SavedTimelineItem = {
+  id?:string;
+  sourceDuration?:number;
   assetId: string;
   trackId?: "V1" | "V2" | "V3";
   startTime?: number;

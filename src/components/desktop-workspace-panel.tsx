@@ -21,6 +21,7 @@ type DesktopApi = {
   updatePreferences: (preferences: Partial<DesktopState["state"]["preferences"]>) => Promise<{ ok: boolean; state?: DesktopState["state"] }>;
   checkForUpdates: () => Promise<{ ok: boolean; version?: string | null; error?: string }>;
   onUpdateStatus: (callback: (status: { status: string; version?: string; percent?: number; message?: string }) => void) => () => void;
+  encodeStereo?: (pcm:ArrayBuffer,rate:number,format:string)=>Promise<{ok:boolean;data?:ArrayBuffer;rate?:number;error?:string}>;
   getAudioEngineStatus: () => Promise<{ ok: boolean; running?: boolean; ready?: boolean }>;
   startAudioEngine: () => Promise<{ ok: boolean; unavailable?: boolean; error?: string }>;
   sendAudioEngineCommand: (command: string, args?: Record<string, unknown>) => Promise<Record<string, unknown>>;

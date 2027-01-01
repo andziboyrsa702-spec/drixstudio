@@ -20,6 +20,7 @@ import {
   type FaceTrackKeyframe,
   type SocialPlatformTarget,
 } from "@/lib/shorts-editorial-engine";
+import type {ShortsProductionConfig} from "@/lib/shorts-production";
 import type { TranscriptSegment } from "@/lib/shorts-engine";
 
 type ProTab = "editorial" | "captions" | "framing" | "batch";
@@ -38,7 +39,7 @@ type BatchRow = {
   name: string;
   status: string;
   clip_ids: string[];
-  jobs: Array<{ id: string; status: string; progress: number; errorMessage: string | null; ready: boolean }>;
+  jobs: Array<{ id: string; clipId?:string; status: string; progress: number; errorMessage: string | null; ready: boolean }>;
   created_at: string;
 };
 
@@ -53,6 +54,7 @@ export type WorkbenchCandidate = {
   panX: number;
   zoom: number;
   colorPreset: string;
+  production?:ShortsProductionConfig;
 };
 
 export function ShortsProWorkbench({
@@ -61,13 +63,15 @@ export function ShortsProWorkbench({
   activeCandidate,
   aspect,
   onApplySeriesPreset,
-  onUpdateActiveFraming,
+  onUpdateActiveFraming,onUpdateTrack,onBeforeQueue,
 }: {
   projectId: string;
   candidates: WorkbenchCandidate[];
   activeCandidate: WorkbenchCandidate | null;
   aspect: AspectRatioId;
   onApplySeriesPreset?: (preset: { aspect: AspectRatioId; colorPreset?: string }) => void;
+  onBeforeQueue?:()=>Promise<void>;
+  onUpdateTrack?:(frames:FaceTrackKeyframe[])=>void;
   onUpdateActiveFraming?: (patch: { panX: number; zoom: number }) => void;
 }) {
   const [tab, setTab] = useState<ProTab>("editorial");
@@ -75,9 +79,8 @@ export function ShortsProWorkbench({
   const [maxChars, setMaxChars] = useState(26);
 
   // Continuous face-track keyframes (local working preview + manual keyframe append)
-  const [keyframes, setKeyframes] = useState<FaceTrackKeyframe[]>([
-    { timeSec: 0, cx: 0.5, cy: 0.36, zoom: 120, speaker: "Speaker 1", source: "detected" },
-  ]);
+  const keyframes=useMemo(()=>activeCandidate?.production?.keyframes??[],[activeCandidate?.production?.keyframes]);
+  function setKeyframes(update:(prev:FaceTrackKeyframe[])=>FaceTrackKeyframe[]){onUpdateTrack?.(update(keyframes));}
   const [scrubTime, setScrubTime] = useState(0);
   const [profiles, setProfiles] = useState(() => defaultFramingProfiles());
 
@@ -137,7 +140,7 @@ export function ShortsProWorkbench({
   }, [projectId]);
 
   useEffect(() => {
-    if (tab === "batch") void loadSeriesAndBatches();
+    if(tab!=="batch")return;void loadSeriesAndBatches();const timer=setInterval(()=>void loadSeriesAndBatches(),2500);return ()=>clearInterval(timer);
   }, [tab, loadSeriesAndBatches]);
 
   async function saveSeriesPreset() {
@@ -178,6 +181,7 @@ export function ShortsProWorkbench({
     if (!projectId || selectedBatchClipIds.length === 0) return;
     setBusy(true); setStatusMsg("Queuing approved clips for durable rendering…");
     try {
+      await onBeforeQueue?.();
       const res = await fetch("/api/shorts/batch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -187,7 +191,6 @@ export function ShortsProWorkbench({
           clipIds: selectedBatchClipIds,
           sharedStyle: {
             aspectRatio: aspect,
-            colorPreset: activeCandidate?.colorPreset || "Rec.709 Neutral",
           },
         }),
       });
@@ -195,18 +198,25 @@ export function ShortsProWorkbench({
       if (!res.ok) throw new Error(data.error || "Could not queue batch.");
       setBatchName("");
       setSelectedBatchClipIds([]);
-      setStatusMsg(`Queued ${data.queuedJobs ?? 0} render job(s) on the durable worker.`);
+      setStatusMsg(`Queued ${data.queuedJobs ?? 0} render job(s).${data.failures?.length?" "+data.failures.length+" clip(s) failed validation or quota.":""}`);
       void loadSeriesAndBatches();
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : "Batch queue failed.");
     } finally { setBusy(false); }
   }
 
+  async function jobAction(job:BatchRow["jobs"][number],action:"cancel"|"download"|"retry"){
+    setBusy(true);try{
+      if(action==="retry"){if(!job.clipId)throw Error("Original candidate link unavailable.");await onBeforeQueue?.();const res=await fetch("/api/shorts/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,clipIds:[job.clipId],name:"Retry "+job.clipId.slice(0,8)})});const data=await res.json();if(!res.ok||!data.queuedJobs)throw Error(data.error||"Retry failed");setStatusMsg("Retry queued.");}
+      else{const res=await fetch("/api/shorts/render?jobId="+encodeURIComponent(job.id),{method:action==="cancel"?"DELETE":"GET",cache:"no-store"});const data=await res.json();if(!res.ok)throw Error(data.error||"Job action failed");if(action==="download"&&data.job?.downloadUrl){const a=document.createElement("a");a.href=data.job.downloadUrl;a.download="";a.target="_blank";a.rel="noopener";a.click();}else if(action==="cancel")setStatusMsg(data.warning||"Queued job cancelled.");}
+      await loadSeriesAndBatches();
+    }catch(e){setStatusMsg(String(e));}finally{setBusy(false);}
+  }
   const duration = activeCandidate ? Math.max(2, activeCandidate.end - activeCandidate.start) : 30;
   const safeZone = PLATFORM_SAFE_ZONES[safePlatform];
 
   return (
-    <section className="mt-4 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4 space-y-3">
+    <section className="shorts-glass mt-4 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
         <div>
           <h3 className="text-[13px] font-semibold text-[#f5f5f7]">Production Workbench</h3>
@@ -448,6 +458,7 @@ export function ShortsProWorkbench({
                       <span className="font-mono uppercase text-[#a1a1aa]">{b.status}</span>
                     </div>
                     <div className="text-[10px] text-[#71717a]">{b.jobs.length} worker job{b.jobs.length === 1 ? "" : "s"}</div>
+                    {b.jobs.map(j=><div key={j.id} className="mt-2 border-t border-white/10 pt-2"><div className="flex flex-wrap items-center gap-2"><span>{j.status} · {j.progress}%</span><div className="h-1.5 min-w-[50px] flex-1 rounded bg-white/10"><div className="h-full rounded bg-[#ff5468]" style={{width:Math.max(0,Math.min(100,j.progress))+"%"}}/></div>{j.status==="queued"&&<button disabled={busy} onClick={()=>void jobAction(j,"cancel")} className="rounded-full border border-white/15 px-2 py-1">Cancel</button>}{j.ready&&<button disabled={busy} onClick={()=>void jobAction(j,"download")} className="rounded-full border border-white/15 px-2 py-1">Download</button>}{["failed","cancelled"].includes(j.status)&&j.clipId&&<button disabled={busy} onClick={()=>void jobAction(j,"retry")} className="rounded-full border border-white/15 px-2 py-1">Retry</button>}</div>{j.errorMessage&&<p className="mt-1 text-xs text-rose-300">{j.errorMessage}</p>}</div>)}
                   </div>
                 ))}
               </div>

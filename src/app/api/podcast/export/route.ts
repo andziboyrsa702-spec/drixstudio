@@ -5,6 +5,9 @@ import crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NextResponse } from "next/server";
+import {createAdminClient} from "@/lib/supabase/admin";
+import {getEffectiveEntitlementsForUser} from "@/lib/server/effective-entitlements";
+import {canUseResolution} from "@/lib/entitlement-access";
 import { createClient } from "@/lib/supabase/server";
 import { requireUserCapability } from "@/lib/server/capability-guard";
 import { canUserEditProject } from "@/lib/server-project-access";
@@ -453,8 +456,7 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required to export." }, { status: 401 });
-  const gate = await requireUserCapability(supabase, user.id, "multiCamPodcast", "Podcast Studio Export");
-  if (!gate.ok) return gate.response;
+
 
   let body: Record<string, unknown>;
   try {
@@ -463,6 +465,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Valid JSON request body required." }, { status: 400 });
   }
 
+  const shortsClipId=typeof body.shortsClipId==="string"?body.shortsClipId:"";
+  if(!shortsClipId){const gate=await requireUserCapability(supabase,user.id,"multiCamPodcast","Podcast Studio Export");if(!gate.ok)return gate.response;}
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
   if (!UUID_RE.test(projectId)) return NextResponse.json({ error: "Valid projectId is required." }, { status: 400 });
   if (!(await canUserEditProject(supabase, user.id, projectId))) {
@@ -510,6 +514,7 @@ export async function POST(request: Request) {
     body.loudnessTarget === -14 ? -14 : body.loudnessTarget === -19 ? -19 : -16;
   const saveToProject = body.saveToProject === true;
   const isAsync = body.async === true;
+  if(shortsClipId&&(isAsync||!UUID_RE.test(shortsClipId)))return NextResponse.json({error:"Invalid Shorts variant request."},{status:400});
   const projectName = typeof body.projectName === "string" ? body.projectName : "Podcast Episode";
   const outputFormat: "mp4" | "audiogram" | "mp3" | "wav" =
     body.outputFormat === "audiogram" ? "audiogram" : body.outputFormat === "mp3" ? "mp3" : body.outputFormat === "wav" ? "wav" : "mp4";
@@ -679,9 +684,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ jobId, status: "queued" }, { status: 202 });
   }
 
+  let shortsReservation:{admin:ReturnType<typeof createAdminClient>;id:string;owner:string}|null=null;
+  if(shortsClipId){
+    const {data:clip}=await supabase.from("short_clips").select("source_asset_id,start_seconds,end_seconds,approval_status").eq("id",shortsClipId).eq("project_id",projectId).maybeSingle();
+    if(!clip||clip.approval_status!=="approved"||segments.length>2||totalDuration>185||segments.some(s=>s.assetId!==clip.source_asset_id||s.startSec<clip.start_seconds-.01||s.endSec>clip.end_seconds+.01))return NextResponse.json({error:"Approve the saved Short and keep variants within its source bounds."},{status:400});
+    const {data:project}=await supabase.from("projects").select("owner_id").eq("id",projectId).maybeSingle();if(!project)return NextResponse.json({error:"Project unavailable."},{status:404});
+    const {entitlements,error}=await getEffectiveEntitlementsForUser(supabase,project.owner_id);if(error||!canUseResolution(entitlements,resolution))return NextResponse.json({error:"Export allowance or resolution unavailable."},{status:403});
+    let admin:ReturnType<typeof createAdminClient>;try{admin=createAdminClient();}catch{return NextResponse.json({error:"Usage metering unavailable."},{status:503});}
+    const reservation=await admin.rpc("reserve_user_usage",{p_user_id:project.owner_id,p_project_id:projectId,p_metric:"render_seconds",p_quantity:Math.ceil(totalDuration),p_monthly_limit:entitlements.limits.renderMinutesPerMonth*60});
+    if(reservation.error||!reservation.data)return NextResponse.json({error:"Render allowance unavailable."},{status:429});
+    shortsReservation={admin,id:reservation.data,owner:project.owner_id};
+  }
   // Synchronous mode (fast single clips / direct downloads)
-  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "drix-podcast-export-"));
+  let workDir:string|undefined;
   try {
+    workDir=await fs.mkdtemp(path.join(os.tmpdir(), "drix-podcast-export-"));
     const result = await executePodcastRender(renderParams, workDir);
     const fileBuf = await fs.readFile(result.outputPath);
     const asciiFilename = result.filename.replace(/[^\x20-\x7E]/g, "_");
@@ -696,8 +713,9 @@ export async function POST(request: Request) {
       }
     });
   } catch (err) {
+    if(shortsReservation)await shortsReservation.admin.from("usage_records").delete().eq("id",shortsReservation.id).eq("user_id",shortsReservation.owner);
     return safeErrorResponse("RENDER_FAILED", err);
   } finally {
-    await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});
+    if(workDir)await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});
   }
 }

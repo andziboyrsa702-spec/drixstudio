@@ -1047,7 +1047,7 @@ export function ProNleToolboxPanel({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => onUpdateMosaicBox(box.id, { mode: box.mode === "blur" ? "pixelate" : "blur" })}
+                  onClick={() => onUpdateMosaicBox(box.id, { mode: box.mode === "blur" ? "pixelate" : box.mode==="pixelate"?"solid":"blur" })}
                   className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[9.5px] capitalize text-[#f5f5f7] cursor-pointer"
                 >
                   {box.mode}

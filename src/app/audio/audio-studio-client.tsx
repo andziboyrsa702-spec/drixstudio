@@ -35,6 +35,11 @@ import {
   X
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { defaultKeys,isKeyMap,studioKeys } from "@/lib/audio-shortcuts";
+import { DetachedMixer } from "@/components/audio/detached-mixer";
+import { EngineeringDesk } from "@/components/audio/engineering-desk";
+import { TakeJournal, discardTake } from "@/lib/audio-journal";
+import { compRegion, busPath, scheduleEnvelope } from "@/lib/audio-timeline";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
 import { ClipWaveformEditor } from "@/components/audio/clip-waveform-editor";
 import { OverviewWaveformCanvas, TimelineClipCanvas } from "@/components/audio/timeline-clip-canvas";
@@ -54,7 +59,7 @@ import { StereoFieldMonitor } from "@/components/audio/stereo-field-monitor";
 import { SignalPathAutopilot } from "@/components/audio/signal-path-autopilot";
 import { Vst3SubstitutionPanel } from "@/components/audio/vst3-substitution-panel";
 import { formatDuration } from "@/lib/timecode";
-import { normalizeToLufs, processStereoDynamics, processStereoDynamicEq, processStereoTransientDesigner } from "@/lib/audio-engine-pro";
+import { resampleAudioBuffer, normalizeToLufs, processStereoDynamics, processStereoDynamicEq, processStereoTransientDesigner } from "@/lib/audio-engine-pro";
 import { processMasterRack } from "@/lib/mastering-suite";
 import { MASTER_HARDWARE_LIBRARY, createMasterHardwareSlot, processMasterHardwareRack } from "@/lib/master-hardware";
 import {
@@ -99,7 +104,7 @@ import {
   type ChannelProcessingSettings,
   DEFAULT_CHANNEL_PROCESSING,
   type ChannelInsertNodes,
-  configureChannelInsertNodes,
+  configureChannelInsertNodes, compressorDelayFrames, decodeStudioAudio,
   connectChannelProcessing,
   type DynamicsSettings,
   type MasteringSettings,
@@ -114,7 +119,7 @@ import {
   formatBarsBeats,
   saveLocalAudioBlob,
   loadLocalAudioBlob,
-  audioBufferToPcmWav,
+  audioBufferToPcmWav, saveFloatSource,
   DEFAULT_DYNAMICS,
   DEFAULT_MASTERING,
   computePeaks,
@@ -136,6 +141,9 @@ export type StudioAudioAsset = {
 const PLUGIN_CHAIN_KEY = "drix_plugin_chain_v1";
 
 type SavedWorkspace = {
+  layout?:{showInspector:boolean;drawerOpen:boolean;dockSize:number;timelineZoom:number;gridSnap:boolean};
+  bpm?:number; bypassAll?:boolean; loopEnabled?:boolean;
+  loopRange?:{start:number;end:number}|null;
   exportSampleRate?: ExportSampleRate;
   exportBitDepth?: WavBitDepth;
   rackTab?: RackTab;
@@ -170,6 +178,10 @@ type SavedWorkspace = {
     trackId?: string;
     laneKey?: string;
     frozen?: boolean;
+    color?:string;
+    speaker?: string;
+    inverted?: boolean;
+    thaw?: DawTrack["thaw"];
     assetId?: string;
     localAudioKey?: string;
     name?: string;
@@ -199,6 +211,26 @@ type MixSnapshot = {
   pitchKey: number; pitchScale: ScaleType; pitchStrength: number; pitchSpeed: number; pitchMode: "natural" | "robotic"; formantShift: number;
   pluginChain: PluginChainSlot[]; pluginBypass: boolean; pluginsInMix: boolean;
 };
+
+type HistoryEntry=DawTrack[]|MixSnapshot;
+// Count shared source buffers once. Keep at least one undo step even for
+// very large sessions and allow deeper history for lightweight edits.
+function appendHistory(stack:HistoryEntry[],entry:HistoryEntry) {
+  const items=[...stack.slice(-499),entry];
+  const seen=new Set<AudioBuffer>();
+  let bytes=0;
+  for(let i=items.length-1;i>=0;i--) {
+    const item=items[i];
+    if(!Array.isArray(item))continue;
+    for(const t of item) for(const b of [t.buffer,t.originalBuffer]) {
+      if(seen.has(b))continue;
+      seen.add(b);
+      bytes+=b.length*b.numberOfChannels*4;
+    }
+    if(bytes>384*1024**2)return items.slice(Math.min(items.length-1,i+1));
+  }
+  return items;
+}
 
 export function AudioStudioClient({
   assets,
@@ -232,6 +264,7 @@ export function AudioStudioClient({
     return () => navigator.mediaDevices?.removeEventListener?.("devicechange", refresh);
   }, []);
 
+  const [missing,setMissing]=useState<NonNullable<SavedWorkspace["savedTracks"]>>([]);
   const [tracks, setTracks] = useState<DawTrack[]>([]);
   const [trackLevels, setTrackLevels] = useState<Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }>>({});
   const [channelProcessing, setChannelProcessing] = useState<Record<string, ChannelProcessingSettings>>({});
@@ -360,6 +393,10 @@ export function AudioStudioClient({
   const chainLoadedRef = useRef(false);
   const [historyEpoch, setHistoryEpoch] = useState(0);
   const [studioMode, setStudioMode] = useState<StudioMode>("edit");
+  const [keys,setKeys]=useState<Record<string,string>>(defaultKeys);
+  const [engineering,setEngineering]=useState(false);
+  const journal=useRef<TakeJournal|null>(null);
+  const journalCleanup=useRef(new Map<string,string>());
   const exportDialog = useRef<HTMLDialogElement>(null);
   const [dockSize, setDockSize] = useState(32);
   const [draggingFiles, setDraggingFiles] = useState(false);
@@ -410,6 +447,9 @@ export function AudioStudioClient({
   const [batchExportIds,setBatchExportIds]=useState<string[]>([]);
   const [batchExporting,setBatchExporting]=useState(false);
   const [loadingAsset, setLoadingAsset] = useState(false);
+  const [punchToRange,setPunchToRange]=useState(false);
+  const [punchComplete,setPunchComplete]=useState(false);
+  const missingFrames=useRef(0);
   const [recordingMic, setRecordingMic] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
 
@@ -507,8 +547,7 @@ export function AudioStudioClient({
   }, [channelProcessing]);
 
   // Reschedule only on mix edits, not on each animation frame.
-  const automationPosition = useRef(playhead);
-  useEffect(() => { automationPosition.current = playhead; }, [playhead]);
+
   useEffect(() => {
     const ctx = audioCtxRef.current;
     if (!ctx || trackNodesRef.current.size === 0) return;
@@ -519,12 +558,12 @@ export function AudioStudioClient({
       if (!nodes) continue;
       nodes.panner.channelCount = track.mono ? 1 : 2;
       const audible = !track.muted && (!anySolo || track.solo);
-      nodes.gain.gain.setTargetAtTime(audible ? 1 : 0, now, 0.015);
+      nodes.gain.gain.setTargetAtTime(audible ? (track.inverted ? -1 : 1) : 0, now, 0.015);
       const automation = trackAutomation[track.id];
-      if (automation?.volume?.length) scheduleTrackAutomation(nodes.automationGain.gain, automation.volume, automationPosition.current, now, track.volume, 0, 2);
-      else nodes.automationGain.gain.setTargetAtTime(track.volume, now, 0.015);
-      if (automation?.pan?.length) scheduleTrackAutomation(nodes.panner.pan, automation.pan, automationPosition.current, now, track.pan, -1, 1);
-      else nodes.panner.pan.setTargetAtTime(track.pan, now, 0.015);
+      if (automation?.volume?.length) scheduleTrackAutomation(nodes.automationGain.gain, automation.volume, startOffsetRef.current + Math.max(0, now-startWallRef.current), Math.max(now,startWallRef.current), track.volume, 0, 2);
+      else { nodes.automationGain.gain.cancelScheduledValues(now); nodes.automationGain.gain.setTargetAtTime(track.volume, now, 0.015); }
+      if (automation?.pan?.length) scheduleTrackAutomation(nodes.panner.pan, automation.pan, startOffsetRef.current + Math.max(0, now-startWallRef.current), Math.max(now,startWallRef.current), track.pan, -1, 1);
+      else { nodes.panner.pan.cancelScheduledValues(now); nodes.panner.pan.setTargetAtTime(track.pan, now, 0.015); }
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
       nodes.delaySendPre.gain.setTargetAtTime(send.preFader ? send.delay : 0, now, 0.015);
       nodes.delaySendPost.gain.setTargetAtTime(send.preFader ? 0 : send.delay, now, 0.015);
@@ -535,8 +574,7 @@ export function AudioStudioClient({
     }
     for (const group of AUDIO_GROUPS) {
       const node = groupBusNodesRef.current.get(group);
-      const setting = groupBusSettings[group] ?? { gain: 1, muted: false };
-      if (node) node.gain.setTargetAtTime(setting.muted ? 0 : setting.gain, now, 0.015);
+      if (node) node.gain.setTargetAtTime(busPath(groupBusSettings,group).gain, now, 0.015);
     }
   }, [channelSends, groupBusSettings, trackAutomation, trackRouting, tracks]);
 
@@ -548,7 +586,7 @@ export function AudioStudioClient({
   const totalDuration = useMemo(() => {
     if (tracks.length === 0) return 0;
     return Math.max(
-      ...tracks.map(t => t.offset + Math.max(0.1, t.trimEnd - t.trimStart))
+      ...tracks.map(t => t.offset + Math.max(1/t.buffer.sampleRate, t.trimEnd - t.trimStart))
     );
   }, [tracks]);
 
@@ -592,6 +630,8 @@ export function AudioStudioClient({
 
   useEffect(() => {
     try {
+      const keyMap=JSON.parse(localStorage.getItem("drix_studio_keys")??"null");
+      if(isKeyMap(keyMap))setKeys(keyMap);
       const raw = localStorage.getItem(CUSTOM_PRESETS_KEY);
       if (raw) setCustomPresets(JSON.parse(raw) as SavedCustomPreset[]);
     } catch {
@@ -601,6 +641,18 @@ export function AudioStudioClient({
 
   // Auto-restore saved Audio Studio workspace (EQ, Dynamics, FX, Auto-Tune, Master & project tracks)
   const applyWorkspace = useCallback((saved: SavedWorkspace) => {
+    if(saved.layout){
+      setShowInspector(saved.layout.showInspector);
+      setDrawerOpen(saved.layout.drawerOpen);
+      setDockSize(saved.layout.dockSize);
+      setTimelineZoom(saved.layout.timelineZoom);
+      setGridSnap(saved.layout.gridSnap);
+    }
+    if(saved.bpm) setBpm(saved.bpm);
+    setBypassAll(!!saved.bypassAll);
+    setLoopEnabled(!!saved.loopEnabled);
+    setLoopRange(saved.loopRange??null);
+    setMissing([]);
     if (saved.exportSampleRate && [44100, 48000, 96000].includes(saved.exportSampleRate)) setExportSampleRate(saved.exportSampleRate);
     if (saved.exportBitDepth && [16, 24, 32].includes(saved.exportBitDepth)) setExportBitDepth(saved.exportBitDepth);
     if (saved.rackTab) setRackTab(saved.rackTab);
@@ -636,6 +688,7 @@ export function AudioStudioClient({
       setRestoring(true);
       void (async () => {
         const restored: DawTrack[] = [];
+        const unavailable:NonNullable<SavedWorkspace["savedTracks"]>=[];
         const AC =
           window.AudioContext ||
           (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -653,8 +706,8 @@ export function AudioStudioClient({
               const res = await fetch(match.url);
               if (res.ok) audioData = await res.arrayBuffer();
             }
-            if (!audioData) continue;
-            const decoded = await ctx.decodeAudioData(audioData);
+            if (!audioData) {unavailable.push(st);continue;}
+            const decoded = await decodeStudioAudio(ctx,audioData);
             restored.push({
               id: st.trackId ?? crypto.randomUUID(),
               assetId: st.assetId,
@@ -668,7 +721,7 @@ export function AudioStudioClient({
               mono: st.mono,
               muted: st.muted,
               solo: st.solo,
-              frozen: st.frozen ?? false,
+              frozen: st.frozen ?? false, color: st.color, speaker: st.speaker, inverted: st.inverted, thaw: st.thaw,
               laneKey: st.laneKey,
               trimStart: Math.min(st.trimStart, decoded.duration),
               trimEnd: Math.min(st.trimEnd || decoded.duration, decoded.duration),
@@ -678,9 +731,11 @@ export function AudioStudioClient({
               clipGainDb: st.clipGainDb ?? 0, fadeInSec: st.fadeInSec ?? 0, fadeOutSec: st.fadeOutSec ?? 0
             });
           } catch {
-            // skip unreadable track
+            unavailable.push(st);
           }
         }
+        setMissing(unavailable);
+        if(!restored.length) {setTracks([]);setActiveTrackId("");}
         if (restored.length !== saved.savedTracks?.length) {
           setStatus(`Recovered ${restored.length} of ${saved.savedTracks?.length} clips. Some source audio is unavailable.`);
         }
@@ -716,7 +771,8 @@ export function AudioStudioClient({
 
   const buildWorkspacePayload = useCallback(() => {
     return {
-        exportSampleRate, exportBitDepth,
+        layout:{showInspector,drawerOpen,dockSize,timelineZoom,gridSnap},
+        exportSampleRate, exportBitDepth, bpm, bypassAll, loopEnabled, loopRange,
         rackTab,
         channelProcessing,
         channelFxRacks,
@@ -745,10 +801,10 @@ export function AudioStudioClient({
         pluginBypass,
         pluginsInMix,
         arrangementMarkers,
-        savedTracks: tracks
+        savedTracks: [...missing,...tracks
           .filter(t => t.assetId || t.localAudioKey)
           .map(t => ({
-            trackId: t.id, laneKey: t.laneKey, frozen: t.frozen,
+            trackId: t.id, laneKey: t.laneKey, frozen: t.frozen, color:t.color, speaker:t.speaker, inverted:t.inverted, thaw:t.thaw,
             assetId: t.assetId,
             localAudioKey: t.localAudioKey,
             name: t.name,
@@ -762,10 +818,10 @@ export function AudioStudioClient({
             trimEnd: t.trimEnd,
             offset: t.offset,
             crossfadeSec: t.crossfadeSec, clipGainDb: t.clipGainDb, fadeInSec: t.fadeInSec, fadeOutSec: t.fadeOutSec
-          }))
+          }))]
       };
   }, [
-    exportSampleRate, exportBitDepth,
+    exportSampleRate, exportBitDepth, bpm, bypassAll, loopEnabled, loopRange, missing,showInspector,drawerOpen,dockSize,timelineZoom,gridSnap,
     rackTab,
     channelProcessing,
     channelFxRacks,
@@ -814,7 +870,24 @@ export function AudioStudioClient({
     }
     const save = () => {
       try {
-        localStorage.setItem(WORKSPACE_STATE_KEY, JSON.stringify(buildWorkspacePayload()));
+        const snapshot=buildWorkspacePayload();
+        const previous=localStorage.getItem(WORKSPACE_STATE_KEY);
+        const next=JSON.stringify(snapshot);
+        if(previous && previous!==next && !sessionStorage.getItem("drix-backup-initialized")) {
+          try {
+            localStorage.setItem(WORKSPACE_STATE_KEY+".backup",previous);
+            sessionStorage.setItem("drix-backup-initialized","1");
+          } catch { /* prioritize current session */ }
+        }
+        localStorage.setItem(WORKSPACE_STATE_KEY,next);
+        for(const track of snapshot.savedTracks) {
+          const key=track.localAudioKey;
+          const id=key && journalCleanup.current.get(key);
+          if(key && id) {
+            journalCleanup.current.delete(key);
+            void discardTake(id).catch(()=>setStatus("Saved take. Recovery copy retained."));
+          }
+        }
         pendingSave.current = null;
       } catch {
         setStatus("Local session storage is full or unavailable. Save to a project before leaving.");
@@ -907,6 +980,7 @@ export function AudioStudioClient({
       setTracks(prev => [...prev, newTrack]);
       setActiveTrackId(id);
       setStatus(`Added track "${name}" (${buffer.sampleRate} Hz, ${buffer.numberOfChannels}ch, ${formatDuration(buffer.duration)})`);
+      return id;
     },
     []
   );
@@ -921,7 +995,7 @@ export function AudioStudioClient({
       if (!res.ok) throw new Error("Failed to fetch media asset.");
       const ab = await res.arrayBuffer();
       const ctx = getAudioContext();
-      const decoded = await ctx.decodeAudioData(ab);
+      const decoded = await decodeStudioAudio(ctx,ab);
       appendBufferAsTrack(asset.name, decoded, asset.media_type === "audio" ? "Music" : "Dialogue", asset.id);
     } catch (err) {
       setStatus(`Decode error: ${err instanceof Error ? err.message : "Unsupported audio"}`);
@@ -936,6 +1010,7 @@ export function AudioStudioClient({
       await saveLocalAudioBlob(key, originalFile ?? audioBufferToPcmWav(buffer));
       appendBufferAsTrack(name, buffer, group, undefined, key, offsetSec, laneKey);
       setStatus(`Imported "${name}" and saved its PCM source in this workstation's local audio library.`);
+      return key;
     } catch (err) {
       appendBufferAsTrack(name, buffer, group, undefined, undefined, offsetSec, laneKey);
       setStatus(`Imported "${name}", but browser storage could not preserve its source: ${err instanceof Error ? err.message : "Storage unavailable"}`);
@@ -954,7 +1029,7 @@ export function AudioStudioClient({
     try {
       const ab = await file.arrayBuffer();
       const ctx = getAudioContext();
-      const decoded = await ctx.decodeAudioData(ab);
+      const decoded = await decodeStudioAudio(ctx,ab);
       await appendPersistentLocalBuffer(file.name, decoded, "Vocals", file);
     } catch (err) {
       setStatus(`Import failed: ${err instanceof Error ? err.message : "Invalid audio file"}`);
@@ -1014,6 +1089,13 @@ export function AudioStudioClient({
     }
   }
 
+  useEffect(()=>{
+    if(punchComplete && recordingMic && !recorderBusy.current) {
+      setPunchComplete(false);
+      void handleToggleMicRecording();
+    }
+  },[punchComplete,recordingMic]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function toggleRecorder() {
     if (recordingMic) {
       if (liveRecRafRef.current) cancelAnimationFrame(liveRecRafRef.current);
@@ -1029,6 +1111,9 @@ export function AudioStudioClient({
       // Let the final render quantum's transferred PCM message reach the main thread.
       await new Promise(resolve => setTimeout(resolve, 0));
       node?.port.close();
+      const checkpoint=journal.current;
+      journal.current=null;
+      const flushed=checkpoint?.flush();
       micStreamRef.current?.getTracks().forEach(track => track.stop());
       micRecorderRef.current = null;
       micSourceRef.current = null;
@@ -1057,9 +1142,10 @@ export function AudioStudioClient({
         }
         const wav = encodeWavWithFormat([left, right], sampleRate, 24);
         try {
-          const decoded = await getAudioContext().decodeAudioData(wav.slice(0));
+          const decoded = await decodeStudioAudio(getAudioContext(),wav.slice(0));
           pushTrackHistory();
-          await appendPersistentLocalBuffer(
+          await flushed;
+          const key=await appendPersistentLocalBuffer(
             `Vocal Take ${tracks.length + 1}`,
             decoded,
             "Vocals",
@@ -1067,7 +1153,8 @@ export function AudioStudioClient({
             punchInOffset,
             targetLaneKey
           );
-          setStatus(`Recorded ${formatDuration(decoded.duration)} take at ${formatTimeMs(punchInOffset)} (${sampleRate} Hz / 24-bit PCM).`);
+          if(key && checkpoint) journalCleanup.current.set(key,checkpoint.id);
+          if(key) setStatus(`Recorded ${formatDuration(decoded.duration)} take at ${formatTimeMs(punchInOffset)} (${sampleRate} Hz / 24-bit PCM). ${missingFrames.current?missingFrames.current+" missing frames padded with silence.":""}`);
         } catch (err) {
           setStatus(`Could not decode the recorded PCM take: ${err instanceof Error ? err.message : "Decode error"}`);
         }
@@ -1078,7 +1165,12 @@ export function AudioStudioClient({
       return;
     }
 
-    const punchInSec = Math.max(0, playhead);
+    setPunchComplete(false);
+    const punch=punchToRange && loopRange && loopRange.end>loopRange.start ? loopRange : null;
+    if(punch && playing) {setStatus("Stop playback before punching into the selected range.");return;}
+    const punchInSec = punch?.start ?? Math.max(0,playhead);
+    if(punch) {setPlayhead(punch.start);setLoopEnabled(false);}
+    missingFrames.current=0;
     recordStartOffsetRef.current = punchInSec;
     const armedId = Object.keys(armedTrackIds).find(id => armedTrackIds[id]);
     const armedTrack = armedId ? tracks.find(t => t.id === armedId) : undefined;
@@ -1115,6 +1207,7 @@ export function AudioStudioClient({
       micSilentGainRef.current = silent;
       micChunksRef.current = [];
 
+      journal.current=new TakeJournal(context.sampleRate,punchInSec,()=>setStatus("Recording continues, but local recovery storage is unavailable."));
       const recStartMs = performance.now();
       recordStartWallRef.current = recStartMs;
 
@@ -1123,12 +1216,31 @@ export function AudioStudioClient({
       let accSq = 0;
       let accN = 0;
       const bucketSamples = Math.max(512, Math.floor((context.sampleRate || 48000) * 0.03)); // ~30ms columns
+      const limit=punch?Math.max(1,Math.round((punch.end-punch.start)*context.sampleRate)):Infinity;
+      let written=0,expected=0;
+      let firstFrame=tracks.length && !playing?Infinity:0;
       recorder.port.onmessage = event => {
-        const data = event.data as { left?: Float32Array; right?: Float32Array };
-        if (!data.left || !data.right) return;
-        micChunksRef.current.push({ left: data.left, right: data.right });
-        const L = data.left;
-        const R = data.right;
+        const data=event.data as {left:Float32Array;right:Float32Array;frame:number};
+        if(!data.left||!data.right||!Number.isFinite(firstFrame)||written>=limit)return;
+        const frame=data.frame;
+        const skip=Math.max(0,firstFrame-frame);
+        if(skip>=data.left.length)return;
+        const gap=expected?Math.min(limit-written,Math.max(0,frame-expected)):0;
+        if(gap>context.sampleRate*5) {setPunchComplete(true);setStatus("Capture interrupted for more than five seconds.");return;}
+        if(gap) {
+          const silence=new Float32Array(gap);
+          journal.current?.add(silence,silence);
+          micChunksRef.current.push({left:silence,right:silence});
+          missingFrames.current+=gap;
+          written+=gap;
+        }
+        expected=frame+data.left.length;
+        const L=data.left.subarray(skip,skip+limit-written);
+        const R=data.right.subarray(skip,skip+limit-written);
+        journal.current?.add(L,R);
+        micChunksRef.current.push({left:L,right:R});
+        written+=L.length;
+        if(written>=limit)setPunchComplete(true);
         for (let i = 0; i < L.length; i++) {
           const s = Math.max(Math.abs(L[i]), Math.abs(R[i]));
           if (s > accPeak) accPeak = s;
@@ -1159,12 +1271,20 @@ export function AudioStudioClient({
       // Immediately roll backing tracks from the current playhead if not already playing
       if (tracks.length > 0 && !playing && togglePlayRef.current) {
         liveRecAutoStartedPlayRef.current = true;
-        void togglePlayRef.current();
+        await togglePlayRef.current();
+        const backing=audioCtxRef.current;
+        const lead=backing?Math.max(0,startWallRef.current-backing.currentTime):0;
+        firstFrame=Math.round((context.currentTime+lead)*context.sampleRate);
+        expected=firstFrame;
+        recordStartWallRef.current=performance.now()+lead*1000;
       } else {
         liveRecAutoStartedPlayRef.current = false;
       }
     } catch (err) {
       if (liveRecRafRef.current) cancelAnimationFrame(liveRecRafRef.current);
+      if(recTimerRef.current)clearInterval(recTimerRef.current);
+      setRecordingMic(false);
+      journal.current=null;
       try {
         micSourceRef.current?.disconnect();
         micRecorderRef.current?.disconnect();
@@ -1515,7 +1635,7 @@ export function AudioStudioClient({
       let lastUiUpdate = 0;
 
       const tick = (nowMs: number) => {
-        const rawElapsed = startOffsetRef.current + (ctx.currentTime - startWallRef.current);
+        const rawElapsed = startOffsetRef.current + Math.max(0, ctx.currentTime - startWallRef.current);
         const { enabled, range } = loopRef.current;
         const end = enabled && range && range.start < duration ? Math.min(range.end, duration) : duration;
         if (rawElapsed >= end) {
@@ -1817,6 +1937,7 @@ export function AudioStudioClient({
     if (!workletReadyRef.current && (dynamicEq.enabled || dynamics.gateEnabled || dynamics.deEsserEnabled || mastering.masterLimiter || fxRack.some(slot => slot.type === "transient" && slot.enabled))) {
       setStatus("Advanced live DSP worklets are unavailable in this runtime; dynamic EQ, de-essing, gate and transient processing remain available in offline WAV rendering, with compressor fallback for the limiter.");
     }
+    const delayFrames=await compressorDelayFrames(ctx.sampleRate);
     const anySolo = tracks.some(t => t.solo);
     const mixBus = ctx.createGain();
 
@@ -1843,8 +1964,7 @@ export function AudioStudioClient({
     const groupBuses = new Map<string, GainNode>();
     for (const group of AUDIO_GROUPS) {
       const bus = ctx.createGain();
-      const setting = groupBusSettings[group] ?? { gain: 1, muted: false };
-      bus.gain.value = setting.muted ? 0 : setting.gain;
+      bus.gain.value = busPath(groupBusSettings,group).gain;
       bus.connect(mixBus);
       groupBuses.set(group, bus);
     }
@@ -1863,12 +1983,13 @@ export function AudioStudioClient({
     auxReturnNodesRef.current = { delay: delayNode, feedback: delayFeedback, delayReturn, reverbReturn };
 
     const sources: AudioBufferSourceNode[] = [];
+    const starts: Array<(epoch:number)=>void> = [];
     const range = loopEnabled && loopRange && loopRange.start < totalDuration ? loopRange : null;
     const offset = range && (playhead < range.start || playhead >= Math.min(range.end, totalDuration))
       ? range.start : playhead >= totalDuration ? 0 : playhead;
 
     for (const track of tracks) {
-      const clipLen = Math.max(0.05, track.trimEnd - track.trimStart);
+      const clipLen = Math.max(1/track.buffer.sampleRate, track.trimEnd - track.trimStart);
       const trackEnd = track.offset + clipLen;
       if (offset >= trackEnd) continue;
 
@@ -1876,11 +1997,11 @@ export function AudioStudioClient({
       src.buffer = track.buffer;
       const delay = Math.max(0, track.offset - offset);
       const startInClip = track.trimStart + Math.max(0, offset - track.offset);
-      const playLen = Math.max(0.01, track.trimEnd - startInClip);
+      const playLen = Math.max(1/track.buffer.sampleRate, track.trimEnd - startInClip);
 
       const isAudible = !track.muted && (!anySolo || track.solo);
       const gain = ctx.createGain();
-      gain.gain.value = isAudible ? 1 : 0;
+      gain.gain.value = isAudible ? (track.inverted ? -1 : 1) : 0;
 
       const panner = ctx.createStereoPanner();
       panner.channelCountMode = "explicit";
@@ -1899,7 +2020,7 @@ export function AudioStudioClient({
       const high = ctx.createBiquadFilter(); high.type = "highshelf"; high.frequency.value = 8000;
       const compressor = ctx.createDynamicsCompressor(); compressor.knee.value = 6;
       const inserts = { low, mid, high, compressor };
-      configureChannelInsertNodes(inserts, channelProcessing[track.id], ctx.currentTime);
+      configureChannelInsertNodes(inserts, channelProcessing[track.id], ctx.currentTime,true);
       if (!track.frozen) src.connect(low);
       low.connect(mid); mid.connect(high); high.connect(compressor);
       const channelFxOutput = track.frozen ? src : buildFxChain(ctx, compressor, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, ctx.currentTime, [], workletReadyRef.current);
@@ -1938,35 +2059,21 @@ export function AudioStudioClient({
       analyserR.connect(meterSilence);
       meterSilence.connect(mixBus);
       const automation = trackAutomation[track.id];
-      const automationStart = ctx.currentTime + delay;
-      scheduleTrackAutomation(automationGain.gain, automation?.volume ?? [], offset + delay, automationStart, track.volume, 0, 2);
-      scheduleTrackAutomation(panner.pan, automation?.pan ?? [], offset + delay, automationStart, track.pan, -1, 1);
       trackNodesRef.current.set(track.id, { gain, clipEnvelope, automationGain, sidechainGain, panner, analyserL, analyserR, inserts, delaySendPre, delaySendPost, reverbSendPre, reverbSendPost, routeGains });
-
-      // Apply smooth crossfade envelope when audible
-      const clipStartAt = ctx.currentTime + delay;
-      const clipGain = Math.pow(10, track.clipGainDb / 20);
-      const fadeIn = Math.min(track.fadeInSec, playLen / 2);
-      const fadeOut = Math.min(track.fadeOutSec, playLen / 2);
-      const elapsedInClip = Math.max(0, offset - track.offset);
-      const remainingClip = Math.max(0, trackEnd - offset);
-      clipEnvelope.gain.setValueAtTime(clipGain * (fadeIn > elapsedInClip && fadeIn > 0 ? elapsedInClip / fadeIn : 1), clipStartAt);
-      if (fadeIn > elapsedInClip + 0.005) clipEnvelope.gain.linearRampToValueAtTime(clipGain, clipStartAt + fadeIn - elapsedInClip);
-      if (fadeOut > 0.005 && remainingClip > fadeOut) { clipEnvelope.gain.setValueAtTime(clipGain, clipStartAt + remainingClip - fadeOut); clipEnvelope.gain.linearRampToValueAtTime(0.0001, clipStartAt + remainingClip); }
-      const fade = Math.min(track.crossfadeSec, playLen / 3);
-      if (isAudible && fade > 0.005) {
-        gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
-        gain.gain.linearRampToValueAtTime(1, ctx.currentTime + delay + fade);
-        gain.gain.setValueAtTime(1, ctx.currentTime + delay + playLen - fade);
-        gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + delay + playLen);
-      }
-
-      src.start(ctx.currentTime + delay, startInClip, playLen);
+      starts.push(epoch => {
+        const at = epoch + delay;
+        scheduleTrackAutomation(automationGain.gain, automation?.volume ?? [], offset + delay, at, track.volume, 0, 2);
+        scheduleTrackAutomation(panner.pan, automation?.pan ?? [], offset + delay, at, track.pan, -1, 1);
+        scheduleEnvelope(clipEnvelope.gain, track, at, Math.max(0, offset-track.offset));
+        src.start(at-(track.frozen?0:delayFrames/ctx.sampleRate), startInClip, playLen);
+      });
       sources.push(src);
     }
 
     activeSourcesRef.current = sources;
-    startWallRef.current = ctx.currentTime;
+    const epoch = (Math.ceil(ctx.currentTime * ctx.sampleRate) + 2048 + delayFrames) / ctx.sampleRate;
+    startWallRef.current = epoch;
+    starts.forEach(start => start(epoch));
     startOffsetRef.current = offset;
     skipNextHotSwapRef.current = true;
     setPlaying(true);
@@ -2120,22 +2227,6 @@ export function AudioStudioClient({
     return () => clearTimeout(timer);
   }, [playing, buildProcessingGraph]);
 
-  // REAL-TIME TRACK GAIN / PAN / MUTE / SOLO LIVE UPDATES
-  useEffect(() => {
-    if (!playing || !audioCtxRef.current) return;
-    const now = audioCtxRef.current.currentTime;
-    const anySolo = tracks.some(t => t.solo);
-    for (const track of tracks) {
-      const nodes = trackNodesRef.current.get(track.id);
-      if (!nodes) continue;
-      const isAudible = !track.muted && (!anySolo || track.solo);
-      nodes.gain.gain.cancelScheduledValues(now);
-      nodes.gain.gain.setTargetAtTime(isAudible ? 1 : 0, now, 0.015);
-      if (!trackAutomation[track.id]?.volume?.length) nodes.automationGain.gain.setTargetAtTime(track.volume, now, 0.015);
-      if (!trackAutomation[track.id]?.pan?.length) nodes.panner.pan.setTargetAtTime(track.pan, now, 0.015);
-    }
-  }, [playing, tracks, trackAutomation]);
-
   useEffect(() => () => stopPlayback(), [stopPlayback]);
 
   // Synthesized Web Audio BPM Metronome Click Track (Accented Beat 1 + Beats 2-4)
@@ -2166,14 +2257,16 @@ export function AudioStudioClient({
   // Pro DAW Keyboard Shortcuts (matches prototype hotkeys)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (restoring || exportDialog.current?.open || e.defaultPrevented) return;
+      if (restoring || document.querySelector("dialog.engineering[open]") || exportDialog.current?.open || e.defaultPrevented) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       // Sliders are inputs too: let Undo work straight after moving one.
       const isSlider = (e.target as HTMLInputElement | null)?.type === "range";
       const isUndoKey = (e.ctrlKey || e.metaKey) && ["z", "y"].includes(e.key.toLowerCase());
       if ((tag === "INPUT" && !(isSlider && isUndoKey)) || tag === "TEXTAREA" || tag === "SELECT") return;
-      const key = e.key.toLowerCase();
       const mod = e.ctrlKey || e.metaKey;
+      if(e.altKey)return;
+      const pressed=e.key.toLowerCase();
+      const key=!mod && /^[a-z]$/.test(pressed)?Object.keys(studioKeys).find(k=>keys[k]===pressed)??"":pressed;
       if (e.repeat && [" ", "r", "s", "l", "b"].includes(key)) return;
       if (key === " " && !mod) {
         e.preventDefault();
@@ -2227,7 +2320,7 @@ export function AudioStudioClient({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handleTogglePlay, tracks, activeTrackId, playhead, recordingMic, armedTrackIds, restoring]);
+  }, [handleTogglePlay, tracks, activeTrackId, playhead, recordingMic, armedTrackIds, restoring,keys,punchToRange,loopRange]);
 
   function handleResetAllEffects() {
     setEqBands(EQ_PRESETS.flat.bands.map(b => ({ ...b })));
@@ -2272,11 +2365,7 @@ export function AudioStudioClient({
         { rootKey: pitchKey, scale: pitchScale, strength, retuneSpeed: speed },
         pct => setPitchProgress(pct)
       );
-      setTracks(prev =>
-        prev.map(t =>
-          t.id === activeTrack.id ? { ...t, buffer, peaks: computePeaks(buffer) } : t
-        )
-      );
+      await commitSource(activeTrack,buffer);
       setStatus(
         `Pitch corrected ${correctedFrames}/${totalVoicedFrames} voiced frames (${NOTE_NAMES[pitchKey]} ${pitchScale}) on ${activeTrack.name}`
       );
@@ -2287,15 +2376,18 @@ export function AudioStudioClient({
     }
   }
 
-  function handleRevertPitch() {
+  async function commitSource(track:DawTrack,buffer:AudioBuffer,patch:Partial<DawTrack>={}) {
+    const localAudioKey=await saveFloatSource(buffer);
+    stopPlayback();
+    pushTrackHistory();
+    updateTrack(track.id,{localAudioKey,assetId:undefined,buffer,peaks:computePeaks(buffer),...patch});
+  }
+
+  async function handleRevertPitch() {
     if (!activeTrack) return;
-    setTracks(prev =>
-      prev.map(t =>
-        t.id === activeTrack.id
-          ? { ...t, buffer: t.originalBuffer, peaks: computePeaks(t.originalBuffer) }
-          : t
-      )
-    );
+    try {
+      await commitSource(activeTrack,activeTrack.originalBuffer,{trimEnd:Math.min(activeTrack.trimEnd,activeTrack.originalBuffer.duration)});
+    } catch(error) {setStatus("Revert failed: "+String(error));return;}
     setStatus(`Reverted ${activeTrack.name} to original dry recording.`);
   }
 
@@ -2392,13 +2484,15 @@ export function AudioStudioClient({
   }
 
   // Render full multitrack mix or single track offline at chosen Sample Rate & Bit Depth
-  async function renderOfflineWav(singleTrack?: DawTrack): Promise<{ blob: Blob; filename: string }> {
+  async function renderOfflinePcm(singleTrack?: DawTrack, aligned=false) {
+    const stem = !!singleTrack && aligned;
+    const compact = !!singleTrack && !aligned;
     const targetTracks = singleTrack ? [singleTrack] : tracks;
     const anySolo = !singleTrack && targetTracks.some(t => t.solo);
-    const baseDuration = singleTrack
-      ? Math.max(0.1, singleTrack.trimEnd - singleTrack.trimStart)
-      : Math.max(0.1, totalDuration);
-    const hasAuxReturns = targetTracks.some(track => {
+    const baseDuration = compact && singleTrack
+      ? Math.max(1/exportSampleRate, singleTrack.trimEnd - singleTrack.trimStart)
+      : Math.max(1/exportSampleRate, totalDuration);
+    const hasAuxReturns = (aligned ? tracks : targetTracks).some(track => {
       const send = channelSends[track.id];
       return (send?.delay ?? 0) > 0 || (send?.reverb ?? 0) > 0;
     });
@@ -2408,16 +2502,19 @@ export function AudioStudioClient({
     if (frameCount * 2 * (exportBitDepth / 8) > 0xffffffff - 36) {
       throw new Error("WAV exceeds 4 GB. Choose a lower sample rate or bit depth.");
     }
-    const offline = new OfflineAudioContext(2, frameCount, exportSampleRate);
+    const insertDelay=await compressorDelayFrames(exportSampleRate);
+    const masterDelay=!bypassAll && !stem && dynamics.compEnabled ? insertDelay : 0;
+    const preroll=insertDelay/exportSampleRate;
+    const offline = new OfflineAudioContext(2, frameCount+insertDelay+masterDelay, exportSampleRate);
     const offlineWorkletReady = await ensureAudioWorklet(offline);
     const mixBus = offline.createGain();
     // The master transient shaper and compressor run once on rendered PCM.
-    buildProcessingGraph(offline, mixBus, offline.destination, 0, false, false);
+    if(stem) mixBus.connect(offline.destination);
+    else buildProcessingGraph(offline, mixBus, offline.destination, 0, false, false);
     const groupBuses = new Map<string, GainNode>();
     for (const group of AUDIO_GROUPS) {
       const bus = offline.createGain();
-      const setting = groupBusSettings[group] ?? { gain: 1, muted: false };
-      bus.gain.value = setting.muted ? 0 : setting.gain;
+      bus.gain.value = busPath(groupBusSettings,group).gain;
       bus.connect(mixBus); groupBuses.set(group, bus);
     }
     const delayNode = offline.createDelay(2); delayNode.delayTime.value = auxReturnSettings.delayTimeSec;
@@ -2439,7 +2536,7 @@ export function AudioStudioClient({
       const src = offline.createBufferSource();
       src.buffer = track.buffer;
       const g = offline.createGain();
-      g.gain.value = 1;
+      g.gain.value = track.inverted ? -1 : 1;
       const pan = offline.createStereoPanner();
       pan.channelCountMode = "explicit";
       pan.channelCount = track.mono ? 1 : 2;
@@ -2447,12 +2544,7 @@ export function AudioStudioClient({
       const channelInput = track.frozen ? src : connectChannelProcessing(offline, src, channelProcessing[track.id]);
       const fxOutput = track.frozen ? src : buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0, [], offlineWorkletReady);
       const clipEnvelope = offline.createGain();
-      const clipGain = Math.pow(10, track.clipGainDb / 20);
-      const fadeIn = Math.min(track.fadeInSec, Math.max(0.05, track.trimEnd-track.trimStart)/2);
-      const fadeOut = Math.min(track.fadeOutSec, Math.max(0.05, track.trimEnd-track.trimStart)/2);
-      clipEnvelope.gain.setValueAtTime(fadeIn > 0 ? 0.0001 : clipGain, singleTrack ? 0 : track.offset);
-      if (fadeIn > 0) clipEnvelope.gain.linearRampToValueAtTime(clipGain, (singleTrack ? 0 : track.offset)+fadeIn);
-      if (fadeOut > 0) { const start=(singleTrack ? 0 : track.offset)+Math.max(0.05,track.trimEnd-track.trimStart); clipEnvelope.gain.setValueAtTime(clipGain,start-fadeOut); clipEnvelope.gain.linearRampToValueAtTime(0.0001,start); }
+      scheduleEnvelope(clipEnvelope.gain, track, preroll+(compact ? 0 : track.offset), 0);
       const automationGain = offline.createGain();
       automationGain.gain.value = track.volume;
       fxOutput.connect(g);
@@ -2471,7 +2563,7 @@ export function AudioStudioClient({
         postFader = duck;
       }
       postFader.connect(pan);
-      const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
+      const send = stem ? DEFAULT_SEND : { ...DEFAULT_SEND, ...channelSends[track.id] };
       const delaySendPre = offline.createGain(); delaySendPre.gain.value = send.preFader ? send.delay : 0;
       const delaySendPost = offline.createGain(); delaySendPost.gain.value = send.preFader ? 0 : send.delay;
       const reverbSendPre = offline.createGain(); reverbSendPre.gain.value = send.preFader ? send.reverb : 0;
@@ -2481,21 +2573,21 @@ export function AudioStudioClient({
       delaySendPre.connect(delayNode); delaySendPost.connect(delayNode);
       reverbSendPre.connect(reverbInput); reverbSendPost.connect(reverbInput);
       const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
-      pan.connect(route === "master" ? mixBus : (groupBuses.get(route) ?? mixBus));
+      pan.connect(stem || route === "master" ? mixBus : (groupBuses.get(route) ?? mixBus));
       const timelineOffset = track.offset;
-      const contextStart = singleTrack ? 0 : track.offset;
+      const contextStart = preroll+(compact ? 0 : track.offset);
       scheduleTrackAutomation(automationGain.gain, trackAutomation[track.id]?.volume ?? [], timelineOffset, contextStart, track.volume, 0, 2);
       scheduleTrackAutomation(pan.pan, trackAutomation[track.id]?.pan ?? [], timelineOffset, contextStart, track.pan, -1, 1);
 
-      const startAt = singleTrack ? 0 : track.offset;
-      const len = Math.max(0.05, track.trimEnd - track.trimStart);
+      const startAt = (track.frozen?preroll:0)+(compact ? 0 : track.offset);
+      const len = Math.max(1/track.buffer.sampleRate, track.trimEnd - track.trimStart);
       src.start(startAt, track.trimStart, len);
     }
 
     for (const [detector, source] of detectors) faders.get(source)?.connect(detector, 0, 1);
     const rendered = await offline.startRendering();
-    let channels: Float32Array<ArrayBufferLike>[] = [rendered.getChannelData(0), rendered.getChannelData(1)];
-    if (!bypassAll) {
+    let channels: Float32Array<ArrayBufferLike>[] = [0,1].map(i=>rendered.getChannelData(i).subarray(insertDelay+masterDelay));
+    if (!bypassAll && !stem) {
       const dynamicBands = eqBands.filter(band => !eqBypass && band.enabled && band.type === "peaking" && (!soloEqBandId || band.id === soloEqBandId)).map(band => ({ frequency: band.freq, q: band.q, enabled: true }));
       if (dynamicEq.enabled && dynamicBands.length) {
         const shaped = processStereoDynamicEq(
@@ -2553,6 +2645,11 @@ export function AudioStudioClient({
         channels = [mastered.left, mastered.right];
       }
     }
+    return channels;
+  }
+
+  async function renderOfflineWav(singleTrack?: DawTrack) {
+    const channels=await renderOfflinePcm(singleTrack);
     const wavBuf = encodeWavWithFormat(channels, exportSampleRate, exportBitDepth);
     const blob = new Blob([wavBuf], { type: "audio/wav" });
     const base = (singleTrack ? singleTrack.name : "drix-master-mix")
@@ -2632,32 +2729,39 @@ export function AudioStudioClient({
   }
 
   async function handleFreezeTrack(track: DawTrack) {
-    if (track.frozen) { setStatus("This clip is already frozen. Undo the freeze to edit its inserts."); return; }
+    if (track.frozen) {
+      if (!track.thaw) {setStatus("No dry source was stored with this older freeze.");return;}
+      try {
+        const blob=await loadLocalAudioBlob(track.thaw.key);
+        if(!blob) throw Error("Dry source unavailable");
+        const buffer=await decodeStudioAudio(getAudioContext(),await blob.arrayBuffer());
+        stopPlayback();pushTrackHistory();
+        updateTrack(track.id,{frozen:false,localAudioKey:track.thaw.key,thaw:undefined,buffer,originalBuffer:buffer,
+          trimStart:track.thaw.start+track.trimStart,trimEnd:Math.min(buffer.duration,track.thaw.start+track.trimEnd),peaks:computePeaks(buffer)});
+        setStatus("Unfroze "+track.name);
+      } catch(error) {setStatus(String(error));}
+      return;
+    }
     setStatus(`Freezing "${track.name}" through its channel inserts and track FX…`);
     try {
-      const dur = Math.max(0.1, track.trimEnd - track.trimStart);
+      const dur = Math.max(1/track.buffer.sampleRate, track.trimEnd - track.trimStart);
       const sampleRate = track.buffer.sampleRate;
-      const offline = new OfflineAudioContext(2, Math.ceil(dur * sampleRate), sampleRate);
+      const insertDelay=await compressorDelayFrames(sampleRate);
+      const frames=Math.max(1,Math.round(dur*sampleRate));
+      const offline = new OfflineAudioContext(2, frames+insertDelay, sampleRate);
       const offlineWorkletReady = await ensureAudioWorklet(offline);
       const src = offline.createBufferSource();
       src.buffer = track.buffer;
       const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
       const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0, [], offlineWorkletReady);
-      const fade = offline.createGain();
-      const fadeIn = Math.min(track.fadeInSec, dur / 2);
-      const fadeOut = Math.min(track.fadeOutSec, dur / 2);
-      fade.gain.setValueAtTime(fadeIn > 0 ? 0.0001 : 1, 0);
-      if (fadeIn > 0) fade.gain.linearRampToValueAtTime(1, fadeIn);
-      if (fadeOut > 0) {
-        fade.gain.setValueAtTime(1, Math.max(0, dur - fadeOut));
-        fade.gain.linearRampToValueAtTime(0.0001, dur);
-      }
-      fxOutput.connect(fade);
-      fade.connect(offline.destination);
+      // Fades and clip gain remain editable after freezing.
+      fxOutput.connect(offline.destination);
       src.start(0, track.trimStart, dur);
-      const rendered = await offline.startRendering();
-      const localAudioKey = crypto.randomUUID();
-      await saveLocalAudioBlob(localAudioKey, audioBufferToPcmWav(rendered));
+      const wet = await offline.startRendering();
+      const rendered=offline.createBuffer(2,frames,sampleRate);
+      for(let i=0;i<2;i++) rendered.getChannelData(i).set(wet.getChannelData(i).subarray(insertDelay));
+      const dryKey=await saveFloatSource(track.buffer);
+      const localAudioKey=await saveFloatSource(rendered);
       stopPlayback();
       pushTrackHistory();
       updateTrack(track.id, {
@@ -2668,8 +2772,7 @@ export function AudioStudioClient({
         frozen: true,
         trimStart: 0,
         trimEnd: rendered.duration,
-        fadeInSec: 0,
-        fadeOutSec: 0,
+        thaw:{key:dryKey,start:track.trimStart},
         peaks: computePeaks(rendered)
       });
       setStatus(`Froze "${track.name}" with its channel processing and track FX. Mixer gain, pan and master processing remain live.`);
@@ -2770,7 +2873,7 @@ export function AudioStudioClient({
     formantShift, pluginChain, pluginBypass, pluginsInMix
   };
   const takePendingMix = useMixHistory(mixSnapshot, historyEpoch, previous => {
-    setUndoStack(u => [...u.slice(-29), previous]);
+    setUndoStack(u => appendHistory(u,previous));
     setRedoStack([]);
   });
 
@@ -2789,14 +2892,14 @@ export function AudioStudioClient({
   }
 
   function pushTrackHistory() {
-    setUndoStack(prev => [...prev.slice(-29), tracks]);
+    setUndoStack(prev => appendHistory(prev,tracks));
     setRedoStack([]);
   }
 
   function handleUndoTracks() {
     const pending = takePendingMix();
     if (pending) {
-      setRedoStack(r => [...r.slice(-29), mixSnapshot]);
+      setRedoStack(r => appendHistory(r,mixSnapshot));
       applyMix(pending);
       setStatus("Undid last processing change.");
       return;
@@ -2808,11 +2911,11 @@ export function AudioStudioClient({
     const prev = undoStack[undoStack.length - 1];
     setUndoStack(u => u.slice(0, -1));
     if (Array.isArray(prev)) {
-      setRedoStack(r => [...r.slice(-29), tracks]);
+      setRedoStack(r => appendHistory(r,tracks));
       setTracks(prev);
       setStatus("Undid last track change.");
     } else {
-      setRedoStack(r => [...r.slice(-29), mixSnapshot]);
+      setRedoStack(r => appendHistory(r,mixSnapshot));
       applyMix(prev);
       setStatus("Undid last processing change.");
     }
@@ -2826,11 +2929,11 @@ export function AudioStudioClient({
     const next = redoStack[redoStack.length - 1];
     setRedoStack(r => r.slice(0, -1));
     if (Array.isArray(next)) {
-      setUndoStack(u => [...u.slice(-29), tracks]);
+      setUndoStack(u => appendHistory(u,tracks));
       setTracks(next);
       setStatus("Redid track change.");
     } else {
-      setUndoStack(u => [...u.slice(-29), mixSnapshot]);
+      setUndoStack(u => appendHistory(u,mixSnapshot));
       applyMix(next);
       setStatus("Redid processing change.");
     }
@@ -2841,7 +2944,7 @@ export function AudioStudioClient({
     let peak = 0;
     for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
       const data = track.buffer.getChannelData(ch);
-      for (let i = 0; i < data.length; i += 8) {
+      for (let i = Math.round(track.trimStart*track.buffer.sampleRate); i < Math.min(data.length,Math.round(track.trimEnd*track.buffer.sampleRate)); i++) {
         const v = Math.abs(data[i]);
         if (v > peak) peak = v;
       }
@@ -2884,31 +2987,53 @@ export function AudioStudioClient({
     setStatus(`Pasted "${clipClipboard.name}" at ${formatTimeMs(pasted.offset)}`);
   }
 
-  function handleReverseTrack(track: DawTrack) {
+  async function handleReverseTrack(track: DawTrack) {
     const ctx = getAudioContext();
     const reversed = reverseAudioBuffer(ctx, track.buffer);
-    pushTrackHistory();
-    updateTrack(track.id, { buffer: reversed, peaks: computePeaks(reversed) });
+    try {await commitSource(track,reversed);} catch(error){setStatus("Reverse failed: "+String(error));return;}
     setStatus(`Reversed "${track.name}"`);
   }
 
-  function handleRemoveSilenceTrack(track: DawTrack) {
+  async function handleRemoveSilenceTrack(track: DawTrack) {
     const ctx = getAudioContext();
     const trimmed = removeSilenceFromBuffer(ctx, track.buffer, -40, 0.25, 0.04);
     if (!trimmed) {
       setStatus(`No removable silence found in "${track.name}".`);
       return;
     }
-    pushTrackHistory();
-    updateTrack(track.id, {
-      buffer: trimmed,
-      peaks: computePeaks(trimmed),
-      trimStart: 0,
-      trimEnd: trimmed.duration,
-      fadeInSec: Math.min(track.fadeInSec, trimmed.duration * 0.45),
-      fadeOutSec: Math.min(track.fadeOutSec, trimmed.duration * 0.45)
-    });
+    try {
+      await commitSource(track,trimmed,{
+        trimStart:0,trimEnd:trimmed.duration,
+        fadeInSec:Math.min(track.fadeInSec,trimmed.duration*.45),
+        fadeOutSec:Math.min(track.fadeOutSec,trimmed.duration*.45)
+      });
+    } catch(error) {setStatus("Silence removal failed: "+String(error));return;}
     setStatus(`Removed silence from "${track.name}" (${formatTimeMs(track.buffer.duration)} → ${formatTimeMs(trimmed.duration)})`);
+  }
+
+  async function captureComp() {
+    if(!activeTrack)return;
+    try {
+      const target=tracks.find(t=>t.id===compTrackId);
+      if(target===activeTrack)throw Error("Choose a different source take.");
+      const input=activeTrack.buffer;
+      const rate=input.sampleRate;
+      const prior=target?await resampleAudioBuffer(target.buffer,rate):null;
+      const merged=getAudioContext().createBuffer(Math.max(input.numberOfChannels,prior?.numberOfChannels??1),Math.max(input.length,prior?.length??0),rate);
+      for(let i=0;i<merged.numberOfChannels;i++) {
+        const dest=merged.getChannelData(i);
+        if(prior)dest.set(prior.getChannelData(Math.min(i,prior.numberOfChannels-1)));
+        compRegion(dest,input.getChannelData(Math.min(i,input.numberOfChannels-1)),Math.round(compIn*rate),Math.round(compOut*rate),Math.round(.005*rate));
+      }
+      if(target) await commitSource(target,merged,{originalBuffer:merged,trimStart:0,trimEnd:merged.duration,mono:merged.numberOfChannels===1});
+      else {
+        const key=await saveFloatSource(merged);
+        pushTrackHistory();
+        const id=appendBufferAsTrack("Vocal Comp",merged,"Vocals",undefined,key,activeTrack.offset);
+        setCompTrackId(id);
+      }
+      setStatus("Captured take region with 5 ms edge fades.");
+    } catch(error) {setStatus("Comp failed: "+String(error));}
   }
 
   function handleApplyDeliveryPreset(targetValue: string) {
@@ -2982,10 +3107,10 @@ export function AudioStudioClient({
       items: [
         { label: "Undo", hint: "Ctrl Z", onClick: () => { setOpenMenu(null); handleUndoTracks(); } },
         { label: "Redo", hint: "Ctrl Y", disabled: redoStack.length === 0, onClick: () => { setOpenMenu(null); handleRedoTracks(); } },
-        { label: "Split Active Track at Playhead", hint: "S", disabled: !activeTrack, onClick: () => { setOpenMenu(null); handleSplitActiveTrack(); } },
+        { label: "Split Active Track at Playhead", hint: keys.s.toUpperCase(), disabled: !activeTrack, onClick: () => { setOpenMenu(null); handleSplitActiveTrack(); } },
         { label: "Normalize Active Track to −1 dB", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) handleNormalizeTrack(activeTrack); } },
         { label: "Duplicate Active Track", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) handleDuplicateTrack(activeTrack); } },
-        { label: "Freeze / Render Track DSP", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) void handleFreezeTrack(activeTrack); } },
+        { label: activeTrack?.frozen ? "Unfreeze track" : "Freeze / Render Track DSP", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) void handleFreezeTrack(activeTrack); } },
         { label: "Delete Active Track", disabled: !activeTrack, onClick: () => { setOpenMenu(null); if (activeTrack) deleteClip(activeTrack); } },
         { label: bypassAll ? "Enable master FX" : "Bypass master FX", onClick: () => { setOpenMenu(null); setBypassAll(b => !b); } },
         { label: "Reset All FX & EQ to Flat", onClick: () => { setOpenMenu(null); handleResetAllEffects(); } }
@@ -3033,7 +3158,8 @@ export function AudioStudioClient({
         { label: gridSnap ? "Disable Grid Snap" : "Enable Grid Snap", onClick: () => { setOpenMenu(null); setGridSnap(v => !v); } },
         { label: loopEnabled ? "Disable Loop Playback" : "Enable Loop Playback", onClick: () => { setOpenMenu(null); setLoopEnabled(v => !v); } },
         { label: metronomeOn ? "Mute Metronome Click" : "Enable Metronome Click", onClick: () => { setOpenMenu(null); setMetronomeOn(v => !v); } },
-        { label: "Clear Loop Range", disabled: !loopRange, onClick: () => { setOpenMenu(null); setLoopRange(null); } }
+        { label: punchToRange ? "Disable punch to range" : "Punch recording to selected range", disabled: recordingMic || (!loopRange && !punchToRange), onClick:()=>{setOpenMenu(null);setPunchToRange(v=>!v);setStatus(punchToRange?"Range punch disabled.":"Recording will start and stop at the selected range.");} },
+        { label: "Clear Loop Range", disabled: !loopRange, onClick: () => { setOpenMenu(null); setPunchToRange(false); setLoopRange(null); } }
       ]
     },
     {
@@ -3194,8 +3320,51 @@ export function AudioStudioClient({
     >
       {restoring && <div className="studio-drop restoring">Restoring session…</div>}
       {draggingFiles && <div className="studio-drop">Drop files to add tracks</div>}
+      {engineering && <EngineeringDesk
+        keys={keys} changeKeys={next=>{localStorage.setItem("drix_studio_keys",JSON.stringify(next));setKeys(next);}}
+        track={activeTrack} tracks={tracks} select={setActiveTrackId} close={()=>{stopPlayback();setEngineering(false);}}
+        context={getAudioContext} rate={exportSampleRate} depth={exportBitDepth} duration={totalDuration}
+        lanes={trackAutomation} routes={trackRouting} buses={groupBusSettings}
+        time={playhead} playing={playing} play={()=>void handleTogglePlay()}
+        patch={(id,change)=>{pushTrackHistory();updateTrack(id,change);}}
+        route={(id,bus)=>setTrackRouting(prev=>({...prev,[id]:bus}))}
+        bus={(id,setting)=>setGroupBusSettings(prev=>({...prev,[id]:setting}))}
+        automate={(id,lanes)=>setTrackAutomation(prev=>({...prev,[id]:lanes}))}
+        render={renderOfflinePcm}
+        split={t=>{if(activeTrack)handleSplitTrackAtTime(activeTrack,t);setEngineering(false);}}
+        commit={async buffer=>{
+          if(!activeTrack)throw Error("Select a clip first.");
+          const localAudioKey=await saveFloatSource(buffer);
+          const trimEnd=Math.min(buffer.duration,activeTrack.trimEnd+(buffer.duration-activeTrack.buffer.duration));
+          pushTrackHistory();updateTrack(activeTrack.id,{localAudioKey,assetId:undefined,buffer,trimEnd,peaks:computePeaks(buffer)});
+        }}
+        session={buildWorkspacePayload}
+        restore={json=>{
+          const saved=JSON.parse(json) as SavedWorkspace;
+          if(!Array.isArray(saved?.savedTracks)) throw Error("Invalid session.");
+          setEngineering(false);setUndoStack([]);setRedoStack([]);setHistoryEpoch(e=>e+1);applyWorkspace(saved);
+        }}
+        missing={missing.map(t=>t.name??"Unnamed clip")}
+        relink={async(i,file)=>{
+          const old=missing[i],buffer=await decodeStudioAudio(getAudioContext(),await file.arrayBuffer());
+          if(buffer.duration+.001<old.trimEnd) throw Error("The replacement is shorter than the saved region.");
+          const localAudioKey=crypto.randomUUID();
+          await saveLocalAudioBlob(localAudioKey,file);
+          const id=old.trackId??crypto.randomUUID();
+          setTracks(prev=>[...prev,{...old,id,name:old.name??file.name,assetId:undefined,localAudioKey,buffer,originalBuffer:buffer,
+            peaks:computePeaks(buffer),frozen:!!old.frozen,clipGainDb:old.clipGainDb??0,fadeInSec:old.fadeInSec??0,fadeOutSec:old.fadeOutSec??0}]);
+          setMissing(prev=>prev.filter((_,n)=>n!==i));setActiveTrackId(id);
+        }}
+        recover={async(wav,offset)=>{
+          const buffer=await decodeStudioAudio(getAudioContext(),wav);
+          pushTrackHistory();await appendPersistentLocalBuffer("Recovered take",buffer,"Vocals",undefined,offset);
+        }}
+      />}
       <StudioModeBar
         mode={studioMode}
+        mixer={<DetachedMixer tracks={tracks} levels={trackLevels} change={updateTrack} time={playhead}
+          playing={playing} play={()=>{if(!engineering&&!restoring)void handleTogglePlay();}}/>}
+        onEngineering={()=>{if(recordingMic||restoring||exporting){setStatus("Finish recording, restoration or export first.");return;}stopPlayback();setEngineering(true);}}
         onMode={handleMode}
         onExport={() => exportDialog.current?.showModal()}
         canExport={!!tracks.length && !exporting && !savingToProject}
@@ -3357,7 +3526,7 @@ export function AudioStudioClient({
             S
           </button>
           <button type="button" onClick={() => activeTrack && handleDuplicateTrack(activeTrack)} disabled={!activeTrack} title="Duplicate track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Copy className="h-3.5 w-3.5" /></button>
-          <button type="button" onClick={() => activeTrack && void handleFreezeTrack(activeTrack)} disabled={!activeTrack || activeTrack.frozen} title={activeTrack?.frozen ? "Already frozen" : "Freeze track with FX"} className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Snowflake className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => activeTrack && void handleFreezeTrack(activeTrack)} disabled={!activeTrack || (activeTrack.frozen && !activeTrack.thaw)} title={activeTrack?.frozen ? "Unfreeze track" : "Freeze track with FX"} className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#e4e4e7] hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"><Snowflake className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => activeTrack && deleteClip(activeTrack)} disabled={!activeTrack} title="Delete track" className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#a1a1a8] hover:bg-white/[0.12] hover:text-[#ff453a] disabled:opacity-35 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
           <button
             type="button"
@@ -3553,8 +3722,8 @@ export function AudioStudioClient({
                   const laneGroup = laneGroups[idx];
                   const laneClips = laneGroup ? laneGroup.clips : [];
                   const track = laneClips.find(c => c.id === activeTrack?.id) ?? laneClips[0];
-                  const col = TRACK_ACCENT_COLORS[idx % TRACK_ACCENT_COLORS.length];
-                  const waveCol = TRACK_WAVE_COLORS[idx % TRACK_WAVE_COLORS.length];
+                  const col = track?.color ?? TRACK_ACCENT_COLORS[idx % TRACK_ACCENT_COLORS.length];
+                  const waveCol = track?.color ?? TRACK_WAVE_COLORS[idx % TRACK_WAVE_COLORS.length];
                   const isSelected = laneClips.length > 0
                     ? laneClips.some(c => c.id === activeTrack?.id)
                     : idx === 0 && tracks.length === 0;
@@ -3965,7 +4134,7 @@ export function AudioStudioClient({
                                 d.clipEl.style.opacity = "";
                               }
                               if (d.moved && d.pendingPatch) {
-                                setUndoStack(u => [...u.slice(-29), d.beforeTracks]);
+                                setUndoStack(u => appendHistory(u,d.beforeTracks));
                                 setRedoStack([]);
                                 updateTrack(d.id, d.pendingPatch);
                               } else {
@@ -4305,7 +4474,7 @@ export function AudioStudioClient({
           </div>
           <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Vocal Take Comping</strong><span className="text-[10px] text-[#a1a1aa]">REGION ASSEMBLY</span></div>
             <div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#a1a1aa]">In · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compIn} onChange={e=>setCompIn(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-white"/></label><label className="text-[10px] text-[#a1a1aa]">Out · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compOut} onChange={e=>setCompOut(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-white"/></label></div>
-            <div className="flex flex-wrap gap-2"><button type="button" disabled={!activeTrack||compOut<=compIn||compOut>(activeTrack?.buffer.duration??0)} onClick={()=>{if(!activeTrack)return;const ctx=getAudioContext();const target=tracks.find(t=>t.id===compTrackId);const duration=Math.max(activeTrack.buffer.duration,target?.buffer.duration??0);const merged=ctx.createBuffer(Math.max(activeTrack.buffer.numberOfChannels,target?.buffer.numberOfChannels??1),Math.ceil(duration*activeTrack.buffer.sampleRate),activeTrack.buffer.sampleRate);for(let ch=0;ch<merged.numberOfChannels;ch++){const out=merged.getChannelData(ch);if(target){const old=target.buffer.getChannelData(Math.min(ch,target.buffer.numberOfChannels-1));out.set(old.subarray(0,Math.min(old.length,out.length)));}const input=activeTrack.buffer.getChannelData(Math.min(ch,activeTrack.buffer.numberOfChannels-1));const from=Math.floor(compIn*activeTrack.buffer.sampleRate);const to=Math.min(input.length,Math.floor(compOut*activeTrack.buffer.sampleRate));out.set(input.subarray(from,to),from);}if(target){updateTrack(target.id,{buffer:merged,originalBuffer:merged,trimStart:0,trimEnd:merged.duration,peaks:computePeaks(merged)});}else{const id=crypto.randomUUID();const comp:DawTrack={...activeTrack,id,name:"Vocal Comp",assetId:undefined,buffer:merged,originalBuffer:merged,group:"Vocals",volume:1,pan:0,mono:merged.numberOfChannels===1,muted:false,solo:false,frozen:false,trimStart:0,trimEnd:merged.duration,offset:activeTrack.offset,crossfadeSec:0,clipGainDb:0,fadeInSec:0,fadeOutSec:0,peaks:computePeaks(merged)};setTracks(v=>[...v,comp]);setCompTrackId(id);setActiveTrackId(id);}setStatus("Captured selected take region into Vocal Comp.");}} className="h-8 rounded bg-[#d11a2a] px-3 text-[11px] text-white disabled:opacity-40">Capture Region to Comp</button><button type="button" disabled={!activeTrack} onClick={()=>{setCompIn(activeTrack?.trimStart??0);setCompOut(activeTrack?.trimEnd??0);}} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">Use Clip Range</button></div><p className="text-[10px] text-[#a1a1aa]">Choose a take and region, then capture. Further captures replace only that time range in the same comp.</p>
+            <div className="flex flex-wrap gap-2"><button type="button" disabled={!activeTrack||compOut<=compIn||compOut>(activeTrack?.buffer.duration??0)} onClick={()=>void captureComp()} className="h-8 rounded bg-[#d11a2a] px-3 text-[11px] text-white disabled:opacity-40">Capture Region to Comp</button><button type="button" disabled={!activeTrack} onClick={()=>{setCompIn(activeTrack?.trimStart??0);setCompOut(activeTrack?.trimEnd??0);}} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">Use Clip Range</button></div><p className="text-[10px] text-[#a1a1aa]">Choose a take and region, then capture. Further captures replace only that time range in the same comp.</p>
           </div>
           <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Clip Gain & Fade Editor</strong><span className="text-[10px] text-[#a1a1aa]">{activeTrack?.name??"NO CLIP"}</span></div>
             {activeTrack?<><label className="block text-[10px] text-[#a1a1aa]">Clip Gain · {activeTrack.clipGainDb.toFixed(1)} dB<input type="range" min={-24} max={12} step={0.1} value={activeTrack.clipGainDb} onChange={e=>updateTrack(activeTrack.id,{clipGainDb:Number(e.target.value)})} className="studio-slider w-full"/></label><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#a1a1aa]">Fade In · {activeTrack.fadeInSec.toFixed(2)} s<input type="range" min={0} max={Math.min(10,(activeTrack.trimEnd-activeTrack.trimStart)/2)} step={0.01} value={activeTrack.fadeInSec} onChange={e=>updateTrack(activeTrack.id,{fadeInSec:Number(e.target.value)})} className="studio-slider w-full"/></label><label className="text-[10px] text-[#a1a1aa]">Fade Out · {activeTrack.fadeOutSec.toFixed(2)} s<input type="range" min={0} max={Math.min(10,(activeTrack.trimEnd-activeTrack.trimStart)/2)} step={0.01} value={activeTrack.fadeOutSec} onChange={e=>updateTrack(activeTrack.id,{fadeOutSec:Number(e.target.value)})} className="studio-slider w-full"/></label></div></>:<p className="text-[11px] text-[#a1a1aa]">Select a track to edit clip envelope.</p>}
@@ -6225,7 +6394,7 @@ export function AudioStudioClient({
         <button
           type="button"
           onClick={() => void handleToggleMicRecording()}
-          title={recordingMic ? "Finish take (R)" : "Record (R)"}
+          title={(recordingMic?"Finish take":"Record")+" ("+keys.r.toUpperCase()+")"}
           aria-label={recordingMic ? "Finish take" : "Record audio"}
           className={`grid h-[32px] w-[38px] shrink-0 place-items-center rounded-[8px] border transition cursor-pointer ${
             recordingMic
@@ -6326,7 +6495,7 @@ export function AudioStudioClient({
               ["Normalise to −1 dB", "", () => handleNormalizeTrack(target)],
               ["Reverse", "", () => handleReverseTrack(target)],
               ["Remove silence", "", () => handleRemoveSilenceTrack(target)],
-              ["Freeze with effects", "", () => void handleFreezeTrack(target)],
+              [target.frozen ? "Unfreeze track" : "Freeze with effects", "", () => void handleFreezeTrack(target)],
               ["Export clip as WAV", "", () => void handleExportWav(target)],
               ["Delete clip", "Del", () => { deleteClip(target); }]
             ]

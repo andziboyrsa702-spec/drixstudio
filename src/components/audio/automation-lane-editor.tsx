@@ -2,7 +2,8 @@
 
 import type { MouseEvent } from "react";
 
-export type AutomationPoint = { time: number; value: number };
+import { interpolate, type AutomationPoint } from "@/lib/audio-timeline";
+export type { AutomationPoint };
 
 export function AutomationLaneEditor({
   label,
@@ -35,12 +36,22 @@ export function AutomationLaneEditor({
     const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
     const point = {
       time: Math.round(x * span * 100) / 100,
+      curve: ordered[0]?.curve,
       value: Math.round((maxValue - y * (maxValue - minValue)) * 100) / 100
     };
     onChange([...ordered.filter(item => Math.abs(item.time - point.time) > 0.01), point].sort((a, b) => a.time - b.time));
   }
 
-  const polyline = ordered.map(point => `${xFor(point.time) * 10},${yFor(point.value) * 1.6}`).join(" ");
+  const polyline = ordered.flatMap((point,i) => {
+    const next = ordered[i+1];
+    if (!next) return [point];
+    if (point.curve === "step") return [point,{...point,time:next.time}];
+    if (point.curve !== "smooth") return [point];
+    return Array.from({length:32},(_,j) => {
+      const time=point.time+(next.time-point.time)*j/32;
+      return {time,value:interpolate(point,next,time)};
+    });
+  }).map(point => `${xFor(point.time) * 10},${yFor(point.value) * 1.6}`).join(" ");
 
   return (
     <section className="rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] p-2">

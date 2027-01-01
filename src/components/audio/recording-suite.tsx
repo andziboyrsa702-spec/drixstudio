@@ -64,6 +64,8 @@ type SectionMarker = {
 
 type Props = { onRecorded: (blob: Blob, name: string) => void };
 
+import { alignPackets, type PcmPacket } from "@/lib/audio-recording-math";
+
 type CaptureGraph = {
   trackId: string;
   stream: MediaStream;
@@ -72,7 +74,7 @@ type CaptureGraph = {
   panner: StereoPannerNode;
   monitorGain: GainNode;
   worklet: AudioWorkletNode;
-  chunks: Array<{ left: Float32Array; right: Float32Array }>;
+  chunks: PcmPacket[];
 };
 
 type PlaybackNode = {
@@ -263,6 +265,14 @@ export function RecordingSuite({ onRecorded }: Props) {
     }
     const ctx = masterCtxRef.current;
     const sampleRate = ctx?.sampleRate ?? 48000;
+    const captured = Array.from(capturesRef.current.values());
+    const firstFrames=captured.flatMap(c=>c.chunks.length?[c.chunks[0].frame]:[]);
+    const startFrame=firstFrames.length?Math.min(...firstFrames):0;
+    const endFrame=Math.max(0,...captured.map(c=>{
+      const last=c.chunks.at(-1);
+      return last?last.frame+last.left.length:0;
+    }));
+    let missingFrames=0;
     const savedNames: string[] = [];
     const newTakesByTrack = new Map<string, TrackTake>();
 
@@ -278,16 +288,10 @@ export function RecordingSuite({ onRecorded }: Props) {
       }
       cap.stream.getTracks().forEach(t => t.stop());
 
-      const total = cap.chunks.reduce((sum, c) => sum + c.left.length, 0);
+      const total = endFrame-startFrame;
       if (total > 0) {
-        const left = new Float32Array(total);
-        const right = new Float32Array(total);
-        let cursor = 0;
-        for (const c of cap.chunks) {
-          left.set(c.left, cursor);
-          right.set(c.right, cursor);
-          cursor += c.left.length;
-        }
+        const {left,right,missing} = alignPackets(cap.chunks,startFrame,endFrame);
+        missingFrames+=missing;
         const wavBuf = encodeStereoPcm24Wav(left, right, sampleRate);
         const blob = new Blob([wavBuf], { type: "audio/wav" });
         const trackObj = tracksRef.current.find(t => t.id === trackId);
@@ -325,27 +329,28 @@ export function RecordingSuite({ onRecorded }: Props) {
           return take ? { ...t, takes: [take, ...t.takes], level: 0 } : { ...t, level: 0 };
         })
       );
-      setMessage(`Saved ${savedNames.length} real 24-bit WAV take(s) @ ${sampleRate} Hz.`);
+      setMessage(`Saved ${savedNames.length} real 24-bit WAV take(s) @ ${sampleRate} Hz. ${missingFrames ? missingFrames+" missing input frames padded with silence." : ""}`);
     } else {
       setMessage("Recording stopped. No audio frames were captured.");
     }
   }, [onRecorded, stopMeterLoop]);
 
   useEffect(() => {
+    const captures=capturesRef.current,playback=playbackRef.current;
     void refreshDevices();
     navigator.mediaDevices?.addEventListener?.("devicechange", refreshDevices);
     return () => {
       navigator.mediaDevices?.removeEventListener?.("devicechange", refreshDevices);
       if (timerRef.current) clearInterval(timerRef.current);
       stopMeterLoop();
-      for (const cap of capturesRef.current.values()) {
+      for (const cap of captures.values()) {
         cap.stream.getTracks().forEach(t => t.stop());
       }
-      capturesRef.current.clear();
-      for (const pb of playbackRef.current.values()) {
+      captures.clear();
+      for (const pb of playback.values()) {
         try { pb.source.stop(); } catch { /* ignore */ }
       }
-      playbackRef.current.clear();
+      playback.clear();
       if (masterCtxRef.current && masterCtxRef.current.state !== "closed") {
         void masterCtxRef.current.close();
       }
@@ -426,9 +431,10 @@ export function RecordingSuite({ onRecorded }: Props) {
         const cap: CaptureGraph = { trackId: track.id, stream, source, gain, panner, monitorGain, worklet, chunks: [] };
 
         worklet.port.onmessage = event => {
-          const data = event.data as { left?: Float32Array; right?: Float32Array };
+          const data = event.data as PcmPacket;
           if (!data.left || !data.right) return;
-          cap.chunks.push({ left: data.left, right: data.right });
+          cap.chunks.push(data);
+          if(cap.chunks.length % 12 !== 1) return;
 
           let sumSq = 0;
           let peak = 0;
@@ -450,7 +456,7 @@ export function RecordingSuite({ onRecorded }: Props) {
           );
         };
 
-        source.connect(worklet);
+
         source.connect(gain);
         gain.connect(panner);
         panner.connect(monitorGain);
@@ -459,6 +465,9 @@ export function RecordingSuite({ onRecorded }: Props) {
         capturesRef.current.set(track.id, cap);
       }
 
+      // Wait for every permission prompt before capturing any track.
+      await ctx.resume();
+      for(const cap of capturesRef.current.values()) cap.source.connect(cap.worklet);
       setRecording(true);
       setPlaying(true);
       setSeconds(0);

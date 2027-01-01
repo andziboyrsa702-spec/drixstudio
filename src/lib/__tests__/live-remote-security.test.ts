@@ -118,3 +118,15 @@ test("live remote pairing rejects expired codes and rate-limits repeated brute f
   assert.equal(blockedValid.ok, false);
   assert.equal(blockedValid.status, 429);
 });
+
+test("host-assigned operator role is enforced on the authenticated command queue",()=>{
+ resetRemoteStoreForTests();
+ const t=Date.now(),host=createOrReuseRemoteRoom("role-test",{},t);
+ const pair=pairRemoteDeviceWithCode(host.code,"role-client","Audio operator",t+100);
+ assert.equal(pair.ok,true);
+ assert.equal(setRemoteDeviceApproval(pair.roomId!,host.hostSecret,pair.deviceId!,"approved",t+200,"audio").ok,true);
+ assert.equal(getRemoteRoomForDevice(pair.roomId!,pair.deviceToken!,t+300).operatorRole,"audio");
+ assert.equal(enqueueRemoteMobileCommand(pair.roomId!,pair.deviceToken!,{action:"cut",scene:"cam2"},t+400).status,403);
+ assert.equal(enqueueRemoteMobileCommand(pair.roomId!,pair.deviceToken!,{action:"set-gain",channel:"mic",value:.7},t+500).ok,true);
+ assert.equal(syncRemoteHostState(pair.roomId!,host.hostSecret,undefined,t+600).commands?.length,1);
+});

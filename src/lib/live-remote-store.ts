@@ -88,7 +88,15 @@ export type RemoteCommand = {
 
 export type RemoteDeviceApprovalStatus = "pending" | "approved" | "revoked";
 
+export type RemoteOperatorRole = "director"|"audio"|"observer"|"full";
+export function remoteRoleAllows(role:RemoteOperatorRole,action:string){
+  if(role==="full")return true;
+  if(role==="director")return ["cut","preview","take","ftb","transition","duration","media-live","media-preview"].includes(action);
+  if(role==="audio")return ["mute-mic","mute-master","mute-ext","mute-media","mute-all","set-gain","ftb-mute-audio"].includes(action);
+  return false;
+}
 export type PublicRemoteDevice = {
+  operatorRole?:RemoteOperatorRole;
   id: string;
   label: string;
   status: RemoteDeviceApprovalStatus;
@@ -352,6 +360,7 @@ function listPublicDevices(room: RemoteRoom): PublicRemoteDevice[] {
       id: d.id,
       label: d.label,
       status: d.status,
+      operatorRole:d.operatorRole,
       requestedAt: d.requestedAt,
       lastSeenAt: d.lastSeenAt
     }));
@@ -464,13 +473,15 @@ export function setRemoteDeviceApproval(
   hostSecret: string,
   deviceId: string,
   decision: "approved" | "revoked",
-  now = Date.now()
+  now = Date.now(), operatorRole:RemoteOperatorRole="full"
 ): { ok: boolean; devices?: PublicRemoteDevice[]; error?: string } {
   const room = resolveRoomByHost(roomId, hostSecret);
   if (!room) return { ok: false, error: "Remote session expired." };
   const device = room.devices.get(deviceId);
   if (!device) return { ok: false, error: "Device request not found." };
+  if(!["director","audio","observer","full"].includes(operatorRole))return {ok:false,error:"Invalid operator role."};
   device.status = decision;
+  if(decision==="approved")device.operatorRole=operatorRole;
   room.lastHostSeenAt = now;
   return { ok: true, devices: listPublicDevices(room) };
 }
@@ -664,6 +675,7 @@ export function getRemoteRoomForDevice(
   status?: number;
   roomId?: string;
   approvalStatus?: RemoteDeviceApprovalStatus;
+  operatorRole?:RemoteOperatorRole;
   state?: RemoteStudioSnapshot;
   hostConnected?: boolean;
   error?: string;
@@ -696,6 +708,7 @@ export function getRemoteRoomForDevice(
     ok: true,
     roomId: room.roomId,
     approvalStatus: "approved",
+    operatorRole:device.operatorRole??"full",
     state: room.state,
     hostConnected
   };
@@ -755,6 +768,7 @@ export function enqueueRemoteMobileCommand(
     return { ok: false, status: 400, error: "Unsupported remote action." };
   }
 
+  if(!remoteRoleAllows(device.operatorRole??"full",action))return {ok:false,status:403,error:"Operator role does not permit this action."};
   const cmd: RemoteCommand = {
     seq: room.nextSeq++,
     action: action as RemoteCommand["action"],

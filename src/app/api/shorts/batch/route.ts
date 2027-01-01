@@ -3,7 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canUserEditProject } from "@/lib/server-project-access";
 import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
-import { COLOR_PRESETS, DEFAULT_CLIP_AUDIO, DEFAULT_COLOR_GRADE } from "@/lib/types";
+import { shortsTimeline } from "@/lib/shorts-render-plan";
+import { normalizeProduction } from "@/lib/shorts-production";
+import { canUseResolution } from "@/lib/entitlement-access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -46,20 +48,21 @@ export async function GET(request: Request) {
     const ids = Array.isArray(batch.render_job_ids) ? batch.render_job_ids.map(String) : [];
     const jobs = ids.map(id => jobMap.get(id)).filter((j): j is NonNullable<typeof j> => Boolean(j));
     const succeeded = jobs.filter(j => j.status === "succeeded").length;
-    const failed = jobs.filter(j => j.status === "failed").length;
+    const failed = jobs.filter(j => j.status === "failed" || j.status==="cancelled").length;
     const running = jobs.filter(j => j.status === "running").length;
     const derivedStatus =
       jobs.length === 0 ? batch.status
-        : succeeded === jobs.length ? "succeeded"
-        : failed === jobs.length ? "failed"
-        : failed > 0 && succeeded > 0 ? "partial"
+        : succeeded === ids.length ? "succeeded"
+        : failed === ids.length ? "failed"
         : running > 0 ? "running"
+        : failed > 0 && succeeded+failed===ids.length ? "partial"
         : "queued";
     return {
       ...batch,
       status: derivedStatus,
       jobs: jobs.map(j => ({
         id: j.id,
+        clipId:Array.isArray(batch.clip_ids)?batch.clip_ids[ids.indexOf(j.id)]:null,
         status: j.status,
         progress: j.progress,
         errorMessage: j.error_message,
@@ -111,13 +114,22 @@ export async function POST(request: Request) {
 
   const { entitlements, error: subscriptionError } = await getEffectiveEntitlementsForUser(supabase, project.owner_id);
   if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner render allowance." }, { status: 500 });
+  if(!canUseResolution(entitlements,"1080p"))return NextResponse.json({error:"Current plan does not include 1080p Shorts."},{status:403});
   let admin: ReturnType<typeof createAdminClient>;
   try { admin = createAdminClient(); }
   catch { return NextResponse.json({ error: "Usage metering is not configured on the server." }, { status: 503 }); }
 
   const renderJobIds: string[] = [];
+  const queuedClipIds:string[]=[];
+  const failures:{clipId:string;error:string}[]=[];
   for (const clip of approved) {
-    const duration = Math.max(1, Math.ceil(clip.end_seconds - clip.start_seconds));
+    const settings=clip.reframe_config&&typeof clip.reframe_config==="object"?clip.reframe_config as Record<string,unknown>:{};
+    const production=normalizeProduction(settings.production,clip.end_seconds-clip.start_seconds);
+    const ids=[...new Set([clip.source_asset_id,settings.logoAssetId,settings.musicAssetId,settings.dubAssetId,...production.broll.map(b=>b.assetId)].filter((x):x is string=>typeof x==="string"&&UUID.test(x)))];
+    const {data:assets,error:assetErr}=await supabase.from("media_assets").select("id,media_type,duration_ms").eq("project_id",projectId).in("id",ids);
+    let plan:ReturnType<typeof shortsTimeline>;
+    try{if(assetErr)throw Error("Could not read media.");plan=shortsTimeline(clip,assets??[],sharedStyle);}catch(e){failures.push({clipId:clip.id,error:String(e)});continue;}
+    const duration=Math.max(1,Math.ceil(plan.editedDuration));
     const reservation = await admin.rpc("reserve_user_usage", {
       p_user_id: project.owner_id,
       p_project_id: projectId,
@@ -125,43 +137,17 @@ export async function POST(request: Request) {
       p_quantity: duration,
       p_monthly_limit: entitlements.limits.renderMinutesPerMonth * 60,
     });
-    if (reservation.error || !reservation.data) break;
+    if (reservation.error || !reservation.data){failures.push({clipId:clip.id,error:"Render allowance unavailable"});continue;}
 
-    const settings = clip.reframe_config && typeof clip.reframe_config === "object" ? clip.reframe_config as Record<string, unknown> : {};
-    const presetName = typeof sharedStyle.colorPreset === "string"
-      ? sharedStyle.colorPreset
-      : typeof settings.colorPreset === "string" ? settings.colorPreset : "Rec.709 Neutral";
-    const grade = COLOR_PRESETS[presetName] ?? DEFAULT_COLOR_GRADE;
-    const timeline = [{
-      assetId: clip.source_asset_id,
-      trackId: "V1",
-      startTime: 0,
-      trimStart: clip.start_seconds,
-      trimEnd: clip.end_seconds,
-      speed: typeof settings.speed === "number" ? Math.max(0.5, Math.min(2, settings.speed)) : 1,
-      transitionIn: "none",
-      transform: { scale: typeof settings.zoom === "number" ? settings.zoom : 120, x: typeof settings.panX === "number" ? settings.panX : 0, y: 0, rotation: 0, opacity: 100, flipH: false },
-      chromaKey: { enabled: false },
-      color: { ...DEFAULT_COLOR_GRADE, ...grade },
-      audio: { ...DEFAULT_CLIP_AUDIO },
-      sequenceMeta: {
-        aspectRatio: typeof sharedStyle.aspectRatio === "string" ? sharedStyle.aspectRatio : clip.aspect_ratio,
-        fps: 30,
-        resolution: "1080p",
-        captions: Array.isArray(clip.caption_segments) ? clip.caption_segments : [],
-        captionStyle: { fontSize: 22, position: "bottom", background: true, uppercase: false },
-        overlays: [],
-        musicTracks: [],
-        trackStates: { v1Visible: true, v2Visible: true, a1Muted: false, a2Muted: false, a3Muted: false },
-      },
-    }];
+    const timeline=plan.timeline;
 
-    const { data: job, error: jobErr } = await supabase
+    const { data: job, error: jobErr } = await admin
       .from("render_jobs")
       .insert({
         project_id: projectId,
         created_by: user.id,
         input_timeline: timeline,
+      job_type: "short_batch",
         usage_reservation_id: reservation.data,
       })
       .select("id")
@@ -169,9 +155,9 @@ export async function POST(request: Request) {
 
     if (jobErr || !job) {
       await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", project.owner_id);
-      continue;
+      failures.push({clipId:clip.id,error:"Queue insert failed"});continue;
     }
-    renderJobIds.push(job.id);
+    renderJobIds.push(job.id);queuedClipIds.push(clip.id);
     await supabase.from("short_clips").update({ render_job_id: job.id, updated_at: new Date().toISOString() }).eq("id", clip.id).eq("project_id", projectId);
   }
 
@@ -186,7 +172,7 @@ export async function POST(request: Request) {
       created_by: user.id,
       name,
       status: "queued",
-      clip_ids: approved.map(c => c.id),
+      clip_ids: queuedClipIds,
       render_job_ids: renderJobIds,
       shared_style: sharedStyle,
     })
@@ -200,5 +186,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Jobs queued, but batch record could not be saved." }, { status: 202 });
   }
 
-  return NextResponse.json({ batch, queuedJobs: renderJobIds.length }, { status: 202 });
+  return NextResponse.json({ batch, queuedJobs: renderJobIds.length, failures }, { status: 202 });
 }

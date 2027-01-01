@@ -255,13 +255,15 @@ export function buildImpulseResponse(
   const sr = ctx.sampleRate;
   const length = Math.max(1, Math.floor(sr * Math.max(0.2, Math.min(6, durationSec))));
   const impulse = ctx.createBuffer(2, length, sr);
+  let seed = 0x4d524958; // Identical room response on replay and bounce.
   for (let ch = 0; ch < 2; ch++) {
     const data = impulse.getChannelData(ch);
     let lp = 0;
     const dampCoeff = Math.max(0.05, Math.min(0.95, 1 - damping * 0.8));
     for (let i = 0; i < length; i++) {
       const env = Math.pow(1 - i / length, decay);
-      const white = Math.random() * 2 - 1;
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      const white = seed / 2147483648 - 1;
       lp = lp + dampCoeff * (white - lp);
       data[i] = lp * env;
     }

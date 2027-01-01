@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 import { canUserEditProject } from "@/lib/server-project-access";
 
+import {normalizeProduction} from "@/lib/shorts-production";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type CaptionCue = { id: string; start: number; end: number; speaker: string; text: string };
@@ -15,7 +17,14 @@ function validCue(value: unknown): value is CaptionCue {
     typeof cue.start === "number" && Number.isFinite(cue.start) && cue.start >= 0 &&
     typeof cue.end === "number" && Number.isFinite(cue.end) && cue.end > cue.start &&
     typeof cue.text === "string" && cue.text.trim().length > 0 && cue.text.length <= 600 &&
-    (cue.speaker === undefined || typeof cue.speaker === "string");
+    (cue.speaker === undefined || typeof cue.speaker === "string") &&
+    (cue.words === undefined || (Array.isArray(cue.words) && cue.words.length <= 300 && cue.words.every(word => {
+      if (!word || typeof word !== "object") return false;
+      const w = word as Record<string, unknown>;
+      return typeof w.word === "string" && w.word.length <= 200 &&
+        typeof w.start === "number" && Number.isFinite(w.start) &&
+        typeof w.end === "number" && Number.isFinite(w.end) && w.end > w.start;
+    })));
 }
 
 export async function GET(request: Request) {
@@ -108,6 +117,8 @@ export async function POST(request: Request) {
     const captionStyle = settings.captionStyle && typeof settings.captionStyle === "object" ? settings.captionStyle : {};
     const logoAssetId = typeof settings.logoAssetId === "string" && UUID.test(settings.logoAssetId) ? settings.logoAssetId : "";
     const musicAssetId = typeof settings.musicAssetId === "string" && UUID.test(settings.musicAssetId) ? settings.musicAssetId : "";
+    const production=normalizeProduction(settings.production,end-start);
+    const dubAssetId=typeof settings.dubAssetId==="string"&&UUID.test(settings.dubAssetId)?settings.dubAssetId:"";
     const musicVolume = typeof settings.musicVolume === "number" ? Math.max(0, Math.min(1, settings.musicVolume)) : 0.24;
     const logoScale = typeof settings.logoScale === "number" ? Math.max(5, Math.min(40, settings.logoScale)) : 16;
     const logoX = typeof settings.logoX === "number" ? Math.max(0, Math.min(100, settings.logoX)) : 84;
@@ -127,7 +138,7 @@ export async function POST(request: Request) {
       analysis_score: score,
       analysis_signals: signals,
       caption_segments: captions,
-      reframe_config: { panX, zoom, speed, colorPreset, captionStyle, logoAssetId, musicAssetId, musicVolume, logoScale, logoX, logoY, logoOpacity },
+      reframe_config: { panX, zoom, speed, colorPreset, captionStyle, logoAssetId, musicAssetId, musicVolume, logoScale, logoX, logoY, logoOpacity, production,dubAssetId },
       updated_at: new Date().toISOString()
     });
   }
@@ -136,17 +147,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Shorts candidate IDs must be unique." }, { status: 400 });
   }
 
-  const linkedIds = [...new Set(rows.flatMap(row => [row.reframe_config.logoAssetId, row.reframe_config.musicAssetId]).filter(Boolean))];
+  const linkedIds = [...new Set(rows.flatMap(row => [row.reframe_config.logoAssetId, row.reframe_config.musicAssetId,row.reframe_config.dubAssetId,...row.reframe_config.production.broll.map(b=>b.assetId)]).filter(Boolean))];
   if (linkedIds.length) {
     const { data: linkedAssets, error: linkedError } = await supabase
       .from("media_assets")
-      .select("id, media_type, project_id")
+      .select("id, media_type, project_id,duration_ms")
       .in("id", linkedIds)
       .eq("project_id", projectId);
     if (linkedError || (linkedAssets ?? []).length !== linkedIds.length) {
       return NextResponse.json({ error: "A selected logo or music asset is not available in this project." }, { status: 400 });
     }
     for (const row of rows) {
+      for(const b of row.reframe_config.production.broll){const a=linkedAssets?.find(x=>x.id===b.assetId&&x.media_type==="video");if(!a||!a.duration_ms||b.sourceStart+b.duration>a.duration_ms/1000+.01)return NextResponse.json({error:"Invalid B-roll source or trim."},{status:400});}
+      if(row.reframe_config.dubAssetId&&!linkedAssets?.some(x=>x.id===row.reframe_config.dubAssetId&&x.media_type==="audio"))return NextResponse.json({error:"Dub must be project audio."},{status:400});
       const logoId = row.reframe_config.logoAssetId;
       const musicId = row.reframe_config.musicAssetId;
       if (logoId && !linkedAssets?.some(asset => asset.id === logoId && asset.media_type === "image")) {

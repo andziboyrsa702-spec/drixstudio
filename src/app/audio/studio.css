@@ -98,3 +98,54 @@
   .studio-desktop .studio-actions {min-height:37px}
 }
 .studio-desktop .restoring {pointer-events:auto;border:none}
+
+/* Engineering desk */
+.studio-desktop dialog.engineering {
+  background:#111319;color:#f0f2f6;border:1px solid #383b45;border-radius:18px;
+  width:min(920px,96vw);max-height:92dvh;margin:auto;padding:0;
+  box-shadow:0 32px 130px #000a;font:13px/1.55 system-ui,sans-serif;
+}
+.engineering[open] {display:flex;flex-direction:column}
+.engineering::backdrop {background:#05070bcc;backdrop-filter:blur(5px)}
+.engineering :is(header,nav,footer),.engineering fieldset>div {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.engineering :is(header,nav,footer){padding:12px 22px;background:#191c24}
+.engineering header h2 {font-size:18px;font-weight:650;margin-right:auto}
+.engineering :is(header span,footer,p){color:#b0b7c6}
+.engineering nav {padding-top:0;border-bottom:1px solid #333844}
+.engineering main {padding:20px 24px;overflow:auto;min-height:0}
+.engineering fieldset {min-width:0;border:0;margin:0;padding:0}
+.engineering fieldset>div {margin:12px 0}
+.engineering fieldset>div:first-child {margin-top:0}
+.engineering h3 {font-weight:650;font-size:15px;margin:20px 0 6px}
+.engineering h3:first-child {margin-top:0}
+.engineering :is(input:not([type=range],[type=checkbox]),button,select) {
+  border:1px solid #434753;border-radius:8px;background:#232731;color:#f5f6fa;
+  font:inherit;padding:6px 11px;max-width:100%;
+}
+.engineering select {max-width:min(52vw,270px)}
+.engineering button {cursor:pointer}
+.engineering button:not(:disabled):hover {background:#343949}
+.engineering button[aria-pressed=true] {background:#9e162c;border-color:#e13851;color:white}
+.engineering :disabled {opacity:.55;cursor:default}
+.engineering label {display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:#cdd4dd;overflow-wrap:anywhere}
+.engineering input[type=number] {width:100px}
+.engineering input {accent-color:#fa506a}
+.engineering table {width:100%;text-align:left;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.engineering :is(td,th) {padding:6px;border-bottom:1px solid #2a2e38;overflow-wrap:anywhere}
+.engineering th {color:#b2bbca;font-weight:500}
+.engineering canvas {width:100%;height:195px;touch-action:none;cursor:crosshair;margin:12px 0}
+.engineering footer {border-top:1px solid #333844;justify-content:space-between}
+.engineering fieldset section button {padding:0}
+@media(max-width:620px) {
+  .engineering :is(header,nav,footer,main) {padding:10px}
+  .engineering header span {display:none}
+  .engineering nav {gap:4px}
+  .engineering nav button {font-size:11px;padding:5px}
+}
+.engineering fieldset section [role=application] button {
+  width:11px;height:11px;padding:0;border-radius:50%;background:#79ccff;border:1px solid #dbf2ff;
+}
+.engineering fieldset section [role=application] button:hover {background:#ff5770}
+.engineering input[type=color] {width:32px;height:26px;vertical-align:middle;padding:2px}

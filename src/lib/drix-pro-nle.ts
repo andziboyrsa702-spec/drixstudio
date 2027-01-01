@@ -262,31 +262,9 @@ export function alignScriptToSpeechSegments(
   const cleanScript = (scriptText ?? "").trim();
   const limit = maxWordsPerCue > 0 ? Math.max(1, Math.min(10, maxWordsPerCue)) : 8;
 
-  if (!cleanScript) {
-    // Subdivide long speech blocks into natural ~2.4s subtitle phrases
-    const cues: CaptionCue[] = [];
-    let counter = 1;
-    for (const seg of validSegs) {
-      const span = seg.end - seg.start;
-      const parts = Math.max(1, Math.round(span / 2.4));
-      const step = span / parts;
-      for (let i = 0; i < parts; i++) {
-        const cStart = Number((seg.start + i * step).toFixed(3));
-        const cEnd = Number((seg.start + (i + 1) * step).toFixed(3));
-        const text = `Dialogue segment ${counter}`;
-        cues.push({
-          id: `drix-local-${counter}-${Math.round(seg.start * 100)}`,
-          start: cStart,
-          end: cEnd,
-          speaker: "",
-          text,
-          words: buildWeightedWordTimings(text, cStart, cEnd)
-        });
-        counter++;
-      }
-    }
-    return cues;
-  }
+  // Waveform analysis identifies speech intervals, not spoken words.
+  // Never synthesize dialogue text without an actual script or STT provider.
+  if (!cleanScript) return [];
 
   const words = cleanScript.split(/\s+/).filter(Boolean);
   const totalSpeechSec = validSegs.reduce((acc, s) => acc + (s.end - s.start), 0);

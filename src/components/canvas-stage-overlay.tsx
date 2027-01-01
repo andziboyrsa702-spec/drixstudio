@@ -24,6 +24,8 @@ type CanvasStageOverlayProps = {
   templateOverlays?: VideoTemplateOverlay[];
   activeOverlay: OverlayLayer | null;
   activeOverlayUrl: string | null;
+  otherOverlays?:Array<{layer:OverlayLayer;url:string;index:number}>;
+  overlayIndex?:number;
   showV2: boolean;
   selectedItem: SelectedCanvasItem;
   onSelectItem: (item: SelectedCanvasItem) => void;
@@ -53,6 +55,8 @@ export function CanvasStageOverlay({
   templateOverlays = [],
   activeOverlay,
   activeOverlayUrl,
+  otherOverlays=[],
+  overlayIndex=0,
   showV2,
   selectedItem,
   onSelectItem,
@@ -284,7 +288,11 @@ export function CanvasStageOverlay({
       })}
 
       {/* Draggable / Resizable V2 Logo Overlay */}
-      {showV2 && activeOverlay && activeOverlayUrl && (
+      {showV2&&otherOverlays.filter(({layer})=>sequenceTime>=layer.startTime&&sequenceTime<=layer.endTime).map(({layer,url,index})=>(
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={index} src={url} alt={layer.name} draggable={false} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2" style={{left:`${layer.x}%`,top:`${layer.y}%`,width:`${layer.scale}%`,opacity:layer.opacity/100,zIndex:index+1}}/>
+      ))}
+      {showV2 && activeOverlay && activeOverlayUrl && sequenceTime>=activeOverlay.startTime && sequenceTime<=activeOverlay.endTime && (
         <div
           onPointerDown={e => {
             onSelectItem({ kind: "logo" });
@@ -294,7 +302,8 @@ export function CanvasStageOverlay({
             left: `${activeOverlay.x}%`,
             top: `${activeOverlay.y}%`,
             width: `${activeOverlay.scale}%`,
-            opacity: activeOverlay.opacity / 100
+            opacity: activeOverlay.opacity / 100,
+            zIndex:overlayIndex+1
           }}
           className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-move select-none ${
             selectedItem?.kind === "logo" ? "ring-1 ring-white/[0.14]" : ""

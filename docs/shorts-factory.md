@@ -1,43 +1,25 @@
-# DRIX Shorts Factory
+# DRIX Shorts Factory — production workflow
+
+The workspace uses the Overview page's graphite, rose and glass visual language. Source media is never modified.
 
 ## Workflow
 
-1. Choose a project and source video from its private project media.
-2. Run full-recording transcription through the configured Deepgram diarization provider or OpenAI Whisper fallback.
-3. Rank candidate windows using transparent transcript heuristics: emphasis terms, question/curiosity language, sentence completion, speaker interaction and speech density. If transcription is unavailable, the UI falls back to an audio RMS scan and labels those results as audio-only suggestions.
-4. Review, edit, approve or reject each candidate. Candidate timing, hook, captions, scoring signals, reframing and brand/music choices autosave to `public.short_clips`.
-5. Choose a target ratio, focal pan/zoom, colour preset, caption style, optional logo image and optional music track.
-6. Only approved candidates can be queued for export. Each export creates a durable `render_jobs` record; the existing FFmpeg worker renders the MP4 and writes it to the private `project-exports` bucket. The UI reads actual persisted job status and offers a signed download URL only after success.
+1. Choose a private project video. Scan speech for ranked highlight candidates or mark a clip manually. Recordings up to two hours can be analysed in eight-minute sections with original timestamps restored. Large files require loaded duration metadata. A failed section stops the scan instead of presenting incomplete results as complete.
+2. Review the ranking signals, edit captions and framing, trim, grade, add project branding or music, and approve the candidates. Candidate settings and edits save to the existing project-scoped `short_clips` table.
+3. Use the premium desk to track subjects (manual keyframes or externally analysed sample frames), cut transcript gaps, suggest existing project footage by filename keywords, edit cutaways, compare opening hooks, group transcript chapters, translate captions, generate or attach a replacement voice track, or analyse imported watch-retention CSV data.
+4. Choose 9:16, 4:5, 1:1 or 16:9. Preview and queue approved clips individually or in a batch. Both use the same saved timeline plan, including cut timing, speed, moving crops, word captions, grades, B-roll, branding, music and replacement voice.
+5. Follow persisted per-job status, retry failures, cancel unclaimed jobs and download completed private exports. The worker supports music ducking, optional speech denoising, waveform composition, punch zoom and loop-end fades. Running jobs are not cancellable by the queued-job cancellation control.
 
-## Supported candidate data
+## Service dependencies and limitations
 
-- Aspect ratios: 9:16, 4:5, 1:1 and 16:9.
-- Target duration: 10–180 seconds.
-- Candidate batch size: 5, 10 or 20.
-- Transcript captions retain diarized speaker labels and relative timestamps; captions can be edited and exported as SRT.
-- Per-candidate reframing: pan X and zoom.
-- Per-candidate colour preset, caption style, image watermark position/scale/opacity and background music volume.
-- Manual highlight marking and audio-energy fallback.
-- Original source media is never modified. Candidate decisions and settings are stored separately.
+- Configure the existing transcription provider (e.g. `GROQ_API_KEY`) and AI gateway for provider-assisted speech, hook, translation and sampled-frame analysis. Provider timing can be estimated. The browser audio-energy fallback for small recordings is not semantic analysis.
+- A sampled-frame subject path is not continuous motion detection. Review and correct keyframes. Gap cuts use transcript timings, not acoustic voice-activity detection. Topic chapters and filename footage matching are heuristics. Footage assets need verified stored durations.
+- Optional synthetic multilingual narration requires `DRIX_TTS_OPENAI_API_KEY` or `OPENAI_API_KEY` on the server and user consent. It is a synthetic voice, not voice cloning; provider availability and pronunciation must be checked. A voice track must be regenerated or replaced after changing its timeline.
+- Performance Intelligence uses supplied CSV data (`title,views,average_watch_seconds,duration_seconds`), not connected social analytics. Scores do not guarantee virality.
+- The durable worker requires FFmpeg with the relevant filters and access to the same Supabase project. Apply the existing Shorts Factory migrations and the new `20270101000100_refund_failed_render_usage.sql` before releasing the worker and web app together. The new migration refunds terminal failed/cancelled jobs exactly once when a reservation exists.
+- Specialized translated/hook variant direct exports remain a separate path, limited to 9:16 or 16:9; use the standard queued renderer for production edits. Waveform composition is rendered at export, not live in the editor.
+- Direct social publishing and connected analytics require separately authorized platform integrations.
 
-## Analysis honesty
+## Verification
 
-The current ranking engine is a deterministic, explainable transcript heuristic—not an LLM, a guarantee of virality, or a substitute for editorial review. Audio-only fallback ranks energy windows and does not infer meaning. Deepgram provides speaker diarization when configured; the current crop controls are manual pan/zoom, not computer-vision face tracking.
-
-## Rendering
-
-Approved clips are rendered on the existing worker using the same timeline interchange format as the Video Editor. Captions, image overlays, music tracks, colour grading, transform and aspect ratio are passed through `sequenceMeta`. Export jobs and private output URLs are durable and can be restored after a page reload.
-
-## Operational requirements
-
-- Configure `GROQ_API_KEY` server-side to enable Groq Whisper speech transcription. Without it, the UI falls back to browser audio-energy analysis. The application AI gateway can use Gemini for editorial reasoning.
-- The FFmpeg worker must be running and connected to the same Supabase project for queued exports to complete.
-- Apply `supabase/migrations/20261212111723_shorts_factory_production.sql`, `supabase/migrations/20261212111911_shorts_factory_constraints.sql` and `supabase/migrations/20261212112213_shorts_factory_policy_tuning.sql` before deploying the updated UI. The migrations create `short_clips`, enable RLS, limit writes to project owners/editors through separate insert/update/delete policies, bind source assets to the same project and cap clip duration at 180 seconds.
-- The Supabase migration has been applied to the connected DRIX project and the table, indexes, RLS flag, four action-specific policies and database constraints were verified. The Supabase performance advisor returned no Shorts Factory findings after policy tuning.
-
-## Not included in this release
-
-- Automatic face detection / speaker-to-face tracking.
-- Automated thumbnail extraction and title-card / intro / outro animation.
-- Batch multi-clip rendering in one click; approved clips are queued individually.
-- Direct social publishing. Use Publishing Centre only where a real connected integration is configured.
+Run `npm run typecheck`, `npm test`, `npm run lint`, `npm run build` and `npm --prefix worker run build`. In a configured staging project, exercise the full save/queue/render/download sequence, migration, AI calls and browser preview on actual private media before publishing.

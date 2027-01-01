@@ -1,3 +1,4 @@
+const { outputProtocol, outputMuxArgs, desktopVideoArgs, probeDesktopEncoder } = require("./live-output");
 const {
   app,
   BrowserWindow,
@@ -445,6 +446,11 @@ handleTrustedIpc("drix:update-preferences", async (_event, updates) => {
   if (Object.prototype.hasOwnProperty.call(preferences, "launchAtLogin") && process.platform !== "linux") app.setLoginItemSettings({ openAtLogin: preferences.launchAtLogin });
   return { ok: true, state };
 });
+const { encodeStereo } = require("./audio-encode");
+handleTrustedIpc("drix:encode-stereo", async (_event,pcm,rate,format) => {
+  try {return {ok:true,...await encodeStereo(resolveDesktopFfmpegPath(),pcm,rate,format)};}
+  catch(error) {return {ok:false,error:error.message};}
+});
 handleTrustedIpc("drix:audio-engine-status", async () => ({ ok: true, ...audioEngine.getStatus() }));
 handleTrustedIpc("drix:audio-engine-start", async () => audioEngine.start());
 handleTrustedIpc("drix:audio-engine-command", async (_event, command, args = {}) => {
@@ -832,7 +838,8 @@ const RTMP_ENCODER_PROFILES = {
   "hd-720p30": { width: 1280, height: 720, fps: 30, bitrate: "4500k", maxrate: "5000k", bufsize: "9000k", audio: "160k" },
   "fullhd-1080p30": { width: 1920, height: 1080, fps: 30, bitrate: "6000k", maxrate: "6500k", bufsize: "12000k", audio: "192k" },
   "fullhd-1080p60": { width: 1920, height: 1080, fps: 60, bitrate: "9000k", maxrate: "10000k", bufsize: "18000k", audio: "192k" },
-  "qhd-1440p30": { width: 2560, height: 1440, fps: 30, bitrate: "12000k", maxrate: "13500k", bufsize: "24000k", audio: "256k" }
+  "qhd-1440p30": { width: 2560, height: 1440, fps: 30, bitrate: "12000k", maxrate: "13500k", bufsize: "24000k", audio: "256k" },
+  "uhd-2160p30": {width:3840,height:2160,fps:30,bitrate:"24000k",maxrate:"27000k",bufsize:"48000k",audio:"256k"}
 };
 
 // Multi-destination RTMP fan-out with bounded retry and a small WebM replay window.
@@ -997,7 +1004,7 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
     record.closeTunnel = null;
   }
   try {
-    const tunnel = await openDesktopRtmpsTlsTunnel(record.url);
+    const tunnel = outputProtocol(record.url)==="rtmps" ? await openDesktopRtmpsTlsTunnel(record.url) : null;
     if (tunnel) {
       record.closeTunnel = tunnel.close;
       record.tunnelGetError = tunnel.getError;
@@ -1027,18 +1034,13 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
       args.push("-map", "0:v:0", "-map", "0:a:0?");
     }
     args.push(
-      "-vf", "scale=" + profile.width + ":" + profile.height + ":flags=lanczos",
-      "-c:v", "libx264", "-preset", "superfast", "-tune", "zerolatency",
-      "-x264-params", "repeat-headers=1:scenecut=0:rc-lookahead=0:sync-lookahead=0:bframes=0",
-      "-pix_fmt", "yuv420p", "-r", String(profile.fps), "-g", String(profile.fps), "-keyint_min", String(profile.fps), "-sc_threshold", "0",
-      "-b:v", profile.bitrate, "-maxrate", profile.maxrate, "-bufsize", profile.bufsize,
+      ...desktopVideoArgs(record.encoder||"libx264",profile),
       "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000", "-ac", "2",
-      "-max_muxing_queue_size", "1024", "-flush_packets", "1", "-rtmp_buffer", "0",
-      "-flvflags", "no_duration_filesize"
+      "-max_muxing_queue_size", "1024", "-flush_packets", "1"
     );
     if (rtmpApp) args.push("-rtmp_app", rtmpApp);
     if (rtmpTcUrl) args.push("-rtmp_tcurl", rtmpTcUrl);
-    args.push("-f", "flv", targetUrl);
+    args.push(...outputMuxArgs(outputProtocol(record.url)), targetUrl);
     let child;
     let settled = false;
     const startupTimeout = setTimeout(() => {
@@ -1052,6 +1054,7 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
     try {
       child = spawn(resolveDesktopFfmpegPath(), args, { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
       record.child = child;
+      record.encodedFrames=false;
       record.writeBlocked = false;
       child.once("spawn", () => {
         clearTimeout(startupTimeout);
@@ -1085,9 +1088,10 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
         stderrBuffer += data;
         record.errTail = ((record.errTail || "") + data).slice(-3000);
         if (stderrBuffer.length > 8000) stderrBuffer = stderrBuffer.slice(-4000);
-        if (/frame=[ ]*[0-9]+/.test(stderrBuffer)) {
+        if (/frame=[ ]*[1-9][0-9]*/.test(stderrBuffer)) {
           record.retryCount = 0;
-          sendRtmpDestinationStatus(id, "publishing", "FFmpeg is encoding and sending this destination.");
+          record.encodedFrames=true;
+          sendRtmpDestinationStatus(id, "publishing", "Encoding with "+(record.encoder||"libx264")+" and sending this destination.");
           stderrBuffer = "";
         }
       });
@@ -1109,9 +1113,13 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
           record.closeTunnel = null;
         }
         const exitCode = code === null ? 1 : code;
+        if(exitCode!==0&&!record.intentionalStop&&record.encoder!=="libx264"&&!record.encodedFrames){
+          if(!settled){settled=true;resolve({ok:true});}record.encoder="libx264";sendRtmpDestinationStatus(id,"reconnecting","Hardware encoder did not start; switching to CPU encoder.");
+          record.retryTimer=setTimeout(()=>{if(rtmpDestinationProcesses.get(id)===record&&!record.intentionalStop)void spawnRtmpDestination(id,record,true);},1000);return;
+        }
         const diag = exitCode !== 0 && !record.intentionalStop
           ? diagnoseDesktopRtmpFailure({
-              errTail: record.errTail,
+              errTail: ["srt","rist"].includes(outputProtocol(record.url)) ? "" : record.errTail,
               tunnelError: record.tunnelError || "",
               tunnelConnected: Boolean(record.tunnelConnected),
               exitCode
@@ -1168,10 +1176,10 @@ handleTrustedIpc("drix:start-rtmp-destinations", async (_evt, destinations, opti
       return { ok: false, error: "Destination identifiers must be unique and valid." };
     }
     seen.add(item.id);
-    if (typeof item.url !== "string" || item.url.length > 2048 || !/^rtmps?:\/\//i.test(item.url) || /[ \t\r\n]/.test(item.url)) {
-      return { ok: false, error: "Every destination needs a valid RTMP or RTMPS URL." };
+    if (!outputProtocol(item.url)) {
+      return { ok: false, error: "Enter a valid RTMP, RTMPS, SRT caller or RIST destination URL." };
     }
-    if (isBareDesktopRtmpServerUrl(item.url)) {
+    if (["rtmp","rtmps"].includes(outputProtocol(item.url)) && isBareDesktopRtmpServerUrl(item.url)) {
       return { ok: false, error: `Missing Stream Key: "${item.url.trim()}" is only the Server URL. Reconnect with your Stream Key.` };
     }
   }
@@ -1183,8 +1191,9 @@ handleTrustedIpc("drix:start-rtmp-destinations", async (_evt, destinations, opti
   rtmpDestinationFirstChunk = null;
   rtmpDestinationRecentChunks.length = 0;
   const hasAudioTrack = options?.hasAudioTrack !== false;
+  const encoder=await probeDesktopEncoder(resolveDesktopFfmpegPath(),profile);
   const results = await Promise.all(destinations.map(async item => {
-    const record = { child: null, writeBlocked: false, url: item.url, profile, hasAudioTrack, retryCount: 0, retryTimer: null, intentionalStop: false };
+    const record = { encoder,encodedFrames:false, child: null, writeBlocked: false, url: item.url, profile, hasAudioTrack, retryCount: 0, retryTimer: null, intentionalStop: false };
     rtmpDestinationProcesses.set(item.id, record);
     const result = await spawnRtmpDestination(item.id, record, false);
     return { id: item.id, ...result };

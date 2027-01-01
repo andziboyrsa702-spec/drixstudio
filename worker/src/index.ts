@@ -1,3 +1,4 @@
+import {buildShortMotionFilters} from "./shorts-motion.js";
 import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
 import { createServer } from "node:http";
@@ -15,6 +16,7 @@ type RenderJob = {
   project_id: string;
   input_timeline: unknown;
   output_bucket: "project-exports";
+  usage_reservation_id?:string|null;
 };
 
 type ClipTransform = {
@@ -24,6 +26,8 @@ type ClipTransform = {
   rotation?: number;
   opacity?: number;
   flipH?: boolean;
+  fill?:boolean;
+  keyframes?:Array<{timeSec:number;cx:number;cy:number;zoom:number}>;
 };
 
 type ClipColorGrade = {
@@ -39,6 +43,7 @@ type ClipColorGrade = {
 type ClipAudioSettings = {
   volume?: number;
   muted?: boolean;
+  denoise?:boolean;
   fadeIn?: number;
   fadeOut?: number;
 };
@@ -48,6 +53,7 @@ type CaptionCue = {
   end: number;
   speaker?: string;
   text: string;
+  words?:Array<{word:string;start:number;end:number}>;
 };
 
 type OverlayLayer = {
@@ -67,6 +73,8 @@ type AudioTrackClip = {
   trackId?: "A1" | "A2" | "A3";
   volume?: number;
   duckOnSpeech?: boolean;
+  loop?:boolean;
+  voiceReplacement?:boolean;
   muted?: boolean;
 };
 
@@ -75,14 +83,21 @@ type SequenceMeta = {
   fps?: number;
   resolution?: "720p" | "1080p" | "1440p" | "4k";
   normalizeLufs?: boolean;
+  splitWave?:boolean;
+  loopEnd?:boolean;
+  antiScrollBeats?:Array<{timeSec:number;durationSec:number;zoomFactor:number}>;
   captions?: CaptionCue[];
   captionStyle?: {
     fontSize?: number;
     position?: "bottom" | "center" | "top";
     background?: boolean;
     uppercase?: boolean;
+    karaoke?:"off"|"yellow"|"red"|"bold"|"underline"|"clean";
   };
   overlays?: OverlayLayer[];
+  mosaicBoxes?:Array<{mode:string;x:number;y:number;width:number;height:number;startTime:number;endTime:number}>;
+  editorExportVersion?:number;
+  shortsExportVersion?:number;
   musicTracks?: AudioTrackClip[];
   trackStates?: {
     v1Visible?: boolean;
@@ -379,7 +394,9 @@ function buildClipVideoFilters(
   const posY = clamp(clip.transform.y ?? 0, -50, 50);
   const rotation = clamp(clip.transform.rotation ?? 0, -180, 180);
 
-  if (scalePct > 100) {
+  if(clip.transform.fill===true){
+    filters.push(...buildShortMotionFilters(clip.transform.keyframes,width,height,fps,clipOutDuration,scalePct,posX,posY));
+  } else   if (scalePct > 100) {
     const sw = Math.round((width * scalePct) / 100);
     const sh = Math.round((height * scalePct) / 100);
     const maxOffsetX = Math.max(0, sw - width);
@@ -394,11 +411,11 @@ function buildClipVideoFilters(
   } else {
     const sw = Math.max(2, Math.round((width * scalePct) / 100) & ~1);
     const sh = Math.max(2, Math.round((height * scalePct) / 100) & ~1);
-    const padX = Math.round(clamp((width - sw) / 2 + (posX / 100) * width, 0, width - sw));
-    const padY = Math.round(clamp((height - sh) / 2 + (posY / 100) * height, 0, height - sh));
+    const padX = `max(0,min(ow-iw,(ow-iw)/2+${(posX / 100) * width}))`;
+    const padY = `max(0,min(oh-ih,(oh-ih)/2+${(posY / 100) * height}))`;
     filters.push(
       `scale=${sw}:${sh}:force_original_aspect_ratio=decrease`,
-      `pad=${width}:${height}:${padX}:${padY}:black`
+      `pad=${width}:${height}:'${padX}':'${padY}':black`
     );
   }
 
@@ -460,6 +477,7 @@ function buildClipAudioFilters(clip: TimelineClip, clipOutDuration: number): str
   if (Math.abs(clip.speed - 1) > 0.001) {
     filters.push(...buildAtempoChain(clip.speed));
   }
+  if(clip.audio.denoise===true)filters.push("afftdn=nf=-25");
   const muted = Boolean(clip.audio.muted);
   const vol = muted ? 0 : clamp(clip.audio.volume ?? 1, 0, 2);
   if (Math.abs(vol - 1) > 0.001) {
@@ -511,14 +529,19 @@ function buildAssSubtitles(
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
   ];
-  const events = captions
-    .filter(c => typeof c.text === "string" && c.text.trim().length > 0 && c.end > c.start)
-    .map(c => {
-      const prefix = c.speaker ? `${c.speaker}: ` : "";
-      const rawText = (prefix + c.text).replace(/\r?\n/g, "\\N").replace(/[{}]/g, "");
-      const finalText = style?.uppercase ? rawText.toUpperCase() : rawText;
-      return `Dialogue: 0,${formatAssTime(c.start)},${formatAssTime(c.end)},Default,,0,0,0,,${finalText}`;
-    });
+  const esc=(v:string)=>v.replace(/\\/g,"／").replace(/[{}]/g,"").replace(/\r?\n/g,"\\N");
+  const line=(start:number,end:number,text:string)=>`Dialogue: 0,${formatAssTime(start)},${formatAssTime(end)},Default,,0,0,0,,${text}`;
+  const events=captions.flatMap(c=>{
+    if(typeof c.text!=="string"||!c.text.trim()||c.end<=c.start||style?.karaoke==="off")return [];
+    const words=(Array.isArray(c.words)?c.words:[]).filter(w=>typeof w.word==="string"&&Number.isFinite(w.start)&&Number.isFinite(w.end)&&w.end>w.start&&w.start>=c.start-.1&&w.end<=c.end+.1).slice(0,100);
+    const transform=(text:string)=>esc(style?.uppercase?text.toUpperCase():text);
+    const mode=style?.karaoke;
+    if(!mode||mode==="clean"||!words.length)return [line(c.start,c.end,transform((c.speaker?c.speaker+": ":"")+c.text))];
+    const tag=mode==="yellow"?"{\\c&H004DD8FF&}":mode==="red"?"{\\c&H00634DFF&}":mode==="underline"?"{\\u1}":"{\\fscx108\\fscy108}";
+    const output:string[]=[];const plain=words.map(w=>transform(w.word)).join(" ");let cursor=c.start;
+    for(let i=0;i<words.length;i++){const a=Math.max(cursor,c.start,words[i].start),b=Math.min(c.end,words[i].end);if(a>cursor)output.push(line(cursor,a,plain));if(b>a)output.push(line(a,b,words.map((w,j)=>j===i?tag+transform(w.word)+"{\\r}":transform(w.word)).join(" ")));cursor=Math.max(cursor,b);}
+    if(cursor<c.end)output.push(line(cursor,c.end,plain));return output;
+  });
   return [...header, ...events, ""].join("\n");
 }
 
@@ -537,6 +560,7 @@ async function renderJob(job: RenderJob) {
   try {
     const clips = parseTimeline(job.input_timeline);
     const meta = clips[0]?.sequenceMeta;
+    if(!job.usage_reservation_id||(!meta?.editorExportVersion&&!meta?.shortsExportVersion))throw Error("This job predates the verified export contract. Requeue from the current editor.");
     const { width, height } = resolveDimensions(meta?.resolution, meta?.aspectRatio);
     const fps = [24, 25, 30, 50, 60].includes(meta?.fps ?? 30) ? (meta?.fps as number) : 30;
 
@@ -553,11 +577,15 @@ async function renderJob(job: RenderJob) {
     const totalDuration = Math.max(videoEnd, audioEnd);
     if (totalDuration > maxTotalSeconds) throw new Error("The sequence exceeds the maximum export duration.");
 
-    const overlayLayer = meta?.overlays?.[0];
+    const overlayLayers=trackStates.v2Visible===false?[]:(meta?.overlays??[]);
+    if(overlayLayers.length>12)throw Error("Too many image overlays.");
+    const privacy=meta?.mosaicBoxes??[];
+    if(privacy.length>40||privacy.some(b=>b.mode!=="solid"||![b.x,b.y,b.width,b.height,b.startTime,b.endTime].every(Number.isFinite)||b.width<=0||b.height<=0||b.width>100||b.height>100||b.x<0||b.x>100||b.y<0||b.y>100||b.startTime<0||b.endTime<=b.startTime))throw Error("Unsupported or invalid privacy cover. Export stopped.");
+
     const assetIds = [
       ...new Set([
         ...clips.map(clip => clip.assetId),
-        ...(overlayLayer?.assetId ? [overlayLayer.assetId] : []),
+        ...overlayLayers.map(o=>o.assetId),
         ...musicTracks.map(track => track.assetId)
       ])
     ];
@@ -669,10 +697,12 @@ async function renderJob(job: RenderJob) {
       const asset = byId.get(track.assetId);
       if (!asset || asset.media_type !== "audio") continue;
       const musicPath = await downloadAsset(asset, workDir, `music-${musicInputIndexes.length}`, ["audio"]);
-      compositionArgs.push("-stream_loop", "-1", "-i", musicPath);
+      if(track.loop!==false)compositionArgs.push("-stream_loop","-1");
+      compositionArgs.push("-i",musicPath);
       musicInputIndexes.push({ track, inputIndex: 2 + orderedClips.length + musicInputIndexes.length });
     }
 
+    const duckTracks:string[]=[];const otherTracks:string[]=[];
     for (let i = 0; i < musicInputIndexes.length; i++) {
       const { track, inputIndex } = musicInputIndexes[i];
       const start = clamp(track.startTime ?? 0, 0, totalDuration);
@@ -681,16 +711,20 @@ async function renderJob(job: RenderJob) {
       const trackMuted = track.trackId === "A1"
         ? trackStates.a1Muted
         : (track.trackId ?? "A2") === "A2" ? trackStates.a2Muted : trackStates.a3Muted;
-      const volume = trackMuted ? 0 : clamp(track.volume ?? 0.4, 0, 1) * (track.duckOnSpeech ? 0.35 : 1);
+      const volume = trackMuted ? 0 : clamp(track.volume ?? 0.4, 0, 1);
       const delayMs = Math.round(start * 1000);
       const label = `music_audio_${i}`;
       filterParts.push(
         `[${inputIndex}:a]atrim=duration=${duration.toFixed(4)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(3)},adelay=${delayMs}|${delayMs}[${label}]`
       );
-      audioLabels.push(`[${label}]`);
+      if(track.voiceReplacement)audioLabels.push(`[${label}]`);
+      else if(track.duckOnSpeech)duckTracks.push(label);
+      else otherTracks.push(`[${label}]`);
     }
 
-    const loudnormSuffix = meta?.normalizeLufs ? ",loudnorm=I=-14:TP=-1.5:LRA=11" : "";
+    if(duckTracks.length){filterParts.push(`${audioLabels.join("")}amix=inputs=${audioLabels.length}:duration=first:normalize=0[dialogue]`,`[dialogue]asplit=${duckTracks.length+1}[dialogue_out]${duckTracks.map((_,i)=>"[duck_sc_"+i+"]").join("")}`);audioLabels.splice(0,audioLabels.length,"[dialogue_out]");duckTracks.forEach((label,i)=>{const out=`ducked_${i}`;filterParts.push(`[${label}][duck_sc_${i}]sidechaincompress=threshold=0.025:ratio=6:attack=20:release=250[${out}]`);audioLabels.push(`[${out}]`);});}
+    audioLabels.push(...otherTracks);
+    const loudnormSuffix = (meta?.normalizeLufs ? ",loudnorm=I=-14:TP=-1.5:LRA=11" : "")+(meta?.loopEnd?",afade=t=in:st=0:d=0.12,afade=t=out:st="+Math.max(0,totalDuration-.18).toFixed(3)+":d=0.18":"");
     filterParts.push(`${audioLabels.join("")}amix=inputs=${audioLabels.length}:duration=first:dropout_transition=0:normalize=0${loudnormSuffix}[aout]`);
     const baseMaster = join(workDir, "base-master.mp4");
     compositionArgs.push(
@@ -707,36 +741,46 @@ async function renderJob(job: RenderJob) {
     await updateJob(job.id, { progress: 78 });
 
     // Pass 3: Apply sequence-level graphics overlay and burned-in captions.
-    const hasOverlay = Boolean(trackStates.v2Visible !== false && overlayLayer?.assetId && byId.get(overlayLayer.assetId)?.media_type === "image");
+    const hasOverlay=overlayLayers.length>0;
+    if(overlayLayers.some(o=>byId.get(o.assetId)?.media_type!=="image"))throw Error("An image overlay source is invalid.");
     const validCaptions = (meta?.captions ?? []).filter(c => c.text?.trim() && c.end > c.start);
     const hasCaptions = validCaptions.length > 0;
 
+    const punches=(Array.isArray(meta?.antiScrollBeats)?meta.antiScrollBeats:[]).slice(0,14).filter(b=>[b.timeSec,b.durationSec,b.zoomFactor].every(Number.isFinite)&&b.timeSec>=0&&b.durationSec>0&&b.durationSec<=4);
     let outputFile = baseMaster;
-    if (hasOverlay || hasCaptions) {
+    if (hasOverlay || hasCaptions || meta?.splitWave || punches.length || privacy.length) {
       outputFile = join(workDir, "export.mp4");
       const finalArgs = ["-y", "-i", baseMaster];
       const filterParts: string[] = [];
       let vChain = "[0:v]";
       let nextInput = 1;
-
-      if (hasOverlay && overlayLayer) {
+      if(punches.length){const z=`1+min(0.22,${punches.map(b=>`between(t,${b.timeSec.toFixed(3)},${(b.timeSec+b.durationSec).toFixed(3)})*${clamp(b.zoomFactor-1,0,.22).toFixed(3)}`).join("+")})`;filterParts.push(`${vChain}scale=w='trunc(${width}*(${z})/2)*2':h='trunc(${height}*(${z})/2)*2':eval=frame,crop=${width}:${height}:(iw-${width})/2:(ih-${height})/2[v_punch]`);vChain="[v_punch]";}
+      if(meta?.splitWave){const top=Math.floor(height*.56/2)*2,bottom=height-top;filterParts.push(`${vChain}scale=${width}:${top}:force_original_aspect_ratio=increase,crop=${width}:${top},setsar=1[top]`,`[0:a]showwaves=s=${width}x${bottom}:mode=cline:rate=${fps}:colors=0xff5468|white[wave]`,`[top][wave]vstack=inputs=2[v_split]`);vChain="[v_split]";}
+      for(const [i,overlayLayer] of overlayLayers.entries()){
         const logoAsset = byId.get(overlayLayer.assetId)!;
-        const logoPath = await downloadAsset(logoAsset, workDir, "logo", ["image"]);
+        const logoPath = await downloadAsset(logoAsset, workDir, "logo-"+i, ["image"]);
         finalArgs.push("-i", logoPath);
         const logoIdx = nextInput++;
-        const targetLogoW = Math.max(16, Math.round((width * clamp(overlayLayer.scale ?? 16, 5, 60)) / 100));
-        const alpha = clamp((overlayLayer.opacity ?? 90) / 100, 0.05, 1).toFixed(3);
+        const targetLogoW = Math.max(16, Math.round((width * clamp(overlayLayer.scale ?? 16, 5, 80)) / 100));
+        const alpha = clamp((overlayLayer.opacity ?? 90) / 100, 0, 1).toFixed(3);
         const posX = clamp(overlayLayer.x ?? 82, 0, 100) / 100;
         const posY = clamp(overlayLayer.y ?? 12, 0, 100) / 100;
         const overlayStart = clamp(overlayLayer.startTime ?? 0, 0, totalDuration);
         const overlayEnd = clamp(overlayLayer.endTime ?? totalDuration, overlayStart, totalDuration);
         filterParts.push(
-          `[${logoIdx}:v]scale=${targetLogoW}:-1,format=rgba,colorchannelmixer=aa=${alpha}[logo_rgba]`,
-          `${vChain}[logo_rgba]overlay=x=(W*${posX.toFixed(3)}-w/2):y=(H*${posY.toFixed(3)}-h/2):format=auto:enable='between(t,${overlayStart.toFixed(4)},${overlayEnd.toFixed(4)})'[v_logo]`
+          `[${logoIdx}:v]scale=${targetLogoW}:-1,format=rgba,colorchannelmixer=aa=${alpha}[logo_rgba_${i}]`,
+          `${vChain}[logo_rgba_${i}]overlay=x=(W*${posX.toFixed(3)}-w/2):y=(H*${posY.toFixed(3)}-h/2):format=auto:enable='between(t,${overlayStart.toFixed(4)},${overlayEnd.toFixed(4)})'[v_logo_${i}]`
         );
-        vChain = "[v_logo]";
+        vChain = `[v_logo_${i}]`;
       }
 
+      for(const [i,box] of privacy.entries()){
+        const x=Math.max(0,Math.floor((box.x-box.width/2)*width/100)),y=Math.max(0,Math.floor((box.y-box.height/2)*height/100));
+        const right=Math.min(width,Math.ceil((box.x+box.width/2)*width/100)),bottom=Math.min(height,Math.ceil((box.y+box.height/2)*height/100));
+        if(right<=x||bottom<=y)throw Error("Privacy cover falls outside frame.");
+        filterParts.push(`${vChain}drawbox=x=${x}:y=${y}:w=${right-x}:h=${bottom-y}:color=black:t=fill:enable='between(t,${box.startTime.toFixed(4)},${box.endTime.toFixed(4)})'[privacy_${i}]`);
+        vChain=`[privacy_${i}]`;
+      }
       if (hasCaptions) {
         const assPath = join(workDir, "captions.ass");
         await writeFile(assPath, buildAssSubtitles(validCaptions, width, height, meta?.captionStyle), "utf8");
@@ -808,6 +852,7 @@ async function renderJob(job: RenderJob) {
       error_message: safeMessage,
       finished_at: new Date().toISOString()
     });
+    if(job.usage_reservation_id){const {error:refundError}=await db.from("usage_records").delete().eq("id",job.usage_reservation_id).eq("project_id",job.project_id).eq("metric","render_seconds");if(refundError)console.error("Failed to refund render usage",refundError.message);}
     console.error(JSON.stringify({ event: "render_failed", jobId: job.id, error: safeMessage }));
   } finally {
     clearInterval(heartbeat);

@@ -73,6 +73,9 @@ import {
 import { INTRO_H, INTRO_W, renderDrixIntroFrame } from "@/lib/drix-intros-renderer";
 import { ReplayBufferPanel } from "@/components/live/replay-buffer-panel";
 import { BroadcastAudioProcessingPanel } from "@/components/live/broadcast-audio-processing-panel";
+import { ProductionDesk } from "@/components/live/production-desk";
+import { keyGreen, type Layer } from "@/lib/live-production";
+import { RecordingJournal, readRecording, videoMime } from "@/lib/live-recording-journal";
 import { QrCodeSvg } from "@/components/live/qr-code-svg";
 
 type ProjectOption = { id: string; name: string };
@@ -277,6 +280,20 @@ export function LiveStudioClient({
   const [showExtAudioGuide, setShowExtAudioGuide] = useState(false);
 
   // Switcher & Graphics (DRIX Dual-Bus PVW -> PGM + Broadcast Bitrate/FPS)
+  const [productionOpen,setProductionOpen]=useState(false);
+  const [micDelayMs,setMicDelayMs]=useState(0);
+  const [recordTrim,setRecordTrim]=useState(1);
+  const [monitorTrim,setMonitorTrim]=useState(.65);
+  const [minusMic,setMinusMic]=useState(false);
+  const [productionLayers,setProductionLayers]=useState<Layer[]|null>(null);
+  const [manualCaption,setManualCaption]=useState("");
+  const [replayOnAir,setReplayOnAir]=useState(false);
+  const replayRef=useRef<{video:HTMLVideoElement;url:string}|null>(null);
+  const layerRef=useRef<Layer[]|null>(null);
+  layerRef.current=productionLayers;
+  const captionRef=useRef("");captionRef.current=manualCaption;
+  const [manualQuality,setManualQuality]=useState(false);
+  const manualQualityRef=useRef(false);manualQualityRef.current=manualQuality;
   const [scene, setScene] = useState<SceneMode>("cam1");
   const [previewScene, setPreviewScene] = useState<SceneMode>("cam2");
   const [scenePresets, setScenePresets] = useState<ScenePreset[]>([]);
@@ -308,7 +325,7 @@ export function LiveStudioClient({
   const [remoteUrl, setRemoteUrl] = useState("");
   const [remoteOriginUrl, setRemoteOriginUrl] = useState("");
   const [remoteSecret, setRemoteSecret] = useState("");
-  const [remoteDevices, setRemoteDevices] = useState<Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>>([]);
+  const [remoteDevices, setRemoteDevices] = useState<Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number;operatorRole?:"director"|"audio"|"observer"|"full" }>>([]);
   const [remoteDecisionBusyId, setRemoteDecisionBusyId] = useState<string | null>(null);
   const [remoteActionError, setRemoteActionError] = useState("");
   const [remoteMobileConnected, setRemoteMobileConnected] = useState(false);
@@ -486,6 +503,7 @@ export function LiveStudioClient({
   const [status, setStatus] = useState("Click Scan Cameras & Mics to detect built-in webcams, USB capture cards, virtual cameras, and microphones.");
 
   // Refs
+  const keyCanvasRef=useRef<HTMLCanvasElement|null>(null);
   const programCanvasRef = useRef<HTMLCanvasElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
   const multiviewCanvasRefs = useRef<(HTMLCanvasElement | null)[]>([null, null, null, null, null, null]);
@@ -498,6 +516,16 @@ export function LiveStudioClient({
   const netVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const micStreamRef = useRef<MediaStream | null>(null);
+  const micSyncRef=useRef<DelayNode|null>(null);
+  const recordBusRef=useRef<MediaStreamAudioDestinationNode|null>(null);
+  const recordGainRef=useRef<GainNode|null>(null);
+  const programMuteRef=useRef<GainNode|null>(null);
+  const minusBusRef=useRef<GainNode|null>(null);
+  const minusGainRef=useRef<GainNode|null>(null);
+  const journalRef=useRef<RecordingJournal|null>(null);
+  const recordBusy=useRef(false);
+  const audioControlsRef=useRef({micDelayMs,recordTrim,monitorTrim,minusMic,monitorEnabled,masterMuted,masterGain,compressorThreshold,compressorRatio,highPassEnabled});
+  audioControlsRef.current={micDelayMs,recordTrim,monitorTrim,minusMic,monitorEnabled,masterMuted,masterGain,compressorThreshold,compressorRatio,highPassEnabled};
   const micSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const micGainNodeRef = useRef<GainNode | null>(null);
@@ -568,7 +596,7 @@ export function LiveStudioClient({
     }
     prevRtmpLiveForOperateRef.current = rtmpOutputLive;
   }, [rtmpOutputLive]);
-  const chunksRef = useRef<Blob[]>([]);
+
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fadeAlphaRef = useRef(1);
   const wipeProgressRef = useRef(1);
@@ -1067,6 +1095,8 @@ export function LiveStudioClient({
         clearInterval(webRtmpPollTimerRef.current);
         webRtmpPollTimerRef.current = null;
       }
+      if(recorderRef.current?.state==="recording")recorderRef.current.stop();
+      if(replayRef.current){replayRef.current.video.pause();URL.revokeObjectURL(replayRef.current.url);replayRef.current=null;}
       if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
         void audioCtxRef.current.close().catch(() => {});
         audioCtxRef.current = null;
@@ -1294,6 +1324,12 @@ export function LiveStudioClient({
         vid.srcObject = stream;
         await vid.play();
       }
+      const track=stream.getVideoTracks()[0];
+      if(track)track.addEventListener("ended",()=>{
+        if(camStreamRefs.current[slot]===stream){
+          camStreamRefs.current[slot]=null;setCamLive(old=>old.map((v,i)=>i===slot?false:v));setStatus("CAM "+(slot+1)+" input ended.");
+        }
+      },{once:true});
       const trackLabel = stream.getVideoTracks()[0]?.label || `Camera ${slot + 1}`;
       const settings = stream.getVideoTracks()[0]?.getSettings?.();
       setCamLive(prev => prev.map((v, i) => (i === slot ? true : v)));
@@ -1533,7 +1569,9 @@ export function LiveStudioClient({
       const gain = mediaGainRef.current ?? ctx.createGain();
       gain.gain.value = mediaMuted ? 0 : mediaVolume;
       source.connect(gain);
+      gain.disconnect();
       if (masterBusSumRef.current) gain.connect(masterBusSumRef.current);
+      if(minusBusRef.current)gain.connect(minusBusRef.current);
       mediaSourceRef.current = source;
       mediaGainRef.current = gain;
       mediaVideoBoundRef.current = videoEl;
@@ -1618,16 +1656,16 @@ export function LiveStudioClient({
   const ensureBroadcastBus = useCallback((ctx: AudioContext) => {
     if (!mixDestRef.current) {
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -3;
+      compressor.threshold.value = audioControlsRef.current.compressorThreshold;
       compressor.knee.value = 4;
-      compressor.ratio.value = 3;
+      compressor.ratio.value = audioControlsRef.current.compressorRatio;
       compressor.attack.value = 0.004;
       compressor.release.value = 0.22;
       const masterGainNode = ctx.createGain();
       masterGainNode.gain.value = 1;
       const highPass = ctx.createBiquadFilter();
       highPass.type = "highpass";
-      highPass.frequency.value = 80;
+      highPass.frequency.value = audioControlsRef.current.highPassEnabled ? 80 : 10;
       highPass.Q.value = 0.707;
       masterGainNode.connect(highPass);
       highPass.connect(compressor);
@@ -1640,7 +1678,20 @@ export function LiveStudioClient({
 
       const monitorGainNode = ctx.createGain();
       monitorGainNode.gain.value = 0;
-      busSum.connect(monitorGainNode);
+      const finalGain=ctx.createGain();
+      finalGain.gain.value=audioControlsRef.current.masterMuted?0:audioControlsRef.current.masterGain;
+      busSum.connect(finalGain);
+      finalGain.connect(monitorGainNode);
+      programMuteRef.current=finalGain;
+      const recordingGain=ctx.createGain(),recordingDest=ctx.createMediaStreamDestination();
+      recordingGain.gain.value=audioControlsRef.current.recordTrim;
+      finalGain.connect(recordingGain).connect(recordingDest);
+      recordGainRef.current=recordingGain;recordBusRef.current=recordingDest;
+      const minusBus=ctx.createGain(),minusGain=ctx.createGain();
+      minusGain.gain.value=audioControlsRef.current.monitorEnabled&&audioControlsRef.current.minusMic?audioControlsRef.current.monitorTrim:0;
+      minusBus.connect(minusGain).connect(ctx.destination);
+      minusBusRef.current=minusBus;minusGainRef.current=minusGain;
+      monitorGainNode.gain.value=audioControlsRef.current.monitorEnabled&&!audioControlsRef.current.minusMic?audioControlsRef.current.monitorTrim:0;
       monitorGainNode.connect(ctx.destination);
 
       const splitter = ctx.createChannelSplitter(2);
@@ -1648,12 +1699,12 @@ export function LiveStudioClient({
       const outAnalyserR = ctx.createAnalyser();
       outAnalyserL.fftSize = 256;
       outAnalyserR.fftSize = 256;
-      busSum.connect(splitter);
+      finalGain.connect(splitter);
       splitter.connect(outAnalyserL, 0);
       splitter.connect(outAnalyserR, 1);
 
       const destination = ctx.createMediaStreamDestination();
-      busSum.connect(destination);
+      finalGain.connect(destination);
       // Continuous ultra-quiet non-DC stereo carrier (-86 dB at 200 Hz, connected directly to
       // broadcast destination so neither master mute nor the 80 Hz HPF can silence the audio clock).
       // Guarantees YouTube, Facebook, Twitch & Instagram always receive valid 48 kHz AAC packets.
@@ -1684,14 +1735,17 @@ export function LiveStudioClient({
   }, []);
 
   useEffect(() => {
-    if (masterGainRef.current) masterGainRef.current.gain.value = masterMuted ? 0 : masterGain;
-    if (monitorGainRef.current) monitorGainRef.current.gain.value = monitorEnabled ? 0.65 : 0;
+    if(programMuteRef.current)programMuteRef.current.gain.value=masterMuted?0:masterGain;
+    if (monitorGainRef.current) monitorGainRef.current.gain.value = monitorEnabled && !minusMic ? monitorTrim : 0;
+    if(minusGainRef.current)minusGainRef.current.gain.value=monitorEnabled&&minusMic?monitorTrim:0;
+    if(recordGainRef.current)recordGainRef.current.gain.value=recordTrim;
+    if(micSyncRef.current)micSyncRef.current.delayTime.setTargetAtTime(micDelayMs/1000,micSyncRef.current.context.currentTime,.01);
     if (masterCompressorRef.current) {
       masterCompressorRef.current.threshold.value = compressorThreshold;
       masterCompressorRef.current.ratio.value = compressorRatio;
     }
     if (masterHighPassRef.current) masterHighPassRef.current.frequency.value = highPassEnabled ? 80 : 10;
-  }, [masterGain, masterMuted, monitorEnabled, compressorThreshold, compressorRatio, highPassEnabled]);
+  }, [masterGain, masterMuted, monitorEnabled, compressorThreshold, compressorRatio, highPassEnabled,recordTrim,monitorTrim,minusMic,micDelayMs]);
 
   const disconnectExternalAudio = useCallback(() => {
     try {
@@ -1729,6 +1783,7 @@ export function LiveStudioClient({
       if (extAudioSplitterRef.current) {
         delay.connect(extAudioSplitterRef.current);
       }
+      if(minusBusRef.current)delay.connect(minusBusRef.current);
       if (bypassMaster) {
         // Direct 48 kHz clean stereo straight into the final post-sum broadcast bus
         // (skips voice HPF & compressor, still metered by Program Master L/R output meter!)
@@ -1960,6 +2015,7 @@ export function LiveStudioClient({
       micSourceRef.current = null;
       micGainNodeRef.current = null;
       micPanNodeRef.current = null;
+      micSyncRef.current?.disconnect();micSyncRef.current=null;
       analyserRef.current = null;
       setMicLive(false);
       setMicFeedback(null);
@@ -2033,7 +2089,8 @@ export function LiveStudioClient({
       src.connect(gain);
       gain.connect(pan);
       pan.connect(analyser);
-      pan.connect(masterGainRef.current!);
+      const sync=ctx.createDelay(.5);sync.delayTime.value=audioControlsRef.current.micDelayMs/1000;
+      pan.connect(sync).connect(masterGainRef.current!);micSyncRef.current=sync;
 
       micSourceRef.current = src;
       micGainNodeRef.current = gain;
@@ -2107,6 +2164,9 @@ export function LiveStudioClient({
 
   const switchScene = useCallback(
     (next: SceneMode, overrideTransition?: TransitionType) => {
+      const replay=replayRef.current;
+      if(replay){replay.video.pause();URL.revokeObjectURL(replay.url);replayRef.current=null;setReplayOnAir(false);}
+      layerRef.current=null;setProductionLayers(null);
       const mode = overrideTransition ?? transition;
       if (mode === "fade") {
         fadeAlphaRef.current = 0;
@@ -2331,7 +2391,7 @@ export function LiveStudioClient({
     return () => window.removeEventListener("keydown", onKey);
   }, [switchScene, takePreviewToProgram]);
 
-  // Mobile Live Remote sync (HTTP polling + BroadcastChannel — ALL live switching & sound controls live on /live/remote)
+  // Mobile Live Remote sync (authenticated HTTP polling — ALL live switching & sound controls live on /live/remote)
   const applyRemoteCommand = useCallback(
     (cmd: {
       action: string;
@@ -2448,7 +2508,7 @@ export function LiveStudioClient({
           ok?: boolean;
           code?: string;
           codeConsumed?: boolean;
-          devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>;
+          devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number;operatorRole?:"director"|"audio"|"observer"|"full" }>;
           mobileConnected?: boolean;
           commands?: Array<{
             action: string;
@@ -2477,47 +2537,9 @@ export function LiveStudioClient({
     };
     void sync();
     const timer = setInterval(() => void sync(), 500);
-    let bc: BroadcastChannel | null = null;
-    try {
-      if (typeof BroadcastChannel !== "undefined") {
-        bc = new BroadcastChannel("drix-live-remote");
-        bc.onmessage = ev => {
-          const data = ev.data as {
-            type?: string;
-            roomId?: string;
-            code?: string;
-            action?: string;
-            scene?: SceneMode;
-            transition?: TransitionType;
-            durationMs?: number;
-            ftbActive?: boolean;
-            muted?: boolean;
-            channel?: "master" | "mic" | "ext" | "media";
-            value?: number;
-            mediaId?: string;
-          };
-          if (data?.type === "drix-remote-cmd" && data.roomId === remoteRoomId && data.action) {
-            applyRemoteCommand(data as {
-              action: string;
-              scene?: SceneMode;
-              transition?: TransitionType;
-              durationMs?: number;
-              ftbActive?: boolean;
-              muted?: boolean;
-              channel?: "master" | "mic" | "ext" | "media";
-              value?: number;
-              mediaId?: string;
-            });
-          }
-        };
-      }
-    } catch {
-      bc = null;
-    }
     return () => {
       active = false;
       clearInterval(timer);
-      bc?.close();
     };
   }, [
     applyRemoteCommand,
@@ -2574,7 +2596,7 @@ export function LiveStudioClient({
         roomId?: string;
         code?: string;
         hostSecret?: string;
-        devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>;
+        devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number;operatorRole?:"director"|"audio"|"observer"|"full" }>;
         url?: string;
         originUrl?: string;
         error?: string;
@@ -2617,7 +2639,7 @@ export function LiveStudioClient({
     }
   }
 
-  async function handleRemoteDeviceDecision(deviceId: string, decision: "approved" | "revoked") {
+  async function handleRemoteDeviceDecision(deviceId: string, decision: "approved" | "revoked",operatorRole:"director"|"audio"|"observer"|"full"="full") {
     if (!remoteRoomId || !remoteSecret) {
       setRemoteActionError("Remote session not ready. Close and reopen Mobile Remote.");
       return;
@@ -2632,13 +2654,13 @@ export function LiveStudioClient({
           role: "host",
           roomId,
           hostAction: decision === "approved" ? "approve-device" : "revoke-device",
-          deviceId
+          deviceId,operatorRole
         })
       });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
-        devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>;
+        devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number;operatorRole?:"director"|"audio"|"observer"|"full" }>;
       };
       return { res, json };
     };
@@ -2656,7 +2678,7 @@ export function LiveStudioClient({
           roomId?: string;
           hostSecret?: string;
           code?: string;
-          devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>;
+          devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number;operatorRole?:"director"|"audio"|"observer"|"full" }>;
         };
         if (refreshRes.ok && refreshJson.ok && refreshJson.roomId && refreshJson.hostSecret) {
           setRemoteRoomId(refreshJson.roomId);
@@ -2857,8 +2879,9 @@ export function LiveStudioClient({
 
     const drawFrame = () => {
       const now = performance.now();
-      // Cap canvas compositing to ~30fps so high-refresh monitors (120/144Hz) don't starve MediaRecorder or freeze the UI.
-      if (lastDrawAt > 0 && now - lastDrawAt < 30) return;
+      // Cap compositing to the selected output FPS so high-refresh monitors do not starve recording.
+      const profile=resolveBroadcastEncoderProfile(encoderPresetRef.current);
+      if (lastDrawAt > 0 && now - lastDrawAt < 1000/profile.fps - 1.5) return;
       const dtMs = Math.max(16, Math.min(200, now - lastFrameTs));
       lastFrameTs = now;
       lastDrawAt = now;
@@ -2909,6 +2932,31 @@ export function LiveStudioClient({
             g.strokeRect(w - pw - margin, h - ph - margin, pw, ph);
           }
 
+          if(layerRef.current?.length) {
+            g.fillStyle="#050608";g.fillRect(0,0,w,h);
+            for(const layer of layerRef.current) {
+              const source=getCamSlotDrawable(layer.slot as CamSlotIndex);
+              const x=layer.x*w,y=layer.y*h,lw=layer.w*w,lh=layer.h*h;
+              if(layer.key && source instanceof HTMLVideoElement && source.readyState>=2) {
+                const keyCanvas=keyCanvasRef.current??document.createElement("canvas");
+                keyCanvasRef.current=keyCanvas;
+                const kw=Math.max(1,Math.min(640,Math.round(lw))),kh=Math.max(1,Math.round(kw*lh/lw));
+                if(keyCanvas.width!==kw||keyCanvas.height!==kh){keyCanvas.width=kw;keyCanvas.height=kh;}
+                try {
+                  const k=keyCanvas.getContext("2d",{willReadFrequently:true})!;
+                  k.clearRect(0,0,kw,kh);drawFit(k,source,0,0,kw,kh,"KEY");
+                  const pixels=k.getImageData(0,0,kw,kh);keyGreen(pixels.data);k.putImageData(pixels,0,0);
+                  g.drawImage(keyCanvas,x,y,lw,lh);
+                } catch {drawFit(g,source,x,y,lw,lh,"CAM "+(layer.slot+1));}
+              } else drawFit(g,source,x,y,lw,lh,"CAM "+(layer.slot+1));
+            }
+          }
+          if(replayRef.current) {
+            drawFit(g,replayRef.current.video,0,0,w,h,"REPLAY");
+            g.fillStyle="#9d1830";g.fillRect(w*.025,h*.04,w*.14,h*.055);
+            g.fillStyle="white";g.font="bold "+Math.round(h*.028)+"px sans-serif";
+            g.fillText("REPLAY",w*.04,h*.077);
+          }
           g.globalAlpha = 1;
 
           if (wipeSnapshotRef.current && wipeProgressRef.current < 1) {
@@ -3035,6 +3083,22 @@ export function LiveStudioClient({
             g.fillText(lowerThirdSubRef.current, 64, h - 58);
           }
 
+          if(captionRef.current) {
+            g.save();
+            const fs=Math.round(h*.035);g.font="600 "+fs+"px sans-serif";g.textAlign="center";
+            const words=captionRef.current.split(/\s+/),lines:string[]=[];let line="";
+            for(const word of words) {
+              if(line && g.measureText(line+" "+word).width>w*.86){lines.push(line);line=word;}else line+=(line?" ":"")+word;
+            }
+            if(line)lines.push(line);
+            const visible=lines.slice(0,4);
+            visible.forEach((text,i)=>{
+              const ty=h*.85-(visible.length-1-i)*fs*1.35;
+              const width=Math.min(w*.94,g.measureText(text).width+fs);
+              g.fillStyle="rgba(0,0,0,.88)";g.fillRect((w-width)/2,ty-fs,width,fs*1.3);
+              g.fillStyle="white";g.fillText(text,w/2,ty,w*.9);
+            });g.restore();
+          }
           // Smooth Fade-to-Black (FTB) emergency curtain over final Program output
           const ftbTarget = ftbActiveRef.current ? 1 : 0;
           if (ftbAlphaRef.current !== ftbTarget) {
@@ -3354,7 +3418,8 @@ export function LiveStudioClient({
             }
           }
         } else if (fsTarget?.mode === "program") {
-          renderSceneTo(fsSingleCanvasRef.current, sceneRef.current, "program");
+          const dst=fsSingleCanvasRef.current;
+          if(dst&&programCanvasRef.current)dst.getContext("2d")?.drawImage(programCanvasRef.current,0,0,dst.width,dst.height);
         } else if (fsTarget?.mode === "preview") {
           renderSceneTo(fsSingleCanvasRef.current, previewSceneRef.current, "preview");
         } else if (fsTarget) {
@@ -3559,66 +3624,62 @@ export function LiveStudioClient({
   }, []);
 
   async function toggleRecording() {
-    if (recording) {
-      recorderRef.current?.stop();
-      if (recTimerRef.current) clearInterval(recTimerRef.current);
-      setRecording(false);
+    if(recordBusy.current||recorderRef.current?.state==="inactive")return;
+    if(recorderRef.current?.state==="recording") {
+      recordBusy.current=true;recorderRef.current.stop();
+      if(recTimerRef.current)clearInterval(recTimerRef.current);
       return;
     }
-    const canvas = programCanvasRef.current;
-    if (!canvas) return;
-
-    // Always initialize/resume the broadcast audio bus before recording so local MP4/WebM
-    // captures include stereo audio even when recording starts before arming a mic.
+    const canvas=programCanvasRef.current;if(!canvas)return;
+    recordBusy.current=true;
+    let stream:MediaStream|null=null;
     try {
-      const AC =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = audioCtxRef.current ?? new AC({ sampleRate: 48000 });
-      audioCtxRef.current = ctx;
-      if (ctx.state === "suspended") {
-        await Promise.race([
-          ctx.resume(),
-          new Promise<void>(resolve => setTimeout(resolve, 1000))
-        ]);
-      }
-      ensureBroadcastBus(ctx);
-    } catch {
-      // proceed with video-only if audio context is unavailable
-    }
+      const ctx=audioCtxRef.current??new AudioContext({sampleRate:48000});
+      audioCtxRef.current=ctx;await ctx.resume();ensureBroadcastBus(ctx);
+      const profile=resolveBroadcastEncoderProfile(encoderPresetRef.current);
+      stream=canvas.captureStream(Math.min(recFps,profile.fps));
+      recordBusRef.current?.stream.getAudioTracks().forEach(t=>stream!.addTrack(t.clone()));
+      const media=stream;
+      const rec=new MediaRecorder(media,{mimeType:videoMime(),videoBitsPerSecond:recBitrateMbps*1_000_000});
+      const journal=new RecordingJournal("Program",rec.mimeType,message=>{
+        setStatus("Recording storage failed: "+message);
+        if(rec.state!=="inactive")rec.stop();
+      });
+      journalRef.current=journal;recorderRef.current=rec;
+      rec.ondataavailable=e=>journal.add(e.data);
+      rec.onerror=()=>setStatus("Program recorder interrupted. Check local recovery.");
+      rec.onstop=async()=>{
+        media.getTracks().forEach(t=>t.stop());
+        if(recTimerRef.current)clearInterval(recTimerRef.current);
+        try{
+          await journal.close();const blob=await readRecording(journal.info.id);
+          if(recordedUrl)URL.revokeObjectURL(recordedUrl);
+          setRecordedBlob(blob);setRecordedUrl(URL.createObjectURL(blob));
+          setStatus("Recording finalized and retained in local recovery.");
+        }catch(error){setStatus("Recording interrupted: "+String(error)+" · open Production → Recording to recover.");}
+        finally{journalRef.current=null;recorderRef.current=null;recordBusy.current=false;setRecording(false);}
+      };
+      rec.start(1000);setRecSeconds(0);setRecording(true);recordBusy.current=false;
+      recTimerRef.current=setInterval(()=>setRecSeconds(s=>s+1),1000);
+      setStatus("Recording Program to recoverable local chunks.");
+    }catch(error){stream?.getTracks().forEach(t=>t.stop());recorderRef.current=null;journalRef.current=null;recordBusy.current=false;setStatus("Recording failed: "+String(error));}
+  }
 
-    const stream = canvas.captureStream(recFps);
-    if (mixDestRef.current) {
-      for (const track of mixDestRef.current.stream.getAudioTracks()) {
-        // Clone audio tracks so stopping local recording never stops the live broadcast feed
-        stream.addTrack(track.clone());
-      }
-    }
-    chunksRef.current = [];
-    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
-      ? "video/webm;codecs=vp9,opus"
-      : "video/webm";
-    const rec = new MediaRecorder(stream, {
-      mimeType: mime,
-      videoBitsPerSecond: recBitrateMbps * 1_000_000
-    });
-    recorderRef.current = rec;
-    rec.ondataavailable = e => {
-      if (e.data.size > 0) chunksRef.current.push(e.data);
-    };
-    rec.onstop = () => {
-      stream.getTracks().forEach(t => t.stop());
-      const blob = new Blob(chunksRef.current, { type: "video/webm" });
-      if (recordedUrl) URL.revokeObjectURL(recordedUrl);
-      setRecordedBlob(blob);
-      setRecordedUrl(URL.createObjectURL(blob));
-      setStatus(`Recording ready (${(blob.size / (1024 * 1024)).toFixed(2)} MB WebM). Download or save to project.`);
-    };
-    rec.start(500);
-    setRecSeconds(0);
-    setRecording(true);
-    setStatus(`Recording live multi-camera program feed (${canvas.width}×${canvas.height} @ ${recFps}fps · ${recBitrateMbps} Mbps)…`);
-    recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
+  function stopReplay() {
+    const replay=replayRef.current;
+    if(replay){replay.video.pause();replay.video.removeAttribute("src");URL.revokeObjectURL(replay.url);replayRef.current=null;}
+    setReplayOnAir(false);forceDrawRef.current();
+  }
+  async function takeReplay(blob:Blob,rate:number) {
+    stopReplay();
+    const url=URL.createObjectURL(blob),video=document.createElement("video");
+    video.src=url;video.muted=true;video.playsInline=true;video.playbackRate=rate;
+    const replay={video,url};
+    replayRef.current=replay;
+    video.onended=()=>{if(replayRef.current===replay)stopReplay();};
+    video.onerror=()=>{if(replayRef.current===replay){stopReplay();setStatus("Replay decode failed.");}};
+    try{await video.play();if(replayRef.current===replay){setReplayOnAir(true);forceDrawRef.current();}}
+    catch(error){if(replayRef.current===replay)stopReplay();setStatus("Replay could not play: "+String(error));}
   }
 
   const detectAdaptiveNetworkPreset = useCallback(async (opts?: { silent?: boolean }) => {
@@ -3743,8 +3804,8 @@ export function LiveStudioClient({
         saveData
       });
 
-      encoderPresetRef.current = decision.preset;
-      setEncoderPreset(decision.preset);
+      if(!manualQualityRef.current){encoderPresetRef.current = decision.preset;
+      setEncoderPreset(decision.preset);}
       setNetworkProbe({
         checking: false,
         checkedAt: Date.now(),
@@ -3808,12 +3869,14 @@ export function LiveStudioClient({
             { id: "secondary", url: rtmpOutputUrl2.trim() },
             { id: "tertiary", url: rtmpOutputUrl3.trim() }
           ].filter(item => item.url);
-    if (targets.length < 1 || targets.length > 3 || targets.some(item => !/^rtmps?:\/\//i.test(item.url) || /[\s]/.test(item.url))) {
+    const desktopTransport=Boolean((window as Window & {drixDesktop?:{startRtmpDestinations?:unknown}}).drixDesktop?.startRtmpDestinations);
+    const validScheme=desktopTransport?/^(rtmps?|srt|rist):\/\//i:/^rtmps?:\/\//i;
+    if (targets.length < 1 || targets.length > 3 || targets.some(item => !validScheme.test(item.url) || /[\s]/.test(item.url))) {
       rtmpAutoReconnectEnabledRef.current = false;
       setRtmpOutputLive(false);
       setRtmpConnectionState("standby");
       setRtmpConnectionDetail("");
-      setStatus("Connect a YouTube, Facebook, Instagram, Twitch, or TikTok account first (or enter a custom server under Advanced).");
+      setStatus("Connect a platform or enter a valid custom destination. SRT caller and RIST require the desktop app.");
       return;
     }
     lastRtmpTargetsRef.current = targets;
@@ -3859,7 +3922,7 @@ export function LiveStudioClient({
 
     // Always auto-select safe output quality right before going live (never force 1080p/4K).
     let activePreset: BroadcastEncoderPreset = encoderPresetRef.current;
-    if (!isAutomaticRetry) {
+    if (!isAutomaticRetry && !manualQuality) {
       setRtmpConnectionState("connecting");
       setRtmpConnectionDetail("Checking your network speed to pick the best broadcast quality…");
       setStatus("Checking network speed before going live…");
@@ -4420,6 +4483,19 @@ export function LiveStudioClient({
         }}
       />
 
+      <ProductionDesk open={productionOpen} close={()=>setProductionOpen(false)} scene={scene}
+        take={next=>switchScene(next,"cut")} preview={next=>{previewSceneRef.current=next;setPreviewScene(next);forceDrawRef.current();}}
+        emergency={()=>{setSlateMode("brb");slateModeRef.current="brb";setSlateTitle("PROGRAM INTERRUPTED");slateTitleRef.current="PROGRAM INTERRUPTED";setSlateSubtitle("We will return shortly");slateSubtitleRef.current="We will return shortly";switchScene("slate","cut");setStatus("Emergency slate on Program.");}}
+        camera={slot=>camVideoRefs.current[slot]??null} cameraStream={slot=>camStreamRefs.current[slot]??null} cameraCheckable={slot=>!webCameras.some(c=>c.assignedSlot===slot)} guardianEnabled={!productionLayers&&!replayOnAir} cameraCount={visibleCamCount}
+        isLive={rtmpOutputLive||ndiOutputLive} recording={recording} fps={liveTelemetry.fps} fpsTarget={resolveBroadcastEncoderProfile(encoderPreset).fps}
+        kbps={liveTelemetry.bitrateKbps} targetKbps={liveTelemetry.targetBitrateKbps} dropped={liveTelemetry.droppedChunks} masterDb={masterOutDb} clip={masterOutClip}
+        mic={micLive&&!micMuted} external={extAudioLive&&!extAudioMuted} onCaption={text=>{captionRef.current=text;setManualCaption(text);forceDrawRef.current();}}
+        onGraphics={(title,subtitle)=>{setLowerThirdTitle(title);setLowerThirdSub(subtitle);setShowLowerThird(!!title||!!subtitle);setProgramGraphics(g=>({...g,enabled:false}));setCustomGraphicProgram(null);setExactOverlayProgram(null);forceDrawRef.current();}}
+        onLayers={layers=>{stopReplay();layerRef.current=layers;setProductionLayers(layers);forceDrawRef.current();}}
+        micDelay={micDelayMs} setMicDelay={setMicDelayMs} recordGain={recordTrim} setRecordGain={setRecordTrim}
+        monitorGain={monitorTrim} setMonitorGain={setMonitorTrim} minusMic={minusMic} setMinusMic={setMinusMic}
+        manualQuality={manualQuality} setManualQuality={setManualQuality} profile={encoderPreset} setProfile={p=>{encoderPresetRef.current=p;setEncoderPreset(p);}}
+        onRemote={()=>void openMobileRemote()} onStopReplay={stopReplay} onReplay={(blob,rate)=>{setProductionOpen(false);void takeReplay(blob,rate);}}/>
       {/* PERMANENT UNIFIED FULL-SCREEN LIVE STUDIO TOP BAR */}
       <header className="glass-panel flex h-11 shrink-0 items-center justify-between gap-2 rounded-xl px-2.5 sm:px-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -4469,6 +4545,8 @@ export function LiveStudioClient({
               );
             })}
           </nav>
+          <button type="button" className="h-7 shrink-0 rounded-lg border border-white/15 bg-white/[.08] px-2.5 text-[10px] font-semibold" onClick={()=>setProductionOpen(true)}>PRODUCTION</button>
+          {replayOnAir&&<button type="button" className="rounded bg-[#b81735] p-1 text-xs" onClick={stopReplay}>RETURN LIVE</button>}
           <span className="hidden h-3.5 w-px bg-white/[0.12] md:inline-block" />
           <span
             className={`hidden h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 font-mono text-[10px] font-semibold md:inline-flex ${
@@ -4943,7 +5021,7 @@ export function LiveStudioClient({
                   value={rtmpOutputUrl}
                   onChange={e => setRtmpOutputUrl(e.target.value)}
                   disabled={rtmpOutputLive || rtmpOutputStarting}
-                  placeholder="Custom server URL (rtmps://...)"
+                  placeholder="Custom URL · RTMPS / desktop SRT or RIST"
                   aria-label="Custom stream server URL"
                   className="h-8 min-w-0 flex-1 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11px] text-white"
                 />
@@ -7035,7 +7113,7 @@ export function LiveStudioClient({
 
           {/* Instant Replay Buffer */}
           <div className={studioView === "cameras" ? "block" : "hidden"}>
-          <ReplayBufferPanel getProgramStream={() => {
+          <ReplayBufferPanel onTake={(blob,rate)=>void takeReplay(blob,rate)} getProgramStream={() => {
             const canvas = programCanvasRef.current;
             if (!canvas) throw new Error("Program canvas is not ready.");
             const stream = canvas.captureStream(resolveBroadcastEncoderProfile(encoderPreset).fps);
@@ -7469,17 +7547,18 @@ export function LiveStudioClient({
                       <div className="min-w-0">
                         <div className="truncate font-medium text-white">{dev.label}</div>
                         <div className={`text-[10px] ${dev.status === "approved" ? "text-[#30d158]" : dev.status === "pending" ? "text-[#ffd60a]" : "text-[#a1a1aa]"}`}>
-                          {dev.status === "approved" ? "Approved" : dev.status === "pending" ? "Awaiting approval" : "Revoked"}
+                          {dev.status === "approved" ? "Approved · "+(dev.operatorRole??"full") : dev.status === "pending" ? "Awaiting approval" : "Revoked"}
                         </div>
                       </div>
                       <div className="flex shrink-0 gap-1">
+                        {dev.status === "pending" && <select aria-label="Operator role" id={"remote-role-"+dev.id} className="bg-[#15161b] rounded text-xs" defaultValue="observer"><option value="observer">Observer</option><option value="director">Director</option><option value="audio">Audio</option><option value="full">Full</option></select>}
                         {dev.status === "pending" && (
                           <button
                             type="button"
                             disabled={remoteDecisionBusyId === dev.id}
                             onClick={e => {
                               e.stopPropagation();
-                              void handleRemoteDeviceDecision(dev.id, "approved");
+                              void handleRemoteDeviceDecision(dev.id, "approved",(document.getElementById("remote-role-"+dev.id) as HTMLSelectElement)?.value as "director"|"audio"|"observer"|"full" || "observer");
                             }}
                             className="rounded border border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] px-2.5 py-1 text-[10px] font-semibold text-[#30d158] hover:bg-[rgba(48,209,88,0.26)] disabled:opacity-45 cursor-pointer"
                           >

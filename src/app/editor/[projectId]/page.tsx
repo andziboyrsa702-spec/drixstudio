@@ -29,7 +29,7 @@ export default async function EditorPage({ params }: Props) {
       .eq("media_type", "image")
       .order("created_at", { ascending: false })
       .limit(40),
-    supabase.from("edit_sessions").select("timeline").eq("project_id", projectId).maybeSingle(),
+    supabase.from("edit_sessions").select("timeline,updated_at").eq("project_id", projectId).maybeSingle(),
     supabase
       .from("projects")
       .select("id, name")
@@ -105,6 +105,7 @@ export default async function EditorPage({ params }: Props) {
       autosaveSeconds={autosaveSeconds}
       initialAssets={assets}
       initialTimeline={timeline}
+      initialUpdatedAt={session?.updated_at??null}
     />
   );
 }

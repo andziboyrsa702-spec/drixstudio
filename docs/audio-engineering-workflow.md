@@ -2,6 +2,52 @@
 
 This document records the operational audio path currently present on `main`. It distinguishes live playback, offline rendering and native hardware I/O so that a UI control is not mistaken for a fully connected engine feature.
 
+## Engineering desk
+
+Open **Audio Studio → Engineering**. Opening the desk stops timeline playback. With no clips loaded, Recovery and Settings remain available.
+
+### Mix and automation
+
+- **Mix** routes a clip to a group or master, reverses polarity and changes its timeline colour. Parent links combine group gain and mute along the displayed path. The desk prevents cycles. Each group retains its own audio bus and sends.
+- Use **Detach mixer** in the main title bar for a separate mixer window with resizable strips, linked mute, solo, gain and pan, level meters and a full-screen control. The browser must allow the window to open.
+- **Automation** edits volume or pan in project time. Add a point by clicking the lane and remove it by clicking the point. Linear, smooth cubic and step controls affect the entire lane. Smooth playback uses 64 linear segments per interval. Trim adds or subtracts 0.05 in the current parameter's units. Replace lane copies another clip's points at their original project times.
+- Read plays the lane. Touch writes during a gesture and returns to the previous curve over 30 ms. Latch keeps writing after release. Write overwrites the lane from playback start. Play and move the live fader here to record. Gesture sampling depends on UI updates. The audio engine schedules the resulting points on its audio clock.
+- **Settings** assigns unique letters to nine keyboard commands. Space and the usual modifier shortcuts stay fixed. Key assignments stay on the workstation. Sessions also remember timeline zoom, inspector visibility, drawer size, grid snap, tempo, master bypass and loop settings.
+
+### Capture and edit
+
+- Select a timeline range, enable **Options → Punch recording to selected range** and start recording from stopped transport. Capture ends after the selected number of input frames. The main microphone recorder checkpoints PCM to IndexedDB at one-second intervals. A crash can lose the last unfinished interval or any pending write.
+- The recording suite waits for all input streams before capture. It aligns input packets by audio-context frame and pads missing frames with silence. It cannot correct independent device clock drift.
+- **Repair** works on a source excerpt of up to 60 seconds. Select boundaries in seconds or sample frames and choose **Analyse range**. Drag vertically across the spectrogram or enter frequency limits. Preview a band cut, short overload repair, silence or 50–200% time stretch. Apply to copy replaces the clip's audio with a new local source. Undo restores the previous source. Stretch changes the clip length without moving other clips.
+- Reference listening reduces the louder excerpt to match the quieter one. The analysis compares the selected excerpt with the beginning of the reference clip. Clip gain suggestions use the measured range and may need adjustment for other sections. The pitch contour estimates one voice at a time. Spectral peaks can be musical fundamentals or harmonics.
+- **Freeze** renders inserts and track effects. Fades, clip gain, fader, pan and the master bus remain editable. New freezes store a dry source for unfreezing after a reload. Older freezes without dry media cannot be unfrozen this way.
+- Undo retains up to 500 edits with a soft 384 MiB budget for unique source buffers in each history stack. The newest step stays available even if larger than this budget.
+
+### Delivery
+
+Set the sample rate and bit depth in the main Export dialog, then open **Engineering → Delivery**.
+
+| Output | Signal path and limits |
+| --- | --- |
+| Master ZIP | Broadcast WAV plus a JSON report with frame count, file size, loudness, estimated inter-sample peak, DC offset, clipping and phase screening before encoding. Values are estimates and do not certify delivery compliance. |
+| Aligned stems | Starts at session zero, includes muted clips, uses inserts, fades, gain, polarity, automation and pan. Excludes groups, external sidechain triggers, effect sends and mastering. Summed stems may differ from the master. |
+| AIFF | Optional 16-bit or 24-bit PCM. TPDF dither is optional for integer PCM exports. |
+| FLAC, MP3 and AAC | Desktop local FFmpeg encoder. MP3 uses 320 kbps and converts 96 kHz input to 48 kHz. AAC uses 256 kbps ADTS. Each encoder input is limited to 256 MiB of stereo float samples. |
+| Surround WAV | Assign each source to a speaker in a 5.1, 7.1 or 7.1.4 bed. The file stores a speaker mask. The LFE channel has a 120 Hz low-pass filter. |
+| Binaural WAV | Stereo headphone render of the speaker assignments using the browser HRTF panner. |
+
+The speaker render folds each source to mono, follows clip timing, fades, gain, polarity, mute, solo and volume automation, and bypasses the stereo mixer. Freeze to include track inserts. This path does not export object metadata or provide calibrated bass management. Delivery and source archives have a 512 MiB estimated size guard. Cancel stops worker analysis directly and stops a render queue between operations. An active offline render or ZIP assembly may finish before cancellation takes effect.
+
+### Local recovery
+
+**Recovery** saves named versions, restores the previous session backup, relinks missing sources, recovers microphone checkpoints and exports a ZIP containing the current audio and manifests. A version depends on the original local media. The archive supports manual transfer. It does not include undo history or an automatic archive importer. Verify recovered audio before deleting a checkpoint. Clearing browser storage can remove sources, versions and checkpoints.
+
+### Validation and remaining work
+
+- Playback and export share clip envelopes and a measured delay for the built-in channel compressor. Arbitrary effects, native devices and external routes may add latency. Full live/offline equivalence, sustained high-track-count performance and automatic underrun recovery still require validation.
+- The local browser test uses generated tones and a simulated microphone. It exercises source repair, automation, delivery, freeze and unfreeze across reload and interrupted-take recovery. The codec tests use local FFmpeg. Packaged desktop playback, FFmpeg availability, physical speaker mapping and monitoring quality require separate acceptance tests.
+- Further work includes end-to-end cue buses, independent VCA/DCA controls, automatic phase alignment, deeper dialogue restoration, album sequencing, codec audition, resumable export jobs, object-based mixing and production validation of the intelligence features.
+
 ## Working software workflow
 
 ### Track ingest and editing

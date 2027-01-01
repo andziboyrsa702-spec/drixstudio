@@ -20,6 +20,9 @@ import {
   SlidersHorizontal,
   X
 } from "lucide-react";
+import { ShortsPremiumDesk } from "./shorts-premium-desk";
+import {normalizeProduction,clipRanges,sourceToEditedTime,remapCaptions,type ShortsProductionConfig} from "@/lib/shorts-production";
+import {interpolateFaceTrack,type FaceTrackKeyframe} from "@/lib/shorts-editorial-engine";
 import { ShortsProWorkbench } from "./shorts-pro-workbench";
 import { createClient } from "@/lib/supabase/client";
 import { exportToSRT, formatDuration } from "@/lib/timecode";
@@ -57,6 +60,7 @@ export type ShortsSourceVideo = {
   url: string | null;
   sizeBytes?: number | null;
   mimeType?: string;
+  durationSec?:number;
 };
 
 export type ShortsFactoryAsset = {
@@ -88,6 +92,8 @@ type CandidateShort = {
   logoX: number;
   logoY: number;
   logoOpacity: number;
+  production?:ShortsProductionConfig;
+  dubAssetId?:string;
   faceBox?: { cx: number; cy: number; w: number; h: number } | null;
   renderJobId?: string;
 };
@@ -129,6 +135,11 @@ export function ShortsFactoryClient({
   const videoRef = useRef<HTMLVideoElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
+  const [extraAudio,setExtraAudio]=useState<ShortsFactoryAsset[]>([]);
+  const [fullTranscript,setFullTranscript]=useState<TranscriptSegment[]>([]);
+  const [tracking,setTracking]=useState(false),[dubbing,setDubbing]=useState(false);
+  const [saving,setSaving]=useState(false);const saveChain=useRef<Promise<void>>(Promise.resolve());
+  const brollRef=useRef<HTMLVideoElement>(null),dubRef=useRef<HTMLAudioElement>(null);
   const [videos, setVideos] = useState<ShortsSourceVideo[]>(initialVideos);
   const [projectId, setProjectId] = useState(initialProjectId || projects[0]?.id || "");
   const projectVideos = useMemo(
@@ -172,6 +183,7 @@ export function ShortsFactoryClient({
   const [generatingHooks, setGeneratingHooks] = useState(false);
   const [selectedLang, setSelectedLang] = useState("Spanish");
   const [translating, setTranslating] = useState(false);
+  const [translatedClipId,setTranslatedClipId]=useState("");
   const [translatedPack, setTranslatedPack] = useState<TranslatedPack | null>(null);
   const [pickingCover, setPickingCover] = useState(false);
   const [coverResult, setCoverResult] = useState<CoverPickResult | null>(null);
@@ -230,7 +242,7 @@ export function ShortsFactoryClient({
     currentTime - activeCandidate.start >= cue.start && currentTime - activeCandidate.start < cue.end
   ) ?? null;
   const activeLogo = assets.find(asset => asset.id === activeCandidate?.logoAssetId && asset.media_type === "image");
-  const projectMusicAssets = assets.filter(asset => asset.project_id === projectId && asset.media_type === "audio");
+  const projectMusicAssets = [...assets,...extraAudio].filter(asset => asset.project_id === projectId && asset.media_type === "audio");
   const projectLogoAssets = assets.filter(asset => asset.project_id === projectId && asset.media_type === "image");
   const approvedCandidates = candidates.filter(c => c.status === "approved");
 
@@ -242,7 +254,7 @@ export function ShortsFactoryClient({
       return;
     }
     let cancelled = false;
-    setCandidatesHydrated(false);
+    setFullTranscript([]);setCandidatesHydrated(false);
     void fetch(`/api/shorts/clips?projectId=${encodeURIComponent(projectId)}&sourceAssetId=${encodeURIComponent(activeVideo.id)}`)
       .then(async response => {
         const payload = await response.json() as { clips?: Array<Record<string, unknown>>; error?: string };
@@ -259,6 +271,8 @@ export function ShortsFactoryClient({
           if (style.position === "top" || style.position === "center" || style.position === "bottom") setCaptionPos(style.position);
           if (typeof style.background === "boolean") setCaptionBg(style.background);
           if (typeof style.uppercase === "boolean") setCaptionUpper(style.uppercase);
+          const prod=normalizeProduction(firstSettings.production,Number(firstRow.end_seconds)-Number(firstRow.start_seconds));
+          if(prod.karaoke!=="underline")setKaraokeStyle(prod.karaoke);setAntiScroll(prod.antiScroll??"off");setSplitWave(!!prod.splitWave);setLoopEnd(!!prod.loopEnd);setDenoiseEnabled(!!prod.denoise);setDuckMusicEnabled(prod.duckMusic!==false);
           if (typeof style.fontSize === "number") setCaptionFontSize(Math.max(14, Math.min(48, style.fontSize)));
         }
         const restored: CandidateShort[] = (payload.clips ?? []).map(row => {
@@ -285,6 +299,8 @@ export function ShortsFactoryClient({
             logoX: Number(settings.logoX ?? 84),
             logoY: Number(settings.logoY ?? 12),
             logoOpacity: Number(settings.logoOpacity ?? 88),
+            production:normalizeProduction(settings.production,Number(row.end_seconds)-Number(row.start_seconds)),
+            dubAssetId:String(settings.dubAssetId??""),
             renderJobId: typeof row.render_job_id === "string" ? row.render_job_id : undefined
           };
         });
@@ -301,14 +317,9 @@ export function ShortsFactoryClient({
     return () => { cancelled = true; };
   }, [projectId, activeVideo?.id]);
 
-  // Debounced autosave
-  useEffect(() => {
-    if (!candidatesHydrated || !projectId || !activeVideo?.id || candidates.length === 0) return;
-    const timer = window.setTimeout(() => {
-      void fetch("/api/shorts/clips", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+  function persistCandidates():Promise<void>{
+    if(!projectId||!activeVideo?.id||!candidatesHydrated)return Promise.reject(Error("Wait for the saved clip session to load."));
+    const payload=JSON.stringify({
           projectId,
           sourceAssetId: activeVideo.id,
           clips: candidates.map(candidate => ({
@@ -334,14 +345,23 @@ export function ShortsFactoryClient({
               logoScale: candidate.logoScale,
               logoX: candidate.logoX,
               logoY: candidate.logoY,
-              logoOpacity: candidate.logoOpacity
+              logoOpacity: candidate.logoOpacity,
+              production:{...normalizeProduction(candidate.production,candidate.end-candidate.start),karaoke:karaokeStyle,antiScroll,splitWave,loopEnd,denoise:denoiseEnabled,duckMusic:duckMusicEnabled},dubAssetId:candidate.dubAssetId??""
             }
           }))
-        })
-      }).catch(() => undefined);
-    }, 800);
-    return () => window.clearTimeout(timer);
-  }, [candidates, candidatesHydrated, projectId, activeVideo?.id, aspect, captionFontSize, captionPos, captionBg, captionUpper]);
+        });
+    const run=saveChain.current.catch(()=>{}).then(async()=>{
+      setSaving(true);
+      try{const res=await fetch("/api/shorts/clips",{method:"POST",headers:{"Content-Type":"application/json"},body:payload});const result=await res.json();if(!res.ok)throw Error(result.error||"Candidate save failed");}
+      finally{setSaving(false);}
+    });saveChain.current=run;return run;
+  }
+  useEffect(()=>{
+    if(!candidatesHydrated||!projectId||!activeVideo?.id)return;
+    const timer=window.setTimeout(()=>void persistCandidates().catch(e=>setStatusMsg("Save failed: "+String(e))),800);
+    return ()=>window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[candidates,candidatesHydrated,projectId,activeVideo?.id,aspect,captionFontSize,captionPos,captionBg,captionUpper,karaokeStyle,antiScroll,splitWave,loopEnd,denoiseEnabled,duckMusicEnabled]);
 
   // Restore worker render job
   useEffect(() => {
@@ -397,7 +417,7 @@ export function ShortsFactoryClient({
   }, [activeCandidate?.colorPreset]);
 
   function updateCandidate(id: string, patch: Partial<CandidateShort>) {
-    setCandidates(prev => prev.map(c => (c.id === id ? { ...c, ...patch } : c)));
+    setCandidates(prev => prev.map(c => (c.id === id ? { ...c, ...patch, ...(!("dubAssetId" in patch)&&(patch.start!==undefined||patch.end!==undefined||patch.speed!==undefined||patch.production?.keepRanges!==undefined&&JSON.stringify(patch.production.keepRanges)!==JSON.stringify(c.production?.keepRanges))?{dubAssetId:""}:{}) } : c)));
   }
 
   // Direct quick upload inside Shorts Factory
@@ -406,6 +426,7 @@ export function ShortsFactoryClient({
     setUploading(true);
     setStatusMsg(`Uploading "${file.name}" to project…`);
     try {
+      if(candidatesHydrated&&activeVideo) await persistCandidates();
       const supabase = createClient();
       let uid = userId;
       if (!uid) {
@@ -416,6 +437,25 @@ export function ShortsFactoryClient({
       const safeName = file.name.replace(/[^\w.\- ()]+/g, "_");
       const objectPath = `${projectId}/${makeId()}-${safeName}`;
       const mimeType = file.type || "video/mp4";
+      const durationSec = await new Promise<number>(resolve => {
+        const probe = document.createElement("video");
+        const url = URL.createObjectURL(file);
+        let settled = false;
+        const finish = (seconds: number) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          probe.removeAttribute("src");
+          probe.load();
+          URL.revokeObjectURL(url);
+          resolve(Number.isFinite(seconds) && seconds > 0 ? seconds : 0);
+        };
+        const timer = setTimeout(() => finish(0), 5000);
+        probe.preload = "metadata";
+        probe.onloadedmetadata = () => finish(probe.duration);
+        probe.onerror = () => finish(0);
+        probe.src = url;
+      });
       const { error: upErr } = await supabase.storage.from("project-media").upload(objectPath, file, { contentType: mimeType, upsert: false });
       if (upErr) throw upErr;
       const { data: inserted, error: dbErr } = await supabase
@@ -429,6 +469,7 @@ export function ShortsFactoryClient({
           media_type: "video",
           mime_type: mimeType,
           size_bytes: file.size,
+          duration_ms: durationSec ? Math.round(durationSec * 1000) : null,
           metadata: { folder: "Shorts" }
         })
         .select("id")
@@ -441,12 +482,13 @@ export function ShortsFactoryClient({
         name: file.name,
         url: signed?.signedUrl ?? null,
         sizeBytes: file.size,
+        durationSec,
         mimeType
       };
       setVideos(prev => [newVideo, ...prev]);
       setSourceAssetId(newVideo.id);
       setCandidates([]);
-      setStatusMsg(`Uploaded "${file.name}"! Click Auto-Detect Highlights to scan it.`);
+      setCandidatesHydrated(false);setStatusMsg(`Uploaded "${file.name}"! Click Auto-Detect Highlights to scan it.`);
     } catch (err) {
       setStatusMsg(`Upload failed: ${err instanceof Error ? err.message : "Storage error"}`);
     } finally {
@@ -461,34 +503,47 @@ export function ShortsFactoryClient({
     setScanning(true);
     try {
       const isLarge = typeof activeVideo.sizeBytes === "number" && activeVideo.sizeBytes > 20 * 1024 * 1024;
-      let transcriptResponse: Response;
-      if (isLarge) {
-        setStatusMsg(`Extracting lightweight audio from "${activeVideo.name}" via FFmpeg for full-recording STT…`);
-        const extRes = await fetch("/api/podcast/extract-audio", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ projectId, assetId: activeVideo.id })
-        });
-        if (!extRes.ok) throw new Error("Server audio extraction failed.");
-        const mp3Blob = await extRes.blob();
-        setStatusMsg(`Transcribing ${(mp3Blob.size / (1024 * 1024)).toFixed(1)} MB audio with DRIX AI…`);
-        const fd = new FormData();
-        fd.append("projectId", projectId);
-        fd.append("durationSeconds", String(Math.max(5, Math.round(duration || 60))));
-        fd.append("file", mp3Blob, "shorts-source.mp3");
-        transcriptResponse = await fetch("/api/transcribe", { method: "POST", body: fd });
+      const total = duration || activeVideo.durationSec || 0;
+      const transcriptData: { captions?: TranscriptSegment[]; provider?: string } = { captions: [] };
+      if (total > 7200) throw new Error("Long-recording scan currently supports up to two hours. Split this source into smaller recordings.");
+      if (isLarge || total > 480) {
+        if (!total) throw new Error("Wait for the video metadata to load before scanning a large recording.");
+        const count = Math.ceil(total / 480);
+        const merged: TranscriptSegment[] = [];
+        for (let i = 0; i < count; i++) {
+          const start = i * 480, length = Math.min(480, total - start);
+          setStatusMsg(`Extracting audio section ${i + 1}/${count}…`);
+          const extRes = await fetch("/api/podcast/extract-audio", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ projectId, assetId: activeVideo.id, startSeconds: start, durationSeconds: length })
+          });
+          if (!extRes.ok) throw new Error(`Audio extraction failed at section ${i + 1}/${count}.`);
+          const fd = new FormData();
+          fd.append("projectId", projectId);
+          fd.append("durationSeconds", String(Math.max(1, Math.ceil(length))));
+          fd.append("file", await extRes.blob(), "shorts-source.mp3");
+          setStatusMsg(`Transcribing section ${i + 1}/${count}…`);
+          const response = await fetch("/api/transcribe", { method: "POST", body: fd });
+          if (!response.ok) throw new Error(`Transcription failed at section ${i + 1}/${count}. Retry to scan the complete recording.`);
+          const data = await response.json() as { captions?: TranscriptSegment[]; provider?: string };
+          transcriptData.provider = data.provider;
+          for (const cue of data.captions ?? []) {
+            merged.push({ ...cue, id: `${i}-${cue.id}`, start: cue.start + start, end: cue.end + start,
+              words: cue.words?.map(w => ({ ...w, start: w.start + start, end: w.end + start })) });
+          }
+        }
+        transcriptData.captions = merged;
       } else {
         setStatusMsg("Transcribing full recording and ranking highlight moments…");
-        transcriptResponse = await fetch("/api/transcribe", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+        const response = await fetch("/api/transcribe", {
+          method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ projectId, assetId: activeVideo.id })
         });
+        if (response.ok) Object.assign(transcriptData, await response.json());
       }
-
-      if (transcriptResponse.ok) {
-        const transcriptData = await transcriptResponse.json() as { captions?: TranscriptSegment[]; provider?: string };
+      {
         const segments = Array.isArray(transcriptData.captions) ? transcriptData.captions : [];
+        setFullTranscript(segments);
         const ranked = buildTranscriptHighlights(segments, targetLengthSec, candidateLimit);
         if (ranked.length) {
           const generated: CandidateShort[] = ranked.map((candidate, index) => ({
@@ -644,9 +699,13 @@ export function ShortsFactoryClient({
     }
   ) {
     if (!projectId || !activeVideo) return;
+    if(clip.status!=="approved"){setStatusMsg("Approve the candidate before export.");return;}
+    if(!override){await queueCandidate(clip);return;}
+    if(aspect==="4:5"||aspect==="1:1"){setStatusMsg("Specialized variants support 9:16 or 16:9. Use the unified worker for other aspect ratios.");return;}
     setInstantExporting(true);
     setStatusMsg(`Rendering "${override?.projectNameOverride || clip.title}" (${aspect}${antiScroll !== "off" ? ` · Anti-Scroll ${antiScroll}` : ""}${splitWave ? " · Split Wave" : ""} · -14 LUFS)…`);
     try {
+      await persistCandidates();
       const exportAspect: "9:16" | "16:9" = aspect === "16:9" ? "16:9" : "9:16";
       const faceVal = clip.faceBox ?? (clip.panX !== 0 ? { cx: Math.max(0.08, Math.min(0.92, 0.5 - clip.panX / 80)), cy: 0.36, w: 0.22, h: 0.32 } : null);
       const segments = override?.customSegments ?? [
@@ -671,7 +730,7 @@ export function ShortsFactoryClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          projectId,
+          projectId,shortsClipId:clip.id,
           projectName: override?.projectNameOverride || clip.title,
           segments,
           aspect: exportAspect,
@@ -786,6 +845,7 @@ export function ShortsFactoryClient({
       });
       const data = await res.json() as TranslatedPack & { error?: string };
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setTranslatedClipId(activeCandidate.id);
       setTranslatedPack({
         language: data.language,
         hook: data.hook,
@@ -906,37 +966,49 @@ export function ShortsFactoryClient({
     setStatusMsg(`Applied Series Preset "${preset.name}".`);
   }
 
-  async function handleExportAllApproved() {
-    if (approvedCandidates.length === 0) return;
-    for (let i = 0; i < approvedCandidates.length; i++) {
-      setBatchStatus(`Exporting ${i + 1}/${approvedCandidates.length}: ${approvedCandidates[i].title}…`);
-      await handleInstantExportShort(approvedCandidates[i]);
-    }
-    setBatchStatus(`Done! Exported ${approvedCandidates.length} Shorts.`);
-    window.setTimeout(() => setBatchStatus(""), 5000);
+  async function handleExportAllApproved(){
+    if(!approvedCandidates.length)return;
+    setInstantExporting(true);
+    try{await persistCandidates();const res=await fetch("/api/shorts/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,name:"Approved Shorts batch",clipIds:approvedCandidates.map(c=>c.id)})});const result=await res.json();if(!res.ok)throw Error(result.error||"Batch queue failed");setBatchStatus(`Queued ${result.queuedJobs??0}/${approvedCandidates.length} approved clips. Review progress in Series & Batch Queue.`);}
+    catch(e){setStatusMsg(String(e));}finally{setInstantExporting(false);}
   }
-
-  // Optional durable worker queue export
-  async function handleQueueWorkerRender() {
-    if (!activeCandidate || !projectId || rendering || activeCandidate.status !== "approved") return;
-    setRendering(true);
-    setRenderProgress(0);
-    setRenderLabel("Submitting to worker…");
-    setRenderJob(null);
-    try {
-      const response = await fetch("/api/shorts/render", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId, clipId: activeCandidate.id })
-      });
-      const payload = await response.json() as { job?: { id: string; status: "queued" | "running" }; error?: string };
-      if (!response.ok || !payload.job) throw new Error(payload.error ?? "Could not queue Short.");
-      setRenderJob({ id: payload.job.id, status: payload.job.status, progress: 0, downloadUrl: null, errorMessage: null });
-      updateCandidate(activeCandidate.id, { renderJobId: payload.job.id });
-    } catch (err) {
-      setRendering(false);
-      setStatusMsg(`Worker queue failed: ${err instanceof Error ? err.message : "Unknown error"}`);
-    }
+  async function queueCandidate(candidate:CandidateShort){
+    if(!projectId||candidate.status!=="approved"||rendering)return;
+    setRendering(true);setRenderProgress(0);setRenderLabel("Saving and submitting…");setRenderJob(null);
+    try{await persistCandidates();const response=await fetch("/api/shorts/render",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,clipId:candidate.id})});const payload=await response.json();if(!response.ok||!payload.job)throw Error(payload.error||"Could not queue Short.");setRenderJob({id:payload.job.id,status:payload.job.status,progress:0,downloadUrl:null,errorMessage:null});updateCandidate(candidate.id,{renderJobId:payload.job.id});setStatusMsg("Queued approved clip with saved framing, caption, B-roll and audio settings. Download when worker completes.");}
+    catch(e){setRendering(false);setStatusMsg(String(e));}
+  }
+  async function handleQueueWorkerRender(){if(activeCandidate)await queueCandidate(activeCandidate);}
+  async function handleTrackClip(){
+    const c=activeCandidate,v=videoRef.current;if(!c||!v||!activeVideo?.url)return;
+    if(!confirm("Send up to six sampled video frames to the configured vision provider for subject tracking?"))return;
+    setTracking(true);const original=v.currentTime;v.pause();setPlaying(false);
+    try{const frames=[];const length=c.end-c.start;
+      for(let i=0;i<6;i++){const t=c.start+length*(i+.25)/6;if(Math.abs(v.currentTime-t)>.02)await new Promise<void>((resolve,reject)=>{const done=()=>{clearTimeout(timer);v.removeEventListener("seeked",done);resolve();};const timer=setTimeout(()=>{v.removeEventListener("seeked",done);reject(Error("Video seek timed out"));},4000);v.addEventListener("seeked",done,{once:true});v.currentTime=t;});frames.push({frameIndex:i,timeSec:t,imageDataUrl:await captureFrameDataUrl(v)});}
+      const res=await fetch("/api/podcast/ai-director",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"detect-speaker-faces",frames,speakerHint:c.title})});
+      const result=await res.json();if(!res.ok)throw Error(result.error||"Face analysis failed");const points:FaceTrackKeyframe[]=frames.flatMap(f=>{const best=(Array.isArray(result.faces)?result.faces:[]).filter((face:{frameIndex:number})=>face.frameIndex===f.frameIndex).sort((a:{speakingScore:number},b:{speakingScore:number})=>b.speakingScore-a.speakingScore)[0];return best?[{timeSec:f.timeSec-c.start,cx:best.cx,cy:best.cy,zoom:125,source:"detected" as const}]:[];});if(!points.length)throw Error("No reliable face detections.");
+      updateCandidate(c.id,{production:{...normalizeProduction(c.production,length),keyframes:points}});setStatusMsg(`Saved ${points.length} sampled subject keyframes. Preview tracking before export.`);
+    }catch(e){setStatusMsg(String(e));}finally{v.currentTime=original;setTracking(false);}
+  }
+  function createChapter(start:number,end:number,title:string){
+    if(!activeVideo||end-start<.22||candidates.length>=40)return;
+    const captions=fullTranscript.filter(c=>c.end>start&&c.start<end).map(c=>({...c,start:Math.max(0,c.start-start),end:Math.min(end-start,c.end-start),words:c.words?.filter(w=>w.end>start&&w.start<end).map(w=>({...w,start:Math.max(0,w.start-start),end:Math.min(end-start,w.end-start)}))}));
+    const clip:CandidateShort={id:makeId(),title:title.slice(0,120),hook:captions[0]?.text.slice(0,180)||title,start,end,energyScore:0,status:"pending",panX:0,zoom:120,speed:1,colorPreset:"Rec.709 Neutral",captions,signals:["Topic chapter"],logoAssetId:"",musicAssetId:"",musicVolume:.24,logoScale:16,logoX:84,logoY:12,logoOpacity:88};setCandidates(old=>[...old,clip]);setActiveCandId(clip.id);
+  }
+  async function generateDub(){
+    const c=activeCandidate;if(!c||!translatedPack||translatedClipId!==c.id){setStatusMsg("Translate this clip in the Global inspector first.");return;}
+    if(!confirm("Generate a synthetic voice using the configured speech provider? Translated caption text will be sent to that provider."))return;
+    setDubbing(true);try{
+      const config=normalizeProduction(c.production,c.end-c.start),ranges=clipRanges(config,c.end-c.start),editedDuration=ranges.reduce((n,r)=>n+r.end-r.start,0)/c.speed;
+      const translated=translatedPack.captions.map((cue,i)=>({...cue,id:"dub-"+i,speaker:cue.speaker??""}));
+      const timed=remapCaptions(translated,ranges,c.speed);
+      const res=await fetch("/api/shorts/dub",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,duration:editedDuration,captions:timed})});if(!res.ok){const e=await res.json();throw Error(e.error||"Speech render failed");}
+      const blob=await res.blob(),supabase=createClient(),{data:{user}}=await supabase.auth.getUser();if(!user)throw Error("Sign in required");
+      const name=c.title.slice(0,50)+" - "+translatedPack.language+" voice.wav",path=projectId+"/"+makeId()+"-dub.wav";
+      const {error:up}=await supabase.storage.from("project-media").upload(path,blob,{contentType:"audio/wav",upsert:false});if(up)throw up;
+      const {data:asset,error:dbErr}=await supabase.from("media_assets").insert({project_id:projectId,uploaded_by:user.id,bucket_id:"project-media",object_path:path,original_filename:name,media_type:"audio",mime_type:"audio/wav",size_bytes:blob.size,duration_ms:Math.round(editedDuration*1000),metadata:{syntheticVoice:true,language:translatedPack.language}}).select("id").single();if(dbErr){await supabase.storage.from("project-media").remove([path]);throw dbErr;}
+      const {data:signed}=await supabase.storage.from("project-media").createSignedUrl(path,3600);setExtraAudio(a=>[...a,{id:asset.id,project_id:projectId,name,media_type:"audio",url:signed?.signedUrl??null}]);updateCandidate(c.id,{dubAssetId:asset.id,captions:translated});setStatusMsg("Synthetic voice saved and assigned. Review timing; changing cuts or speed requires regenerating the voice.");
+    }catch(e){setStatusMsg(String(e));}finally{setDubbing(false);}
   }
 
   function addManualClip() {
@@ -1008,9 +1080,19 @@ export function ShortsFactoryClient({
   };
 
   const relPlayhead = activeCandidate ? Math.max(0, currentTime - activeCandidate.start) : 0;
+  const currentProduction=useMemo(()=>normalizeProduction(activeCandidate?.production,activeCandidate?activeCandidate.end-activeCandidate.start:0),[activeCandidate]);
+  const track=currentProduction.keyframes.length?interpolateFaceTrack(currentProduction.keyframes,relPlayhead):null;
+  const cutaway=currentProduction.broll.find(b=>relPlayhead>=b.start&&relPlayhead<b.start+b.duration);
+  const cutawaySource=projectVideos.find(v=>v.id===cutaway?.assetId);
+  const dubSource=projectMusicAssets.find(a=>a.id===activeCandidate?.dubAssetId);
+  useEffect(()=>{const v=brollRef.current;if(!v||!cutaway)return;const target=cutaway.sourceStart+relPlayhead-cutaway.start;if(Math.abs(v.currentTime-target)>.25)v.currentTime=target;v.playbackRate=activeCandidate?.speed??1;if(playing)void v.play().catch(()=>{});else v.pause();},[cutaway,relPlayhead,playing,activeCandidate?.speed]);
+  useEffect(()=>{const audio=dubRef.current;if(!audio||!activeCandidate)return;const t=sourceToEditedTime(relPlayhead,clipRanges(currentProduction,activeCandidate.end-activeCandidate.start),activeCandidate.speed);if(t!==null&&Math.abs(audio.currentTime-t)>.25)audio.currentTime=t;if(playing&&t!==null)void audio.play().catch(()=>{});else audio.pause();},[relPlayhead,playing,activeCandidate,currentProduction]);
 
   return (
-    <div className="mx-auto max-w-[1460px] space-y-2.5 font-sans">
+    <div className="shorts-studio mx-auto max-w-[1560px] space-y-4 font-sans">
+      <section className="relative overflow-hidden rounded-[28px] border border-white/15 bg-gradient-to-br from-[#51232e] via-[#25171f] to-[#100c13] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_24px_60px_rgba(0,0,0,.25)]">
+        <div className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-3xl font-semibold tracking-tight text-white">Shorts Factory</h1><p className="mt-2 text-sm text-[#d1c0cf]">{activeVideo?.name??"Select a project video to begin"} · {aspect}</p></div><div className="flex gap-3">{[["Candidates",candidates.length],["Approved",approvedCandidates.length],["Saved",saving?"Saving…":candidatesHydrated?"Ready":"Loading"]].map(([label,value])=><div key={label} className="min-w-[92px] rounded-2xl border border-white/10 bg-black/20 px-4 py-3"><div className="text-xs text-[#c9b5c4]">{label}</div><div className="mt-1 text-xl font-semibold text-white">{value}</div></div>)}</div></div>
+      </section>
       <input
         ref={uploadInputRef}
         type="file"
@@ -1020,16 +1102,18 @@ export function ShortsFactoryClient({
       />
 
       {/* TOP ACTION TOOLBAR */}
-      <div className="glass-panel flex min-h-[52px] flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
+      <div className="shorts-glass flex min-h-[52px] flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={projectId}
-            onChange={e => {
+            disabled={scanning||uploading||tracking||dubbing||reframing||rendering}
+            onChange={async e => {
               const nextProjectId = e.target.value;
+              if(candidatesHydrated&&activeVideo){try{await persistCandidates();}catch(err){setStatusMsg("Could not save current source: "+String(err));return;}}
               setProjectId(nextProjectId);
               setSourceAssetId(videos.find(video => video.project_id === nextProjectId && video.url)?.id ?? "");
               setCandidates([]);
-              setCandidatesHydrated(false);
+              setCandidatesHydrated(false);setTranslatedPack(null);setTranslatedClipId("");setPlaying(false);videoRef.current?.pause();
             }}
             aria-label="Project"
             className="h-[34px] rounded-[9px] border border-white/[0.12] bg-black/35 px-2.5 text-[12px] font-medium text-[#f5f5f7] outline-none focus:border-[#ff4d63]/55"
@@ -1039,10 +1123,13 @@ export function ShortsFactoryClient({
 
           <select
             value={activeVideo?.id ?? ""}
-            onChange={e => {
-              setSourceAssetId(e.target.value);
+            disabled={scanning||uploading||tracking||dubbing||reframing||rendering}
+            onChange={async e => {
+              const next=e.target.value;
+              if(candidatesHydrated&&activeVideo){try{await persistCandidates();}catch(err){setStatusMsg("Could not save current source: "+String(err));return;}}
+              setSourceAssetId(next);
               setCandidates([]);
-              setCandidatesHydrated(false);
+              setCandidatesHydrated(false);setTranslatedPack(null);setTranslatedClipId("");setPlaying(false);videoRef.current?.pause();
             }}
             aria-label="Source video"
             className="h-[34px] max-w-[180px] rounded-[9px] border border-white/[0.12] bg-black/35 px-2.5 text-[12px] text-[#f5f5f7] outline-none focus:border-[#ff4d63]/55"
@@ -1053,7 +1140,7 @@ export function ShortsFactoryClient({
 
           <button
             type="button"
-            disabled={uploading || !projectId}
+            disabled={scanning || uploading || tracking || dubbing || reframing || rendering || !projectId}
             onClick={() => uploadInputRef.current?.click()}
             className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.05] px-3 text-[12px] font-medium text-[#f5f5f7] hover:bg-white/[0.1] disabled:opacity-45 cursor-pointer"
           >
@@ -1120,14 +1207,15 @@ export function ShortsFactoryClient({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11.5px] text-[#a1a1aa]">
-        <span>{statusMsg}</span>
+        <span role="status">{statusMsg}</span>
         {batchStatus && <span className="font-semibold text-[#7ee2a8]">{batchStatus}</span>}
       </div>
 
+      {renderJob&&<section className="shorts-glass flex flex-wrap items-center gap-3 px-4 py-3 text-xs"><span className="font-semibold text-white">Render · {renderJob.status}</span><div className="h-2 min-w-24 flex-1 rounded-full bg-black/40"><div className="h-full rounded-full bg-gradient-to-r from-[#c4122f] to-[#ff5468]" style={{width:Math.max(0,Math.min(100,renderJob.progress))+"%"}}/></div><span>{renderJob.progress}%</span>{renderJob.downloadUrl&&renderJob.status==="succeeded"&&<a href={renderJob.downloadUrl} target="_blank" rel="noopener" className="rounded-full bg-gradient-to-b from-[#ff5468] to-[#c4122f] px-4 py-2 font-semibold text-white">Download MP4</a>}{renderJob.status==="queued"&&<button className="rounded-full border border-white/15 px-3 py-2" onClick={async()=>{try{const res=await fetch("/api/shorts/render?jobId="+encodeURIComponent(renderJob.id),{method:"DELETE"});const data=await res.json();if(!res.ok)throw Error(data.error);setRenderJob({...renderJob,status:"cancelled"});setRendering(false);setStatusMsg(data.warning||"Queued job cancelled.");}catch(e){setStatusMsg(String(e));}}}>Cancel</button>}{renderJob.errorMessage&&<p className="text-rose-300">{renderJob.errorMessage}</p>}</section>}
       {/* 3-COLUMN DRIX SHORTS FACTORY WORKSPACE */}
       <div className="grid min-h-[540px] grid-cols-1 gap-2.5 xl:grid-cols-[300px_minmax(0,1fr)_300px]">
         {/* LEFT: RANKED HIGHLIGHT CLIPS */}
-        <section className="glass-panel flex min-h-0 flex-col overflow-hidden rounded-[14px] p-3">
+        <section className="shorts-glass flex min-h-0 flex-col overflow-hidden rounded-[14px] p-3">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-white">
               <Scissors className="h-3.5 w-3.5 text-[#ff4d63]" /> Clips ({candidates.length})
@@ -1255,7 +1343,7 @@ export function ShortsFactoryClient({
         </section>
 
         {/* CENTER: PHONE-STYLE VERTICAL PREVIEW STAGE */}
-        <main className="glass-panel flex flex-col items-center justify-center gap-3 rounded-[14px] p-4">
+        <main className="shorts-glass flex flex-col items-center justify-center gap-3 rounded-[14px] p-4">
           <div className="flex w-full items-center justify-between text-[11px] text-[#a1a1aa]">
             <span>Preview · {aspect}</span>
             <span className="font-mono">{formatDuration(currentTime)} / {formatDuration(duration)}</span>
@@ -1269,34 +1357,28 @@ export function ShortsFactoryClient({
                   src={activeVideo.url}
                   crossOrigin="anonymous"
                   playsInline
-                  onLoadedMetadata={e => setDuration(e.currentTarget.duration || 0)}
+                  muted={!!dubSource}
+                  onLoadedMetadata={e => {const d=e.currentTarget.duration||0;setDuration(d);if(activeVideo&&d&&!activeVideo.durationSec)setVideos(v=>v.map(x=>x.id===activeVideo.id?{...x,durationSec:d}:x));}}
                   onTimeUpdate={e => {
                     const t = e.currentTarget.currentTime;
                     setCurrentTime(t);
-                    if (activeCandidate && playing && t >= activeCandidate.end) {
-                      e.currentTarget.currentTime = activeCandidate.start;
-                    }
+                    if(activeCandidate&&playing){const ranges=clipRanges(currentProduction,activeCandidate.end-activeCandidate.start);const rel=t-activeCandidate.start;if(!ranges.some(r=>rel>=r.start&&rel<r.end)){const next=ranges.find(r=>r.start>rel);e.currentTarget.currentTime=activeCandidate.start+(next?.start??ranges[0].start);}}
                   }}
                   className={`w-full object-cover ${splitWave ? "h-[56%]" : "h-full"}`}
                   style={{
                     filter: buildVideoFilterCss(activeColorGrade),
-                    transform: activeCandidate ? `translateX(${activeCandidate.panX}%) scale(${activeCandidate.zoom / 100})` : undefined,
+                    objectPosition: activeCandidate?`${Math.max(0,Math.min(100,(track?.cx??(.5-activeCandidate.panX/80))*100))}% ${(track?.cy??.5)*100}%`:undefined,
+                    transform: activeCandidate ? `scale(${(track?.zoom??activeCandidate.zoom) / 100})` : undefined,
                     transition: "transform 180ms ease-out"
                   }}
                 />
+                {cutawaySource?.url&&<video key={cutawaySource.id} ref={brollRef} src={cutawaySource.url} className="absolute inset-0 h-full w-full object-cover" muted playsInline />}
+                {dubSource?.url&&<audio ref={dubRef} src={dubSource.url} preload="auto"/>}
                 {splitWave && (
                   <div className="flex h-[44%] w-full flex-col items-center justify-center gap-2 border-t border-[#ff3746]/50 bg-[rgba(8,8,12,0.68)] px-3 text-center">
-                    <div className="flex h-12 items-end gap-1">
-                      {[30, 58, 86, 44, 96, 62, 78, 38, 90, 50, 72, 42, 84, 56, 32].map((h, i) => (
-                        <span
-                          key={i}
-                          className={`w-1.5 rounded-full bg-white/[0.11] ${playing ? "animate-pulse" : "opacity-60"}`}
-                          style={{ height: `${h}%`, animationDelay: `${i * 70}ms` }}
-                        />
-                      ))}
-                    </div>
+                    <Activity className="h-9 w-9 text-[#ff5468]" aria-hidden="true"/>
                     <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#a1a1aa]">
-                      50/50 Split Retention Preview
+                      Audio waveform renders from real audio during export
                     </span>
                   </div>
                 )}
@@ -1367,7 +1449,7 @@ export function ShortsFactoryClient({
                 if (!v) return;
                 if (playing) { v.pause(); setPlaying(false); }
                 else {
-                  if (activeCandidate) v.currentTime = activeCandidate.start;
+                  if (activeCandidate) v.currentTime = activeCandidate.start+clipRanges(currentProduction,activeCandidate.end-activeCandidate.start)[0].start;
                   v.playbackRate = activeCandidate?.speed || 1;
                   void v.play().catch(() => {});
                   setPlaying(true);
@@ -1383,12 +1465,12 @@ export function ShortsFactoryClient({
             </span>
             <button
               type="button"
-              disabled={instantExporting || !activeVideo || !activeCandidate}
+              disabled={instantExporting || rendering || !activeVideo || !activeCandidate || activeCandidate.status!=="approved"}
               onClick={() => activeCandidate && void handleInstantExportShort(activeCandidate)}
               className="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] bg-[#d11a2a] px-4 text-[12px] font-bold text-white hover:bg-[#ff3746] disabled:opacity-40 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
-              {instantExporting ? "Rendering…" : "Export MP4"}
+              {rendering ? "Rendering…" : "Queue MP4"}
             </button>
             {activeCandidate && (
               <button
@@ -1404,7 +1486,7 @@ export function ShortsFactoryClient({
         </main>
 
         {/* RIGHT: 4-TAB INSPECTOR (REFRAME · HOOK LAB · GLOBAL · SERIES) */}
-        <section className="glass-panel flex min-h-0 flex-col overflow-hidden rounded-[14px] p-3">
+        <section className="shorts-glass flex min-h-0 flex-col overflow-hidden rounded-[14px] p-3">
           <div className="mb-3 flex items-center gap-0.5 rounded-[11px] bg-black/35 p-0.5 ring-1 ring-white/[0.08] text-[11px] font-medium">
             {([
               { id: "reframe", label: "Reframe" },
@@ -1452,7 +1534,7 @@ export function ShortsFactoryClient({
                 translatedPack={translatedPack}
                 onTranslateClip={() => void handleTranslateClip()}
                 onExportTranslatedMp4={() => {
-                  if (!activeCandidate || !translatedPack) return;
+                  if (!activeCandidate || !translatedPack || translatedClipId!==activeCandidate.id) return;
                   void handleInstantExportShort(activeCandidate, {
                     customCaptions: translatedPack.captions,
                     projectNameOverride: `${activeCandidate.title} - ${translatedPack.language}`
@@ -1726,6 +1808,7 @@ export function ShortsFactoryClient({
         </section>
       </div>
 
+      <ShortsPremiumDesk candidate={activeCandidate} transcript={fullTranscript} videos={projectVideos.filter(v=>v.id!==activeVideo?.id&&!!v.durationSec).map(v=>({id:v.id,name:v.name,durationSec:v.durationSec!}))} audio={projectMusicAssets} onUpdate={patch=>{if(activeCandidate)updateCandidate(activeCandidate.id,patch);}} onTrack={()=>void handleTrackClip()} tracking={tracking} onChapter={createChapter} onTranslate={()=>{setRightTab("global");void handleTranslateClip();}} onDub={()=>void generateDub()} dubbing={dubbing}/>
       <div id="shorts-pro-workbench">
       <ShortsProWorkbench
         projectId={projectId}
@@ -1751,7 +1834,7 @@ export function ShortsFactoryClient({
           captions: activeCandidate.captions,
           panX: activeCandidate.panX,
           zoom: activeCandidate.zoom,
-          colorPreset: activeCandidate.colorPreset,
+          colorPreset: activeCandidate.colorPreset,production:activeCandidate.production,
         } : null}
         aspect={aspect}
         onApplySeriesPreset={preset => {
@@ -1760,6 +1843,8 @@ export function ShortsFactoryClient({
             updateCandidate(activeCandidate.id, { colorPreset: preset.colorPreset });
           }
         }}
+        onBeforeQueue={persistCandidates}
+        onUpdateTrack={keyframes=>{if(activeCandidate)updateCandidate(activeCandidate.id,{production:{...normalizeProduction(activeCandidate.production,activeCandidate.end-activeCandidate.start),keyframes}});}}
         onUpdateActiveFraming={patch => {
           if (activeCandidate) updateCandidate(activeCandidate.id, patch);
         }}

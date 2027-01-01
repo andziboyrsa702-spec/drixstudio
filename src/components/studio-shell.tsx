@@ -1,4 +1,5 @@
 "use client";
+import {clearEditorMediaCache} from "@/lib/drix-media-cache";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -277,7 +278,7 @@ export function StudioShell({
                 </div>
                 <div className="truncate text-[11px] text-[#a1a1aa]">{userEmail}</div>
               </Link>
-              <form action={signOut}>
+              <form action={signOut} onSubmit={()=>clearEditorMediaCache()}>
                 <button
                   type="submit"
                   title="Sign out"

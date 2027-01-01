@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import {editorDeliveryIssues,EMPTY_EDITOR_DOCUMENT} from "@/lib/editor-delivery-safety";
+import {audioEnvelope,estimateAngleOffset,suggestGradeMatch,type PilotAction} from "@/lib/editor-production";
+import {EditorProductionDesk} from "@/components/editor-production-desk";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -204,6 +207,7 @@ import {
   type ProjectCoverMeta,
   type ProjectSpecs,
   type SavedTimelineItem,
+  type SequenceMeta,
   type SpeedCurvePreset,
   type StabilizationStrength,
   type StickerLayer,
@@ -223,7 +227,6 @@ import {
   analyzeAutoReframeFromPixels,
   analyzeCameraTracking,
   analyzeVideoStabilization,
-  canDirectDownloadOriginalClip,
   cleanCaptionFillerWords,
   computeMonitorStageSize,
   computeSpeechWavSampleRate,
@@ -254,7 +257,7 @@ import {
 import { renderSequenceLocally, triggerBrowserFileDownload, type ExportQualityTier } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
-import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
+import { getTimelineDuration, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
 import { detectVideoScenes, type VideoSceneAnalysis } from "@/lib/video-intelligence";
 import { analyzeEditorialIntelligence, type IntelligenceReport } from "@/lib/video-intelligence-pro";
 import {
@@ -262,6 +265,7 @@ import {
   getCachedLocalMediaUrl,
   readLocalMediaCacheOnly,
   registerLocalMediaBlobUrl,
+  clearEditorMediaCache,
   selectPrefetchAssetOrder
 } from "@/lib/drix-media-cache";
 
@@ -378,18 +382,13 @@ async function extractCompactWavForTranscription(
   }
 }
 
-async function probeVideoDuration(url: string): Promise<number> {
-  return new Promise(resolve => {
-    const v = document.createElement("video");
-    v.preload = "metadata";
-    v.onloadedmetadata = () => {
-      const dur = Number.isFinite(v.duration) ? v.duration : 0;
-      v.src = "";
-      resolve(dur);
-    };
-    v.onerror = () => resolve(0);
-    v.src = url;
-  });
+async function probeVideoDuration(url:string,kind:"video"|"audio"="video"):Promise<number>{
+ return new Promise(resolve=>{
+  const media=document.createElement(kind);let settled=false;
+  const done=(d:number)=>{if(settled)return;settled=true;clearTimeout(timer);media.removeAttribute("src");media.load();resolve(Number.isFinite(d)&&d>0?d:0);};
+  const timer=setTimeout(()=>done(0),5000);
+  media.preload="metadata";media.onloadedmetadata=()=>done(media.duration);media.onerror=()=>done(0);media.src=url;
+ });
 }
 
 export function VideoEditor({
@@ -401,7 +400,7 @@ export function VideoEditor({
   userId,
   autosaveSeconds,
   initialAssets,
-  initialTimeline
+  initialTimeline,initialUpdatedAt=null
 }: {
   projectId: string;
   projectName: string;
@@ -418,6 +417,7 @@ export function VideoEditor({
   autosaveSeconds: number;
   initialAssets: EditorAsset[];
   initialTimeline: SavedTimelineItem[];
+  initialUpdatedAt?:string|null;
 }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -439,8 +439,17 @@ export function VideoEditor({
 
   const [assets, setAssets] = useState<EditorAsset[]>(initialAssets);
   const [clips, setClips] = useState<TimelineClip[]>([]);
-  const [past, setPast] = useState<TimelineClip[][]>([]);
-  const [future, setFuture] = useState<TimelineClip[][]>([]);
+  const [past, setPast] = useState<SavedTimelineItem[][]>([]);
+  const [future, setFuture] = useState<SavedTimelineItem[][]>([]);
+  const historyRef=useRef<SavedTimelineItem[]|null>(null),skipHistory=useRef(false);
+  const [hydrated,setHydrated]=useState(false);
+  const revisionRef=useRef(initialUpdatedAt),saveRunning=useRef(false);
+  const [saveConflict,setSaveConflict]=useState(false);
+  const [gradeReference,setGradeReference]=useState<{meanLuma:number;contrast:number}|null>(null);
+  const [proxyBusy,setProxyBusy]=useState(false),[proxyUrl,setProxyUrl]=useState<string|null>(null);
+  const [reviewNotes,setReviewNotes]=useState<NonNullable<SequenceMeta["reviewNotes"]>>([]);
+  const localAudioBlobs=useRef(new Map<string,{blob:Blob;name:string}>());
+  const pendingMedia=useRef(new Set<string>());
   const [selectedId, setSelectedId] = useState("");
   const [selectedClipIds, setSelectedClipIds] = useState<string[]>([]);
   const [selectedAudioId, setSelectedAudioId] = useState("");
@@ -456,6 +465,7 @@ export function VideoEditor({
   const [mainVideoReady, setMainVideoReady] = useState(false);
 
   const [overlays, setOverlays] = useState<OverlayLayer[]>([]);
+  const [overlayIndex,setOverlayIndex]=useState(0);
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
   const [canvasShapes, setCanvasShapes] = useState<CanvasShape[]>([]);
   const [stickers, setStickers] = useState<StickerLayer[]>([]);
@@ -638,6 +648,7 @@ export function VideoEditor({
   const [exportingCloud, setExportingCloud] = useState(false);
   const [exportJob, setExportJob] = useState<ExportJobState | null>(null);
   const [exportRes, setExportRes] = useState(projectSpecs.resolution);
+  const [exportHistory,setExportHistory]=useState<Array<{id:string;status:string;progress:number;downloadUrl?:string|null;error_message?:string|null}>>([]);
   const [exportFps, setExportFps] = useState(projectSpecs.fps);
   const [exportQuality, setExportQuality] = useState<ExportQualityTier>("high");
 
@@ -657,26 +668,27 @@ export function VideoEditor({
 
   const fps = projectSpecs.fps || 30;
 
-  useEffect(() => {
-    const assetMap = new Map(initialAssets.map(a => [a.id, a]));
+  function restoreEditorDocument(document:SavedTimelineItem[],inventory:EditorAsset[]){
+    const assetMap = new Map(inventory.map(a => [a.id, a]));
     let restoreCursor = 0;
-    const restoredRaw: TimelineClip[] = initialTimeline.flatMap((item, index) => {
+    const restoredRaw: TimelineClip[] = document.flatMap((item, index) => {
       const asset = assetMap.get(item.assetId);
-      if (!asset?.url || asset.type !== "video") return [];
+      if (item.assetId===EMPTY_EDITOR_DOCUMENT) return [];
+      if(!item.matteColor && asset?.type && asset.type!=="video")return [];
       const clipDuration = Math.max(0, ((item.trimEnd || 0) - (item.trimStart || 0)) / (item.speed || 1));
       const startTime = Number.isFinite(item.startTime) ? Math.max(0, item.startTime as number) : restoreCursor;
       restoreCursor = Math.max(restoreCursor, startTime + clipDuration);
       return [
         {
-          id: `${asset.id}-${index}`,
-          assetId: asset.id,
+          id: item.id??`${item.assetId}-${index}`,
+          assetId: item.assetId,
           trackId: item.trackId ?? "V1",
           startTime,
-          name: item.label || asset.name,
-          url: asset.url,
+          name: item.label || asset?.name || "Missing media",
+          url: asset?.url??"",
           trimStart: Number.isFinite(item.trimStart) ? item.trimStart : 0,
           trimEnd: Number.isFinite(item.trimEnd) ? item.trimEnd : 0,
-          duration: Math.max(item.trimEnd || 0, 0),
+          duration: Math.max(item.sourceDuration??0,0),
           speed: item.speed ?? 1,
           speedCurve: item.speedCurve ?? "normal",
           reversed: Boolean(item.reversed),
@@ -702,14 +714,11 @@ export function VideoEditor({
         }
       ];
     });
-    const restored = normalizeTimelinePlacements(restoredRaw);
+    const restored = restoredRaw;
     setClips(restored);
     setSelectedId(restored[0]?.id ?? "");
-    setPast([]);
-    setFuture([]);
-    setDirty(false);
 
-    const meta = initialTimeline[0]?.sequenceMeta;
+    const meta = document[0]?.sequenceMeta;
     if (meta) {
       if (meta.aspectRatio) setAspectRatio(meta.aspectRatio);
       if (meta.resolution) setExportRes(meta.resolution);
@@ -734,7 +743,7 @@ export function VideoEditor({
       if (Array.isArray(meta.stickers)) setStickers(meta.stickers);
       if (Array.isArray(meta.templateOverlays)) setTemplateOverlays(meta.templateOverlays);
       if (meta.canvasBackdrop) setCanvasBackdrop({ ...DEFAULT_CANVAS_BACKDROP, ...meta.canvasBackdrop });
-      if (meta.cover) setProjectCover(meta.cover);
+      setProjectCover(meta.cover);
       if (meta.letterbox) setLetterbox(meta.letterbox);
       if (typeof meta.timecodeBurnIn === "boolean") setTimecodeBurnIn(meta.timecodeBurnIn);
       if (Array.isArray(meta.mosaicBoxes)) setMosaicBoxes(meta.mosaicBoxes);
@@ -743,12 +752,23 @@ export function VideoEditor({
       if (Array.isArray(meta.musicTracks)) setMusicTracks(meta.musicTracks);
       if (meta.trackStates) setTrackState(current => ({ ...current, ...meta.trackStates }));
       if (Array.isArray(meta.versions)) setVersions(meta.versions);
+      if(meta.videoFitMode)setVideoFitMode(meta.videoFitMode);
+      setReviewNotes(meta.reviewNotes??[]);
     }
-  }, [initialTimeline, initialAssets]);
+  }
+  useEffect(()=>{
+    restoreEditorDocument(initialTimeline,initialAssets);setPast([]);setFuture([]);setDirty(false);historyRef.current=null;setHydrated(true);
+    // Remove legacy persistent private cache; new cache lives only in this editor session.
+    clearEditorMediaCache();
+    return ()=>clearEditorMediaCache();
+    // Initial authenticated project snapshot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[projectId,initialTimeline,initialAssets]);
+
 
   const selected = useMemo(
     () => clips.find(c => c.id === selectedId) ?? null,
-    [clips, selectedId]
+    [selectedId]
   );
 
   // Resolves any asset to its instant local RAM `blob:` URL when cached, falling back to remote URL
@@ -1633,8 +1653,6 @@ export function VideoEditor({
 
   const commit = useCallback(
     (next: TimelineClip[], nextSelected = selectedId, label = "Unsaved changes") => {
-      setPast(prev => [...prev.slice(-49), clips]);
-      setFuture([]);
       setClips(next);
       setSelectedId(nextSelected);
       setDirty(true);
@@ -1644,26 +1662,19 @@ export function VideoEditor({
   );
 
   const undo = useCallback(() => {
-    if (!past.length) return;
-    const prev = past[past.length - 1];
-    setFuture(f => [clips, ...f].slice(0, 50));
-    setPast(p => p.slice(0, -1));
-    setClips(prev);
-    setSelectedId(prev.some(c => c.id === selectedId) ? selectedId : prev[0]?.id ?? "");
-    setDirty(true);
-    setStatus("Undo applied");
-  }, [past, clips, selectedId]);
-
+    if(!past.length||!historyRef.current)return;
+    const previous=past[past.length-1],current=historyRef.current;
+    skipHistory.current=true;setFuture(f=>[current,...f].slice(0,50));setPast(p=>p.slice(0,-1));restoreEditorDocument(previous,assets);
+    setDirty(true);setStatus("Undo applied");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[past,assets]);
   const redo = useCallback(() => {
-    if (!future.length) return;
-    const next = future[0];
-    setPast(p => [...p, clips].slice(-50));
-    setFuture(f => f.slice(1));
-    setClips(next);
-    setSelectedId(next.some(c => c.id === selectedId) ? selectedId : next[0]?.id ?? "");
-    setDirty(true);
-    setStatus("Redo applied");
-  }, [future, clips, selectedId]);
+    if(!future.length||!historyRef.current)return;
+    const next=future[0],current=historyRef.current;
+    skipHistory.current=true;setPast(p=>[...p,current].slice(-50));setFuture(f=>f.slice(1));restoreEditorDocument(next,assets);
+    setDirty(true);setStatus("Redo applied");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[future,assets]);
 
   function addVideoClip(asset: EditorAsset) {
     const targetTrack = !trackState.v1Locked ? "V1" : !trackState.v2Locked ? "V2" : !trackState.v3Locked ? "V3" : null;
@@ -1778,6 +1789,32 @@ export function VideoEditor({
     seekToSequenceTime(selected.startTime + Math.max(0, offsetSec));
   }
 
+  async function persistGeneratedMedia(id:string,blob:Blob,name:string){
+    localAudioBlobs.current.set(id,{blob,name});
+    if(pendingMedia.current.has(id))return;
+    pendingMedia.current.add(id);
+    let objectPath:string|undefined;
+    const db=createClient();
+    try {
+      objectPath=projectId+"/"+crypto.randomUUID()+"-"+name.replace(/[^a-zA-Z0-9._-]/g,"-").slice(-120);
+      const mediaType=blob.type.startsWith("video/")?"video":blob.type.startsWith("image/")?"image":"audio";
+      const {error:uploadError}=await db.storage.from("project-media").upload(objectPath,blob,{contentType:blob.type||"application/octet-stream",upsert:false});
+      if(uploadError)throw Error(uploadError.message);
+      const {data,error}=await db.from("media_assets").insert({project_id:projectId,uploaded_by:userId,bucket_id:"project-media",object_path:objectPath,original_filename:name,media_type:mediaType,mime_type:blob.type,size_bytes:blob.size}).select("id").single();
+      if(error||!data){await db.storage.from("project-media").remove([objectPath]);throw Error(error?.message??"Media record failed");}
+      const nextId=data.id;
+      setAssets(prev=>prev.map(a=>a.id===id?{...a,id:nextId}:a));
+      setMusicTracks(prev=>prev.map(t=>t.assetId===id?{...t,assetId:nextId}:t));
+      setClips(prev=>prev.map(c=>c.assetId===id?{...c,assetId:nextId}:c));
+      setOverlays(prev=>prev.map(o=>o.assetId===id?{...o,assetId:nextId}:o));
+      localAudioBlobs.current.delete(id);setDirty(true);setStatus("Media synchronized: "+name);
+      // Older undo entries may refer to a temporary ID; reset history on media identity changes.
+      setPast([]);setFuture([]);skipHistory.current=true;
+    }catch(e){setStatus("Media not synchronized: "+name+" — "+String(e));}
+    finally{pendingMedia.current.delete(id);}
+  }
+  function retryLocalMedia(){for(const [id,item] of localAudioBlobs.current)void persistGeneratedMedia(id,item.blob,item.name);}
+
   function addBuiltInSfx(kind: BuiltinSfxKind) {
     const preset = BUILTIN_SFX_PRESETS.find(p => p.id === kind) ?? BUILTIN_SFX_PRESETS[0];
     const { blob, duration } = synthesizeSfxWav(kind);
@@ -1792,6 +1829,7 @@ export function VideoEditor({
       url
     };
     setAssets(prev => [asset, ...prev]);
+    void persistGeneratedMedia(sfxAssetId,blob,asset.name);
     const track: AudioTrackClip = {
       id: crypto.randomUUID(),
       assetId: sfxAssetId,
@@ -1859,6 +1897,7 @@ export function VideoEditor({
       url
     };
     setAssets(prev => [asset, ...prev]);
+    void persistGeneratedMedia(sfxAssetId,blob,asset.name);
     const track: AudioTrackClip = {
       id: crypto.randomUUID(),
       assetId: sfxAssetId,
@@ -1899,24 +1938,84 @@ export function VideoEditor({
     }
   }
 
+  function monitorMetrics(){
+    const pixels=sampleSelectedVideoPixels();if(!pixels)return null;
+    let sum=0,squares=0;const data=pixels.data,n=data.length/4;
+    for(let i=0;i<data.length;i+=4){const x=(data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722)/255;sum+=x;squares+=x*x;}
+    const meanLuma=sum/n;return {meanLuma,contrast:Math.sqrt(Math.max(0,squares/n-meanLuma*meanLuma))};
+  }
+  function captureGrade(){const metrics=monitorMetrics();if(!metrics){setStatus("No readable source frame. Cannot capture grade.");return;}setGradeReference(metrics);setStatus("Captured sampled luma/contrast reference.");}
+  function matchGrade(){if(!selected||!gradeReference||isTrackLocked(selected.trackId))return;const metrics=monitorMetrics();if(!metrics){setStatus("No readable target frame.");return;}const delta=suggestGradeMatch(gradeReference,metrics);
+    updateSelectedClip({color:{...selected.color,exposure:Math.max(-100,Math.min(100,selected.color.exposure+delta.exposure)),contrast:Math.max(-100,Math.min(100,selected.color.contrast+delta.contrast)),preset:"Sampled match"}});setStatus("Applied sampled luma/contrast match; review grade.");
+  }
+  async function syncAngles(refId:string,targetId:string){
+    const ref=clips.find(c=>c.id===refId),target=clips.find(c=>c.id===targetId);
+    if(!ref||!target||ref.trackId===target.trackId||ref.speed!==1||target.speed!==1||ref.reversed||target.reversed||ref.speedCurve!=="normal"||target.speedCurve!=="normal")throw Error("Use two forward, constant-speed sources on different video tracks.");
+    const ctx=new AudioContext();
+    try{
+      async function envelope(clip:TimelineClip){
+        const asset=assets.find(a=>a.id===clip.assetId);if(!asset?.sizeBytes||asset.sizeBytes>60*1024*1024||clip.duration>180)throw Error("Audio alignment supports known files up to 60 MB / 3 minutes.");
+        const response=await fetch(clip.url,{signal:AbortSignal.timeout(30000)});if(!response.ok)throw Error("Source could not be downloaded.");
+        const buffer=await response.arrayBuffer();if(buffer.byteLength>60*1024*1024)throw Error("Source too large.");
+        const decoded=await ctx.decodeAudioData(buffer);
+        return audioEnvelope(decoded.getChannelData(0).subarray(0,Math.min(decoded.length,decoded.sampleRate*90)),decoded.sampleRate);
+      }
+      const a=await envelope(ref),b=await envelope(target),result=estimateAngleOffset(a,b);
+      if(!result)throw Error("No unambiguous shared audio pattern; align these angles manually.");
+      return result;
+    }finally{void ctx.close();}
+  }
+  function applyAngleSync(refId:string,targetId:string,offset:number){
+    const ref=clips.find(c=>c.id===refId),target=clips.find(c=>c.id===targetId);
+    if(!ref||!target||isTrackLocked(target.trackId)||ref.trackId===target.trackId||ref.speed!==1||target.speed!==1||ref.reversed||target.reversed)return;
+    const start=Math.round((ref.startTime-ref.trimStart+offset+target.trimStart)*fps)/fps;
+    if(start<0){setStatus("Alignment would start before the sequence. Adjust reference placement first.");return;}
+    const end=start+getClipSequenceLength(target);
+    if(clips.some(c=>c.id!==target.id&&c.trackId===target.trackId&&start<c.startTime+getClipSequenceLength(c)-.001&&end>c.startTime+.001)){setStatus("Alignment would overlap another clip on the target track.");return;}
+    commit(clips.map(c=>c.id===targetId?{...c,startTime:start}:c),targetId,"Applied reviewed camera synchronization");
+  }
+  function splitCueBoundaries(cue:CaptionCue){
+    const locks={V1:trackState.v1Locked,V2:trackState.v2Locked,V3:trackState.v3Locked};
+    const first=splitAllClipsAtTimestamp(clips,cue.start,locks,()=>crypto.randomUUID());
+    const second=splitAllClipsAtTimestamp(first.clips,cue.end,locks,()=>crypto.randomUUID());
+    if(!first.splitCount&&!second.splitCount){setStatus("No unlocked video intersects cue boundaries.");return;}
+    commit(second.clips,selectedId,"Split at caption boundaries without deleting media");
+  }
+  function runPilot(action:PilotAction){
+    if(action.kind==="review"){setInspectorTab("pro");return;}
+    if(action.kind==="seek")seekToSequenceTime(action.time);
+    if(action.kind==="marker")handleTimelineAddMarkerAt(action.time);
+    if(action.kind==="split")handleTimelineSplitAllAt(action.time);
+  }
+  function addOpaquePrivacy(){
+    setMosaicBoxes(prev=>[...prev,{id:crypto.randomUUID(),label:"Opaque privacy cover",x:50,y:50,width:25,height:25,strength:24,mode:"solid",startTime:0,endTime:Math.max(.1,sequenceDuration)}]);setDirty(true);setStatus("Added opaque privacy cover. Adjust area and verify the final output.");
+  }
+  async function createReviewProxy(){
+    if(!selected||proxyBusy)return;setProxyBusy(true);
+    try{
+      const response=await fetch("/api/editor/proxy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,assetId:selected.assetId,start:selected.trimStart,duration:Math.min(60,selected.trimEnd-selected.trimStart)})});
+      if(!response.ok){const error=await response.json();throw Error(error.error??"Proxy creation failed.");}
+      setProxyUrl(URL.createObjectURL(await response.blob()));setStatus("480p review proxy ready (up to 60 seconds; source unchanged).");
+    }catch(error){setStatus(String(error));}finally{setProxyBusy(false);}
+  }
+  useEffect(()=>()=>{if(proxyUrl)URL.revokeObjectURL(proxyUrl);},[proxyUrl]);
+
   function handleAutoColorEnhance() {
     if (!selected) return;
     const pixels = sampleSelectedVideoPixels();
-    const autoGrade = pixels
-      ? analyzeAutoColorFromPixels(pixels.data, pixels.width, pixels.height)
-      : { ...COLOR_PRESETS["Broadcast Crisp"], preset: "Auto Enhanced" };
+    if(!pixels){setStatus("Cannot sample the current frame. No grade was applied.");return;}
+    const autoGrade = analyzeAutoColorFromPixels(pixels.data, pixels.width, pixels.height);
     updateSelectedClip({ color: autoGrade });
     setStatus(
-      `Auto Color enhanced (Exp ${autoGrade.exposure > 0 ? "+" : ""}${autoGrade.exposure}, Con ${autoGrade.contrast > 0 ? "+" : ""}${autoGrade.contrast}, Sat ${autoGrade.saturation > 0 ? "+" : ""}${autoGrade.saturation})`
+      `Applied sampled colour grade (Exp ${autoGrade.exposure > 0 ? "+" : ""}${autoGrade.exposure}, Con ${autoGrade.contrast > 0 ? "+" : ""}${autoGrade.contrast}, Sat ${autoGrade.saturation > 0 ? "+" : ""}${autoGrade.saturation})`
     );
   }
 
   function handleAutoReframe(targetAspect: AspectRatio) {
     if (!selected) return;
     const pixels = sampleSelectedVideoPixels();
-    const reframe = pixels
-      ? analyzeAutoReframeFromPixels(pixels.data, pixels.width, pixels.height)
-      : { xPct: 0, yPct: 0, recommendedScale: targetAspect === "16:9" ? 100 : 128 };
+    if(!pixels){setStatus("Cannot sample the current frame. Reframing was not applied.");return;}
+    const reframe = analyzeAutoReframeFromPixels(pixels.data, pixels.width, pixels.height);
     setAspectRatio(targetAspect);
     updateSelectedClip({
       transform: {
@@ -1930,7 +2029,7 @@ export function VideoEditor({
       setCanvasBackdrop(prev => ({ ...prev, mode: "blur" }));
     }
     setDirty(true);
-    setStatus(`Auto Reframed to ${targetAspect} (subject centered at X:${reframe.xPct}%, Y:${reframe.yPct}%)`);
+    setStatus(`Auto Reframed to ${targetAspect} (estimated focal point at X:${reframe.xPct}%, Y:${reframe.yPct}%)`);
   }
 
   async function handleAutoBeatDetect() {
@@ -1957,7 +2056,7 @@ export function VideoEditor({
           }));
           setMarkers(prev => [...prev.filter(m => !m.label.startsWith("Beat ")), ...beatMarks]);
           setDirty(true);
-          setStatus(`Auto Beat Sync detected ${res.beats.length} beats (~${res.estimatedBpm || 120} BPM)`);
+          setStatus(`Detected ${res.beats.length} audio transients (${res.estimatedBpm?Math.round(res.estimatedBpm)+" estimated BPM":"tempo unknown"})`);
         } else {
           setStatus("No strong rhythmic beats found in this audio track.");
         }
@@ -2011,7 +2110,7 @@ export function VideoEditor({
       transitionIn: selected.transitionIn === "none" ? "dip-to-white" : selected.transitionIn,
       transitionDuration: 0.3
     });
-    setStatus(`Applied DRIX Velocity speed ramp to ${selected.name}`);
+    setStatus(`Applied preset speed curve to ${selected.name}`);
   }
 
   function handleAutoCutout() {
@@ -2033,7 +2132,7 @@ export function VideoEditor({
         photoUrl: prev.photoUrl || STUDIO_TEMPLATE_PHOTOS[0]?.src
       }));
     }
-    setStatus("Auto Cutout background removal enabled — pick any studio backdrop in Canvas!");
+    setStatus("Color-based background key enabled — pick any studio backdrop in Canvas!");
   }
 
   function handleAutoDynamicZoom() {
@@ -2080,9 +2179,8 @@ export function VideoEditor({
   function handleAutoViralEdit() {
     if (!clips.length) return;
     const pixels = sampleSelectedVideoPixels();
-    const autoGrade = pixels
-      ? analyzeAutoColorFromPixels(pixels.data, pixels.width, pixels.height)
-      : { ...COLOR_PRESETS["Broadcast Crisp"], preset: "Auto Enhanced" };
+    if(!pixels){setStatus("Cannot sample the current frame. No grade was applied.");return;}
+    const autoGrade = analyzeAutoColorFromPixels(pixels.data, pixels.width, pixels.height);
     const viralTransitions: TransitionKind[] = ["whip-pan-left", "zoom-in", "dip-to-white", "burn-flash", "camera-shake"];
     const next = clips.map((c, idx) => ({
       ...c,
@@ -2225,6 +2323,7 @@ export function VideoEditor({
 
   function attachLogoOverlay(asset: EditorAsset) {
     if (!asset.url || trackState.v2Locked) return;
+    if(overlays.length>=12){setStatus("Maximum of 12 image layers reached.");return;}
     const layer: OverlayLayer = {
       assetId: asset.id,
       name: asset.name,
@@ -2235,7 +2334,8 @@ export function VideoEditor({
       startTime: 0,
       endTime: Math.max(sequenceDuration, 600)
     };
-    setOverlays([layer]);
+    setOverlayIndex(overlays.length);
+    setOverlays(prev=>[...prev,layer]);
     setInspectorTab("overlay");
     setDirty(true);
     setStatus(`Attached ${asset.name} to V2`);
@@ -2325,8 +2425,6 @@ export function VideoEditor({
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
       if (changed) {
-        setPast(prev => [...prev.slice(-49), originalClips]);
-        setFuture([]);
         setDirty(true);
         setStatus(`Moved ${clip.name} to ${finalTrack}`);
       }
@@ -2680,6 +2778,7 @@ export function VideoEditor({
       label: `v${versions.length + 1} · ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
       createdAt: new Date().toISOString(),
       clipCount: clips.length,
+      document: editorDocument,
       clips: clips.map(c => ({
         assetId: c.assetId,
         trimStart: c.trimStart,
@@ -2693,6 +2792,8 @@ export function VideoEditor({
   }
 
   function restoreVersion(snap: TimelineVersionSnapshot) {
+    if(snap.document){restoreEditorDocument(snap.document,assets);setDirty(true);setStatus("Restored full project snapshot "+snap.label);return;}
+    if(!window.confirm("This legacy snapshot contains clip trims only. Restore it without other clip settings?"))return;
     const assetMap = new Map(assets.map(a => [a.id, a]));
     let restoreCursor = 0;
     const restored: TimelineClip[] = snap.clips.flatMap((c, idx) => {
@@ -2761,6 +2862,7 @@ export function VideoEditor({
 
   async function runOfflineAudioCaptions(opts?: Partial<AutoCaptionOptions>, fallbackReason?: string) {
     if (!selected?.url) return;
+    if(!opts?.scriptText?.trim()){setCaptionModalFeedback("Speech transcription is unavailable. Supply a script for estimated timing, or retry transcription.");setStatus("No captions were generated; existing captions preserved.");return;}
     const targetUrl =
       opts?.source === "audio" && primaryMusicAsset?.url ? primaryMusicAsset.url : selected.url;
     let segments: Array<{ start: number; end: number }> = [];
@@ -2769,15 +2871,14 @@ export function VideoEditor({
         thresholdDb: -36,
         minSilenceSec: 0.45
       });
-      segments = analysis.keptSegments.map(s => ({
-        start: Number((selected.startTime + Math.max(0, s.start - selected.trimStart) / (selected.speed || 1)).toFixed(2)),
-        end: Number((selected.startTime + Math.max(0.25, s.end - selected.trimStart) / (selected.speed || 1)).toFixed(2))
-      }));
+      const music=opts?.source==="audio"?primaryMusic:null;
+      const start=music?0:selected.trimStart, end=music?music.duration:selected.trimEnd, origin=music?music.startTime:selected.startTime, speed=music?1:(selected.speed||1);
+      segments=analysis.keptSegments.map(s=>({start:origin+(Math.max(start,s.start)-start)/speed,end:origin+(Math.min(end,s.end)-start)/speed})).filter(s=>s.end>s.start);
     } catch {
-      const len = Math.max(2, (selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 6) - selected.trimStart);
-      segments = [{ start: selected.startTime, end: selected.startTime + len }];
+      setStatus("Audio could not be analyzed. Existing captions preserved.");return;
     }
     let built = alignScriptToSpeechSegments(segments, opts?.scriptText, opts?.maxWordsPerCue ?? 3);
+    if(!built.length){setStatus("No script alignment could be produced. Existing captions preserved.");return;}
     if (opts?.removeFillers) built = cleanCaptionFillerWords(built);
     setCaptions(prev => (opts?.clearExisting === false ? [...prev, ...built].sort((a, b) => a.start - b.start) : built));
     setDirty(true);
@@ -2785,8 +2886,8 @@ export function VideoEditor({
     setAutoCaptionsOpen(false);
     setStatus(
       fallbackReason
-        ? `Cloud speech unavailable (${fallbackReason}) — generated ${built.length} local audio-synced caption cue(s). Edit inline in Captions.`
-        : `Synced ${built.length} caption cue(s) to clip audio waveform.`
+        ? `Cloud speech unavailable (${fallbackReason}) — aligned ${built.length} script cues with estimated timing. Review before export.`
+        : `Estimated timing for ${built.length} supplied-script cues; review before export.`
     );
   }
 
@@ -2805,6 +2906,7 @@ export function VideoEditor({
       let targetUrl = resolveMediaUrl(selected.assetId, selected.url);
       let segTrimStart = selected.trimStart;
       let segTrimEnd = selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 0;
+      let timelineStart=selected.startTime,transcriptSpeed=selected.speed||1;
       if (opts?.source === "audio") {
         const voiceTrack = musicTracks.find(t => (t.trackId ?? "A2") === "A2") ?? musicTracks[0];
         if (voiceTrack?.assetId) {
@@ -2813,11 +2915,11 @@ export function VideoEditor({
           if (voiceAsset?.url) {
             targetUrl = resolveMediaUrl(voiceTrack.assetId, voiceAsset.url);
             segTrimStart = 0;
-            segTrimEnd = voiceTrack.duration || 0;
+            segTrimEnd = voiceTrack.duration || 0;timelineStart=voiceTrack.startTime;transcriptSpeed=1;
           }
         }
       }
-      const clipDurSec = Math.max(1, Math.ceil(selected.duration || selected.trimEnd || sequenceDuration || 10));
+      const clipDurSec=Math.max(1,Math.ceil(segTrimEnd-segTrimStart));
       const langParam = opts?.language && opts.language !== "auto" ? opts.language : "";
 
       // Step 1: Extract compact 16 kHz mono WAV (~32 KB/sec) so even large 4K MP4s or instant local clips transcribe fast!
@@ -2878,11 +2980,12 @@ export function VideoEditor({
         return;
       }
       // When compactWav was sliced from segTrimStart, returned timestamps already start at 0 relative to trimStart!
-      const rawCaptions = json.captions ?? [];
-      const clipSpeed = Math.max(0.1, selected.speed || 1);
+      const rawCaptions = (json.captions??[]).filter(c=>compactWav?c.start<segTrimEnd-segTrimStart&&c.end>0:c.start<segTrimEnd&&c.end>segTrimStart);
+      const clipSpeed = Math.max(0.1, transcriptSpeed);
       const mapClipTimeToSeq = (t: number) => {
-        const rel = compactWav ? Math.max(0, t) : Math.max(0, t - selected.trimStart);
-        return Number((selected.startTime + rel / clipSpeed).toFixed(3));
+        const span=segTrimEnd-segTrimStart;
+        const rel=Math.max(0,Math.min(span,compactWav?t:t-segTrimStart));
+        return Number((timelineStart+rel/clipSpeed).toFixed(3));
       };
       let imported = rawCaptions.map(c => {
         const mappedStart = mapClipTimeToSeq(c.start);
@@ -2915,7 +3018,7 @@ export function VideoEditor({
       setDirty(true);
       setAutoCaptionsOpen(false);
       setInspectorTab("captions");
-      setStatus(`Generated ${imported.length} accurate caption cues via ${json.provider || "DRIX STUDIO Speech-to-Text"}.`);
+      setStatus(`Generated ${imported.length} caption cues (review accuracy) via ${json.provider || "DRIX STUDIO Speech-to-Text"}.`);
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : "Transcription request failed.";
       const friendlyMsg =
@@ -3044,7 +3147,7 @@ export function VideoEditor({
       const frames = await sampleClipFramesForOptical(selected.url, selected.trimStart, clipEnd, 24, setStabTrackProgress);
       const stab = analyzeVideoStabilization(frames, strength);
       updateSelectedClip({ stabilization: stab });
-      setStatus(`Stabilized "${selected.name}" (${strength}, ${stab.samples.length} frames, ${stab.zoomScale.toFixed(2)}× safety crop).`);
+      setStatus(`Estimated stabilization for "${selected.name}" (${strength}, ${stab.samples.length} frames, ${stab.zoomScale.toFixed(2)}× safety crop).`);
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Could not stabilize clip.");
     } finally {
@@ -3078,7 +3181,7 @@ export function VideoEditor({
       updateSelectedClip({ cameraTrack: track });
       setStatus(
         opts.mode === "lock-camera"
-          ? `Camera locked to subject across ${points.length} tracked frames.`
+          ? `Estimated patch tracking across ${points.length} tracked frames.`
           : `Pinned graphic to tracked target across ${points.length} frames.`
       );
     } catch (err) {
@@ -3101,10 +3204,14 @@ export function VideoEditor({
         minSilenceSec
       });
       setSilenceAnalysis(result);
-      if (result.removedPauses.length > 0 && result.keptSegments.length > 0) {
+      const kept=result.keptSegments.map(seg=>({start:Math.max(seg.start,selected.trimStart),end:Math.min(seg.end,selected.trimEnd)})).filter(seg=>seg.end-seg.start>.05);
+      if (result.removedPauses.length > 0 && kept.length > 0) {
+        if(selected.reversed||selected.speedCurve!=="normal"){setStatus("Smart Clipper requires forward, constant-speed footage.");return;}
+        const removed=(selected.trimEnd-selected.trimStart)-kept.reduce((a,b)=>a+b.end-b.start,0);
+        if(removed<=.05||!window.confirm(`Remove approximately ${removed.toFixed(1)} seconds of detected silence from the selected trim? Other tracks will not ripple. You can undo this edit.`)){setStatus("Smart Clipper: no changes applied.");return;}
         const idx = clips.findIndex(c => c.id === selected.id);
         let cursor = selected.startTime;
-        const segments: TimelineClip[] = result.keptSegments.map((seg, i) => {
+        const segments: TimelineClip[] = kept.map((seg, i) => {
           const item: TimelineClip = {
             ...selected,
             id: i === 0 ? selected.id : crypto.randomUUID(),
@@ -3118,7 +3225,7 @@ export function VideoEditor({
         });
         const next = [...clips];
         next.splice(idx, 1, ...segments);
-        commit(next, segments[0]?.id ?? selected.id, `Smart Clipper trimmed ${result.removedPauses.length} pauses (${result.timeSavedSeconds}s saved) into ${segments.length} tight clips.`);
+        commit(next, segments[0]?.id ?? selected.id, `Smart Clipper removed approximately ${removed.toFixed(1)}s of silence within the selected trim.`);
       } else {
         setInspectorTab("autocut");
         setStatus("No dead pauses found at current threshold — adjust threshold in Studio Tools or run Scene Split.");
@@ -3148,6 +3255,7 @@ export function VideoEditor({
       url
     };
     setAssets(prev => [asset, ...prev]);
+    void persistGeneratedMedia(assetId,blob,asset.name);
     const track: AudioTrackClip = {
       id: crypto.randomUUID(),
       assetId,
@@ -3986,6 +4094,7 @@ export function VideoEditor({
       url
     };
     setAssets(prev => [asset, ...prev]);
+    void persistGeneratedMedia(assetId,blob,asset.name);
     const track: AudioTrackClip = {
       id: crypto.randomUUID(),
       assetId,
@@ -4004,8 +4113,11 @@ export function VideoEditor({
 
   function handleExportBackupJson() {
     const payload = {
-      version: 1,
+      version: 2,
       app: "DRIX STUDIO",
+      projectId,
+      document: saveDocument,
+      assetManifest: assets.map(({id,name,type,sizeBytes})=>({id,name,type,sizeBytes})),
       exportedAt: new Date().toISOString(),
       projectName,
       aspectRatio,
@@ -4029,12 +4141,18 @@ export function VideoEditor({
     a.download = `${projectName.replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "project"}.drix.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setStatus("Exported portable .drix.json project backup.");
+    setStatus("Exported project metadata backup (.drix.json). Media files are not embedded.");
   }
 
   async function handleImportBackupJson(file: File) {
     try {
+      if(file.size>20*1024*1024)throw Error("Backup too large.");
       const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
+      if(parsed.version===2){
+        if(parsed.app!=="DRIX STUDIO"||parsed.projectId!==projectId||!Array.isArray(parsed.document)||!parsed.document.every(c=>c&&typeof c.assetId==="string"))throw Error("Backup does not belong to this project or is invalid.");
+        if(!window.confirm("Restore the project metadata from this backup? Media is not included. You can undo this change."))return;
+        restoreEditorDocument(parsed.document as SavedTimelineItem[],assets);setDirty(true);setStatus("Restored project metadata. Relink any missing media before export.");return;
+      }
       if (Array.isArray(parsed.captions)) setCaptions(parsed.captions as CaptionCue[]);
       if (Array.isArray(parsed.markers)) setMarkers(parsed.markers as TimelineMarker[]);
       if (Array.isArray(parsed.textLayers)) setTextLayers(parsed.textLayers as TextLayer[]);
@@ -4285,130 +4403,55 @@ export function VideoEditor({
     setSequencePlayhead(selected.startTime + Math.max(0, nextTime - selected.trimStart) / (selected.speed || 1));
   }
 
-  // Fast direct save (no redundant auth.getUser() round-trip)
-  const saveTimeline = useCallback(async (): Promise<boolean> => {
-    setSaving(true);
-    setStatus("Saving…");
-    try {
-      const db = createClient();
-      const serialized: SavedTimelineItem[] = clips.map((clip, idx) => ({
-        assetId: clip.assetId,
-        trackId: clip.trackId,
-        startTime: Number(clip.startTime.toFixed(3)),
-        trimStart: Number(clip.trimStart.toFixed(3)),
-        trimEnd: Number(Math.max(clip.trimEnd, clip.trimStart + 0.1).toFixed(3)),
-        label: clip.name,
-        speed: clip.speed,
-        speedCurve: clip.speedCurve,
-        reversed: clip.reversed,
-        transitionIn: clip.transitionIn,
-        transitionDuration: clip.transitionDuration,
-        animation: clip.animation,
-        mask: clip.mask,
-        crop: clip.crop,
-        stabilization: clip.stabilization,
-        cameraTrack: clip.cameraTrack,
-        colorWheels: clip.colorWheels,
-        pipFrame: clip.pipFrame,
-        matteColor: clip.matteColor,
-        labelColor: clip.labelColor,
-        disabled: clip.disabled,
-        transform: clip.transform,
-        chromaKey: clip.chromaKey,
-        keyframes: clip.keyframes,
-        color: clip.color,
-        effects: clip.effects,
-        proVfx: clip.proVfx,
-        audio: clip.audio,
-        ...(idx === 0
-          ? {
-              sequenceMeta: {
-                aspectRatio,
-                fps: exportFps,
-                resolution: exportRes,
-                exportQuality,
-                captions,
-                captionStyle,
-                markers,
-                overlays,
-                textLayers,
-                canvasShapes,
-                stickers,
-                templateOverlays,
-                canvasBackdrop,
-                cover: projectCover,
-                letterbox,
-                timecodeBurnIn,
-                mosaicBoxes,
-                adjustmentLayers,
-                musicTracks,
-                trackStates: {
-                  v1Visible: trackState.v1Visible,
-                  v2Visible: trackState.v2Visible,
-                  v3Visible: trackState.v3Visible,
-                  a1Muted: trackState.a1Muted,
-                  a2Muted: trackState.a2Muted,
-                  a3Muted: trackState.a3Muted
-                },
-                versions
-              }
-            }
-          : {})
-      }));
+  const editorMeta=useMemo<SequenceMeta>(()=>({
+    aspectRatio,fps:exportFps,resolution:exportRes,exportQuality,videoFitMode,captions,captionStyle,markers,overlays,textLayers,canvasShapes,stickers,templateOverlays,canvasBackdrop,cover:projectCover,letterbox,timecodeBurnIn,mosaicBoxes,adjustmentLayers,musicTracks,trackStates:trackState,reviewNotes
+  }),[aspectRatio,exportFps,exportRes,exportQuality,videoFitMode,captions,captionStyle,markers,overlays,textLayers,canvasShapes,stickers,templateOverlays,canvasBackdrop,projectCover,letterbox,timecodeBurnIn,mosaicBoxes,adjustmentLayers,musicTracks,trackState,reviewNotes]);
+  const editorDocument=useMemo<SavedTimelineItem[]>(()=>{
+    const items:SavedTimelineItem[]=clips.map(({url: _url,name, duration, ...clip})=>({...clip,label:name,sourceDuration:duration}));
+    if(!items.length)return [{assetId:EMPTY_EDITOR_DOCUMENT,trimStart:0,trimEnd:0,sequenceMeta:editorMeta}];
+    items[0]={...items[0],sequenceMeta:editorMeta};return items;
+  },[clips,editorMeta]);
+  const saveDocument=useMemo(()=>editorDocument.map((c,i)=>i===0?{...c,sequenceMeta:{...editorMeta,versions}}:c),[editorDocument,editorMeta,versions]);
+  const latestSaveRef=useRef(saveDocument);latestSaveRef.current=saveDocument;
+  useEffect(()=>{
+    if(!hydrated)return;
+    if(!historyRef.current||skipHistory.current){historyRef.current=editorDocument;skipHistory.current=false;return;}
+    if(historyRef.current===editorDocument)return;
+    const previous=historyRef.current;
+    historyRef.current=editorDocument;setPast(p=>[...p.slice(-49),previous]);setFuture([]);setDirty(true);
+  },[editorDocument,hydrated]);
+  useEffect(()=>{
+    if(!dirty)return;
+    const warning=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    window.addEventListener("beforeunload",warning);return ()=>window.removeEventListener("beforeunload",warning);
+  },[dirty]);
 
-      const { error } = await db.from("edit_sessions").upsert(
-        {
-          project_id: projectId,
-          timeline: serialized,
-          updated_by: userId
-        },
-        { onConflict: "project_id" }
-      );
-      if (error) throw error;
-      setDirty(false);
-      setStatus("Saved");
-      return true;
-    } catch (err) {
-      setStatus(`Save failed: ${err instanceof Error ? err.message : "Error"}`);
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }, [
-    clips,
-    aspectRatio,
-    exportFps,
-    exportRes,
-    exportQuality,
-    captions,
-    captionStyle,
-    markers,
-    overlays,
-    textLayers,
-    canvasShapes,
-    stickers,
-    templateOverlays,
-    canvasBackdrop,
-    projectCover,
-    letterbox,
-    timecodeBurnIn,
-    mosaicBoxes,
-    adjustmentLayers,
-    musicTracks,
-    trackState,
-    versions,
-    projectId,
-    userId
-  ]);
-
-  // Debounced autosave (2.5s after edit)
-  useEffect(() => {
-    if (!autosaveEnabled || !dirty || saving || clips.length === 0) return;
-    const timer = setTimeout(() => {
-      void saveTimeline();
-    }, Math.max(5, Math.min(120, autosaveSeconds)) * 1000);
-    return () => clearTimeout(timer);
-  }, [autosaveEnabled, dirty, saving, clips.length, saveTimeline, autosaveSeconds]);
+  const saveTimeline=useCallback(async():Promise<boolean>=>{
+    if(saveRunning.current||saveConflict||!hydrated)return false;
+    const snapshot=latestSaveRef.current,meta=snapshot[0]?.sequenceMeta;
+    const persisted=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const invalid=[...snapshot.filter(c=>!c.matteColor&&c.assetId!==EMPTY_EDITOR_DOCUMENT).map(c=>c.assetId),...(meta?.musicTracks??[]).map(c=>c.assetId),...(meta?.overlays??[]).map(c=>c.assetId)].filter(id=>!persisted.test(id));
+    if(invalid.length||pendingMedia.current.size){setStatus("Not saved: media is still local or uploading. Retry media sync in Production Desk before closing.");return false;}
+    saveRunning.current=true;setSaving(true);setStatus("Saving…");
+    try{
+      const db=createClient();
+      const row={project_id:projectId,timeline:snapshot,updated_by:userId};
+      const result=revisionRef.current?await db.from("edit_sessions").update(row).eq("project_id",projectId).eq("updated_at",revisionRef.current).select("updated_at").maybeSingle():await db.from("edit_sessions").insert(row).select("updated_at").maybeSingle();
+      if(result.error||!result.data){
+        if(!result.data&&(!result.error||result.error.code==="23505")){setSaveConflict(true);throw Error("Another editor changed this project. Export a backup before reloading; this edit was not overwritten.");}
+        throw Error(result.error?.message??"Save failed.");
+      }
+      revisionRef.current=result.data.updated_at;
+      if(latestSaveRef.current===snapshot){setDirty(false);setStatus("Saved");return true;}
+      setStatus("Newer edits are waiting to save.");return false;
+    }catch(err){setStatus("Save failed: "+(err instanceof Error?err.message:"Unknown error"));return false;}
+    finally{saveRunning.current=false;setSaving(false);}
+  },[projectId,userId,saveConflict,hydrated]);
+  useEffect(()=>{
+    if(!autosaveEnabled||!dirty||saving||saveConflict||!hydrated)return;
+    const timer=setTimeout(()=>void saveTimeline(),Math.max(5,Math.min(120,autosaveSeconds))*1000);
+    return ()=>clearTimeout(timer);
+  },[autosaveEnabled,dirty,saving,saveConflict,hydrated,saveTimeline,autosaveSeconds,saveDocument]);
 
   async function handleInstantSaveOriginalClip() {
     const targetClip = selected && !selected.matteColor && selected.url
@@ -4428,7 +4471,7 @@ export function VideoEditor({
         ? resolved
         : (await ensureLocalMediaBlobUrl(targetClip.assetId, resolved)) || resolved;
       triggerBrowserFileDownload(localUrl, `${safeName}_original.${ext}`);
-      setStatus(`Saved ${safeName}_original.${ext} directly to your storage.`);
+      setStatus(`Original source download requested: ${safeName}_original.${ext}. No edits included.`);
     } catch {
       triggerBrowserFileDownload(resolved, `${safeName}_original.${ext}`);
       setStatus(`Download triggered for ${safeName}_original.${ext}.`);
@@ -4439,42 +4482,10 @@ export function VideoEditor({
   async function runLocalBakedExport(opts?: { autoDownload?: boolean }) {
     const shouldAutoDownload = opts?.autoDownload !== false;
     if (!clips.length || localRendering) return;
-    const orderedPrimaryClips = clips
-      .filter(clip => clip.trackId === "V1" && !clip.disabled)
-      .slice()
-      .sort((a, b) => a.startTime - b.startTime);
-    const activeSequenceClips =
-      orderedPrimaryClips.length > 0
-        ? orderedPrimaryClips
-        : clips.filter(clip => !clip.disabled).slice().sort((a, b) => a.startTime - b.startTime);
-    if (activeSequenceClips.length === 0) {
-      setStatus("Add or enable at least one clip before downloading.");
-      return;
-    }
-
-    const safeFileBase = (projectName.replace(/[^a-zA-Z0-9_-]+/g, "_") || "drix_video").slice(0, 48);
-
-    // ZERO-WAIT FAST PATH: if single unmodified clip with no captions/edits/overlays/music, download straight to storage in <0.2s!
-    if (
-      canDirectDownloadOriginalClip({
-        clipCount: clips.length,
-        singleClip: activeSequenceClips[0],
-        captionsCount: trackState.ccVisible ? captions.length : 0,
-        textLayersCount: textLayers.length,
-        overlaysCount: trackState.v2Visible ? overlays.length : 0,
-        stickersCount: stickers.length,
-        shapesCount: canvasShapes.length,
-        templateOverlaysCount: templateOverlays.length,
-        musicTracksCount: trackState.a2Muted ? 0 : musicTracks.filter(t => !t.muted).length,
-        letterbox,
-        timecodeBurnIn,
-        mosaicCount: mosaicBoxes.length
-      })
-    ) {
-      await handleInstantSaveOriginalClip();
-      return;
-    }
-
+    const issues=editorDeliveryIssues(editorDocument,"local",new Set(assets.filter(a=>a.url).map(a=>a.id)));
+    if(issues.length){setStatus("Export blocked: "+issues.join(" "));setRightPanelOpen(true);setInspectorTab("pro");return;}
+    const activeSequenceClips=clips.filter(c=>!c.disabled).slice().sort((a,b)=>a.startTime-b.startTime);
+    const safeFileBase=(projectName.replace(/[^a-zA-Z0-9_-]+/g,"_")||"drix_video").slice(0,48);
     if (playingRef.current) {
       setPlaying(false);
       try {
@@ -4494,11 +4505,6 @@ export function VideoEditor({
     setLocalResult(null);
 
     try {
-      const activeOverlayItem = trackState.v2Visible ? (overlays[0] ?? null) : null;
-      const overlayAsset = activeOverlayItem
-        ? assets.find(a => a.id === activeOverlayItem.assetId) ?? null
-        : null;
-
       // Ensure every video clip uses an instant same-origin blob: URL (zero CORS error, zero buffering stalls!)
       const preparedClips = await Promise.all(
         activeSequenceClips.map(async c => {
@@ -4533,7 +4539,7 @@ export function VideoEditor({
             color: c.color,
             effects: c.effects,
             proVfx: c.proVfx,
-            audio: c.audio
+            audio: c.trackId==="V1"?c.audio:{...c.audio,muted:true}
           };
         })
       );
@@ -4546,28 +4552,20 @@ export function VideoEditor({
         videoFitMode,
         a1Muted: trackState.a1Muted,
         fps: exportFps,
-        overlay:
-          activeOverlayItem && overlayAsset?.url
-            ? { url: resolveMediaUrl(overlayAsset.id, overlayAsset.url), layer: activeOverlayItem }
-            : null,
-        textLayers,
-        canvasShapes,
-        stickers,
-        templateOverlays,
+        overlays:trackState.v2Visible?overlays.map(layer=>{const asset=assets.find(a=>a.id===layer.assetId);if(!asset?.url)throw Error("Overlay media missing.");return {layer,url:resolveMediaUrl(asset.id,asset.url)};}):[],
+        textLayers:trackState.v2Visible?textLayers:[],
+        canvasShapes:trackState.v2Visible?canvasShapes:[],
+        stickers:trackState.v2Visible?stickers:[],
+        templateOverlays:trackState.v2Visible?templateOverlays:[],
         adjustmentLayers,
         canvasBackdrop,
         letterbox,
         timecodeBurnIn,
         mosaicBoxes,
-        music:
-          !trackState.a2Muted && primaryMusic && primaryMusicAsset?.url
-            ? {
-                url: resolveMediaUrl(primaryMusicAsset.id, primaryMusicAsset.url),
-                volume: primaryMusic.volume,
-                duckOnSpeech: primaryMusic.duckOnSpeech,
-                muted: primaryMusic.muted
-              }
-            : null,
+        audioTracks: musicTracks.filter(t=>!t.muted&&!(t.trackId==="A3"?trackState.a3Muted:t.trackId==="A1"?trackState.a1Muted:trackState.a2Muted)).map(t=>{
+          const asset=assets.find(a=>a.id===t.assetId);if(!asset?.url)throw Error("Audio source missing: "+t.name);
+          return {...t,url:resolveMediaUrl(asset.id,asset.url)};
+        }),
         captions: trackState.ccVisible ? captions : [],
         captionStyle,
         onProgress: (pct, label) => {
@@ -4580,7 +4578,7 @@ export function VideoEditor({
       const outFilename = `${safeFileBase}_edited.${rendered.ext}`;
       if (shouldAutoDownload) {
         triggerBrowserFileDownload(rendered.url, outFilename);
-        setStatus(`Saved ${outFilename} (${formatBytes(rendered.blob.size)}) straight to your Downloads!`);
+        setStatus(`Download requested: ${outFilename} (${formatBytes(rendered.blob.size)}). Inspect the result before publishing.`);
       } else {
         setStatus("Edited video ready for preview & download");
       }
@@ -4594,7 +4592,9 @@ export function VideoEditor({
   }
 
   async function queueCloudExport() {
-    if (!clips.length || exportingCloud) return;
+    if (!clips.length || exportingCloud || saveRunning.current) return;
+    const issues=editorDeliveryIssues(editorDocument,"cloud",new Set(assets.filter(a=>a.url).map(a=>a.id)));
+    if(issues.length){setStatus("Cloud export blocked: "+issues.join(" "));setRightPanelOpen(true);setInspectorTab("pro");return;}
     const ok = await saveTimeline();
     if (!ok) return;
     setExportingCloud(true);
@@ -4608,7 +4608,7 @@ export function VideoEditor({
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not queue cloud export.");
       setExportJob({ id: result.job.id, status: result.job.status, progress: 0 });
-      setStatus("Cloud FFmpeg MP4 render queued");
+      setStatus("Cloud FFmpeg MP4 render queued");void refreshExportHistory();
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Export failed");
     } finally {
@@ -4630,11 +4630,12 @@ export function VideoEditor({
     // ZERO-WAIT LOCAL MOUNT: mount local blob URL on the timeline & monitor in <16ms (onLoadedMetadata updates exact duration)
     const localPlaybackUrl = URL.createObjectURL(file);
     const tempAssetId = `local-${crypto.randomUUID()}`;
+    localAudioBlobs.current.set(tempAssetId,{blob:file,name:file.name});pendingMedia.current.add(tempAssetId);
     registerLocalMediaBlobUrl(tempAssetId, localPlaybackUrl);
     setLocalBlobUrls(prev => ({ ...prev, [tempAssetId]: localPlaybackUrl }));
 
-    const probedSec = 0;
-    const durationMs: number | null = null;
+    const probedSec = mType==="video"||mType==="audio"?await probeVideoDuration(localPlaybackUrl,mType):0;
+    const durationMs=probedSec?Math.round(probedSec*1000):null;
 
     const optimisticAsset: EditorAsset = {
       id: tempAssetId,
@@ -4650,7 +4651,7 @@ export function VideoEditor({
     if (mType === "video") {
       const targetTrack =
         dropOptions?.trackId === "V2" || dropOptions?.trackId === "V3" ? dropOptions.trackId : "V1";
-      const initDur = probedSec > 0 ? probedSec : 5;
+      const initDur = probedSec;
       const newClipId = crypto.randomUUID();
       let insertedStart = 0;
       setClips(prev => {
@@ -4701,7 +4702,7 @@ export function VideoEditor({
         name: file.name,
         trackId: targetLane,
         startTime: Number((dropOptions?.startTime ?? sequenceTime).toFixed(2)),
-        duration: probedSec > 0 ? probedSec : 12,
+        duration: probedSec,
         volume: 0.85,
         duckOnSpeech: false,
         muted: false,
@@ -4763,11 +4764,13 @@ export function VideoEditor({
         delete next[tempAssetId];
         return next;
       });
+      localAudioBlobs.current.delete(tempAssetId);setPast([]);setFuture([]);skipHistory.current=true;
       setDirty(true);
       setStatus(`Synced ${file.name}`);
     } catch (err) {
       setStatus(`Local ready (cloud sync skipped: ${err instanceof Error ? err.message : "offline"})`);
     } finally {
+      pendingMedia.current.delete(tempAssetId);
       setUploadingInline(false);
     }
   }
@@ -4904,6 +4907,15 @@ export function VideoEditor({
     };
   }, [projectId]);
 
+  async function refreshExportHistory(){
+    try{const r=await fetch("/api/render-jobs?projectId="+encodeURIComponent(projectId)+"&list=1",{cache:"no-store"});const data=await r.json();if(!r.ok)throw Error(data.error);setExportHistory(data.jobs??[]);}
+    catch(error){setStatus("Could not refresh render queue: "+String(error));}
+  }
+  async function cancelExport(id:string){
+    try{const r=await fetch("/api/render-jobs?projectId="+encodeURIComponent(projectId)+"&jobId="+encodeURIComponent(id),{method:"DELETE"});const data=await r.json();if(!r.ok)throw Error(data.error);setExportJob(j=>j?.id===id?{...j,status:"cancelled"}:j);setStatus("Queued render cancelled.");void refreshExportHistory();}
+    catch(error){setStatus(String(error));}
+  }
+
   const exportJobId = exportJob?.id;
   const exportJobStatus = exportJob?.status;
 
@@ -4912,7 +4924,7 @@ export function VideoEditor({
     let active = true;
     const poll = async () => {
       try {
-        const res = await fetch(`/api/render-jobs?projectId=${encodeURIComponent(projectId)}`, {
+        const res = await fetch(`/api/render-jobs?projectId=${encodeURIComponent(projectId)}&jobId=${encodeURIComponent(exportJobId)}`, {
           cache: "no-store"
         });
         const json = await res.json();
@@ -5225,7 +5237,10 @@ export function VideoEditor({
     const q = mediaSearch.trim().toLowerCase();
     return !q || a.name.toLowerCase().includes(q);
   });
-  const activeOverlay = overlays[0] ?? null;
+  const selectedOverlayIndex=Math.min(overlayIndex,Math.max(0,overlays.length-1));
+  const activeOverlay = overlays[selectedOverlayIndex] ?? null;
+  function updateActiveOverlay(patch:Partial<OverlayLayer>){setOverlays(prev=>prev.map((layer,index)=>index===selectedOverlayIndex?{...layer,...patch}:layer));}
+  function deleteActiveOverlay(){setOverlays(prev=>prev.filter((_,index)=>index!==selectedOverlayIndex));setOverlayIndex(Math.max(0,selectedOverlayIndex-1));}
   const activeOverlayAsset = activeOverlay
     ? assets.find(a => a.id === activeOverlay.assetId) ?? null
     : null;
@@ -5234,7 +5249,7 @@ export function VideoEditor({
     sequenceDuration > 0 ? Math.min(100, Math.max(0, (sequenceTime / sequenceDuration) * 100)) : 0;
 
   return (
-    <div className="video-workstation flex h-screen flex-col overflow-hidden bg-[rgba(8,8,12,0.68)] text-[#f5f5f7]">
+    <div className="video-workstation drix-video-production flex h-screen flex-col overflow-hidden bg-[rgba(8,8,12,0.68)] text-[#f5f5f7]">
       {primaryMusicAsset?.url && (
         <audio ref={musicAudioRef} src={primaryMusicAsset.url} preload="auto" />
       )}
@@ -6972,7 +6987,7 @@ export function VideoEditor({
                                     const wasUntrimmed =
                                       c.trimEnd <= c.trimStart ||
                                       c.trimEnd > dur ||
-                                      Math.abs(c.trimEnd - (c.duration || 0)) < 0.15;
+                                      (c.duration>0&&Math.abs(c.trimEnd - c.duration)<0.15);
                                     return {
                                       ...c,
                                       duration: dur,
@@ -6980,9 +6995,7 @@ export function VideoEditor({
                                       trimEnd: wasUntrimmed ? Number(dur.toFixed(2)) : c.trimEnd
                                     };
                                   });
-                                  return magneticMode && deckClip.trackId === "V1"
-                                    ? packTrackSequentially(updated, "V1")
-                                    : updated;
+                                  return updated;
                                 });
                               }
                               const pending = pendingSeekRef.current;
@@ -7298,8 +7311,9 @@ export function VideoEditor({
                       width: `${box.width}%`,
                       height: `${box.height}%`,
                       transform: "translate(-50%, -50%)",
-                      backdropFilter: `blur(${box.strength}px)`,
-                      WebkitBackdropFilter: `blur(${box.strength}px)`,
+                      backgroundColor:box.mode==="solid"?"#000":undefined,
+                      backdropFilter: box.mode==="solid"?"none":`blur(${box.strength}px)`,
+                      WebkitBackdropFilter:box.mode==="solid"?"none": `blur(${box.strength}px)`,
                       backgroundImage:
                         box.mode === "pixelate"
                           ? "repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0 4px, transparent 4px 8px), repeating-linear-gradient(90deg, rgba(0,0,0,0.16) 0 4px, transparent 4px 8px)"
@@ -7524,6 +7538,8 @@ export function VideoEditor({
                 templateOverlays={templateOverlays}
                 activeOverlay={activeOverlay}
                 activeOverlayUrl={activeOverlayAsset?.url ?? null}
+                otherOverlays={overlays.flatMap((layer,index)=>{const url=assets.find(a=>a.id===layer.assetId)?.url;return index!==selectedOverlayIndex&&url?[{layer,url,index}]:[];})}
+                overlayIndex={selectedOverlayIndex}
                 showV2={trackState.v2Visible}
                 selectedItem={selectedCanvasItem}
                 onSelectItem={item => {
@@ -7583,11 +7599,11 @@ export function VideoEditor({
                 }}
                 onUpdateOverlay={patch => {
                   if (!activeOverlay) return;
-                  setOverlays([{ ...activeOverlay, ...patch }]);
+                  updateActiveOverlay(patch);
                   setDirty(true);
                 }}
                 onDeleteOverlay={() => {
-                  setOverlays([]);
+                  deleteActiveOverlay();
                   setSelectedCanvasItem(null);
                   setDirty(true);
                 }}
@@ -9417,13 +9433,11 @@ export function VideoEditor({
                 {activeOverlay ? (
                   <div className="space-y-3 rounded-[2px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="truncate text-[11px] font-medium text-white">
-                        V2 Logo: {activeOverlay.name}
-                      </span>
+                      <select aria-label="Select image layer" value={selectedOverlayIndex} onChange={e=>setOverlayIndex(Number(e.target.value))} className="min-w-0 flex-1 bg-[#17171e] text-[11px] text-white">{overlays.map((layer,i)=><option value={i} key={i}>{layer.name}</option>)}</select>
                       <button
                         type="button"
                         onClick={() => {
-                          setOverlays([]);
+                          deleteActiveOverlay();
                           setDirty(true);
                         }}
                         className="text-[#71717a] hover:text-[#ff453a] cursor-pointer"
@@ -9453,7 +9467,7 @@ export function VideoEditor({
                           max={ctrl.max}
                           value={activeOverlay[ctrl.key]}
                           onChange={e => {
-                            setOverlays([{ ...activeOverlay, [ctrl.key]: Number(e.target.value) }]);
+                            updateActiveOverlay({[ctrl.key]:Number(e.target.value)});
                             setDirty(true);
                           }}
                           className="studio-slider w-full"
@@ -10192,6 +10206,8 @@ export function VideoEditor({
                     {exportingCloud ? "Queueing…" : "Queue cloud MP4 render"}
                   </button>
 
+                  <button className="rounded-full border border-white/15 px-3 py-1.5 text-xs" onClick={()=>void refreshExportHistory()}>Refresh render queue</button>
+                  {exportHistory.map(j=><div key={j.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 p-2 text-xs"><span>{j.status} · {j.progress}%</span>{j.status==="queued"&&<button className="underline" onClick={()=>void cancelExport(j.id)}>Cancel</button>}{j.downloadUrl&&<a className="underline" href={j.downloadUrl} target="_blank" rel="noreferrer">Download</a>}{j.error_message&&<span className="text-rose-200">{j.error_message}</span>}</div>)}
                   {exportJob && (
                     <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
                       <div className="flex items-center justify-between tabular-nums text-[11px]">
@@ -10211,9 +10227,10 @@ export function VideoEditor({
                       <div className="h-1 w-full overflow-hidden rounded-full bg-[rgba(8,8,12,0.68)]">
                         <div
                           className="h-full bg-white/[0.11] transition-all"
-                          style={{ width: `${Math.max(4, exportJob.progress)}%` }}
+                          style={{ width: `${Math.max(0,Math.min(100,exportJob.progress))}%` }}
                         />
                       </div>
+                      {exportJob.status==="queued"&&<button className="rounded-full border border-white/15 px-3 py-1.5 text-xs" onClick={()=>void cancelExport(exportJob.id)}>Cancel queued job</button>}
                       {exportJob.errorMessage && (
                         <p className="text-[11px] text-[#ff453a]">{exportJob.errorMessage}</p>
                       )}
@@ -10242,6 +10259,23 @@ export function VideoEditor({
             )}
             {inspectorTab === "pro" && (
               <div className="space-y-4">
+                <EditorProductionDesk
+                  clips={clips.filter(c=>!c.disabled&&!c.matteColor)} selectedId={selectedId} captions={captions}
+                  time={sequenceTime} duration={sequenceDuration} fps={fps}
+                  localIssues={editorDeliveryIssues(editorDocument,"local",new Set(assets.filter(a=>a.url).map(a=>a.id)))}
+                  cloudIssues={editorDeliveryIssues(editorDocument,"cloud",new Set(assets.filter(a=>a.url).map(a=>a.id)))}
+                  notes={reviewNotes} saveConflict={saveConflict} unsynced={localAudioBlobs.current.size}
+                  onSeek={seekToSequenceTime} onSplitCue={splitCueBoundaries} onRunPilot={runPilot}
+                  onAlign={syncAngles} onApplyAlign={applyAngleSync}
+                  onVision={()=>setStabTrackModal("track")} onStabilize={()=>setStabTrackModal("stabilize")} onSceneScan={()=>void analyzeSelectedScenes()}
+                  onCaptureGrade={captureGrade} onMatchGrade={matchGrade} hasGradeReference={!!gradeReference}
+                  onFusion={()=>setInspectorTab("overlay")} onAddPrivacy={addOpaquePrivacy}
+                  onRetryMedia={retryLocalMedia} onSave={()=>void saveTimeline()} onSnapshot={saveVersionSnapshot} onBackup={handleExportBackupJson}
+                  onLocal={()=>void runLocalBakedExport()} onCloud={()=>void queueCloudExport()}
+                  onNote={text=>setReviewNotes(prev=>[...prev,{id:crypto.randomUUID(),time:Math.round(sequenceTime*fps)/fps,text,author:userId,resolved:false}].slice(-100))}
+                  onResolve={id=>setReviewNotes(prev=>prev.map(n=>n.id===id?{...n,resolved:!n.resolved}:n))}
+                  onProxy={()=>void createReviewProxy()} proxyBusy={proxyBusy} proxyUrl={proxyUrl}
+                />
                 <ProNleToolboxPanel
                   hasSelected={Boolean(selected)}
                   hasClips={clips.length > 0}
@@ -10729,11 +10763,11 @@ export function VideoEditor({
           onExtractWorkRange={handleTimelineExtractWorkRange}
           onUpdateOverlayTiming={(startTime, endTime) => {
             if (!activeOverlay) return;
-            setOverlays([{ ...activeOverlay, startTime, endTime }]);
+            updateActiveOverlay({startTime,endTime});
             setDirty(true);
           }}
           onDeleteOverlay={() => {
-            setOverlays([]);
+            deleteActiveOverlay();
             setDirty(true);
             setStatus("Deleted logo overlay");
           }}

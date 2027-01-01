@@ -98,6 +98,7 @@ export type LocalRenderOptions = {
   a1Muted?: boolean;
   fps: number;
   overlay?: { url: string; layer: OverlayLayer } | null;
+  overlays?:Array<{url:string;layer:OverlayLayer}>;
   textLayers?: TextLayer[];
   canvasShapes?: CanvasShape[];
   stickers?: StickerLayer[];
@@ -108,6 +109,7 @@ export type LocalRenderOptions = {
   timecodeBurnIn?: boolean;
   mosaicBoxes?: MosaicBlurBox[];
   music?: { url: string; volume: number; duckOnSpeech: boolean; muted: boolean } | null;
+  audioTracks?: Array<{url:string;startTime:number;duration:number;volume:number;fadeIn?:number;fadeOut?:number}>;
   captions: CaptionCue[];
   captionStyle: {
     fontSize: number;
@@ -254,6 +256,7 @@ type FrameSurfaceResources = {
   keyCtx: CanvasRenderingContext2D | null;
   grainPattern: CanvasPattern | null;
   logoImg: HTMLImageElement | null;
+  overlayImages?:Array<{image:HTMLImageElement;layer:OverlayLayer}>;
   backdropPhotoImg: HTMLImageElement | null;
   proVfxScratch: ProVfxScratchState;
 };
@@ -653,15 +656,14 @@ function paintCompositedFrame(params: {
     }
   }
 
-  // V2 Transparent PNG Logo Overlay
-  if (logoImg && overlay?.layer) {
+  // All time-bounded image overlays, in layer order.
+  const imageLayers=res.overlayImages??(logoImg&&overlay?.layer?[{image:logoImg,layer:overlay.layer}]:[]);
+  for(const {image,layer} of imageLayers){
+    if(currentSeqSec<layer.startTime||currentSeqSec>=layer.endTime)continue;
     ctx.save();
-    const targetW = (width * (overlay.layer.scale || 16)) / 100;
-    const targetH = (logoImg.naturalHeight / Math.max(1, logoImg.naturalWidth)) * targetW;
-    const lx = (width * (overlay.layer.x ?? 82)) / 100 - targetW / 2;
-    const ly = (height * (overlay.layer.y ?? 12)) / 100 - targetH / 2;
-    ctx.globalAlpha = (overlay.layer.opacity ?? 90) / 100;
-    ctx.drawImage(logoImg, lx, ly, targetW, targetH);
+    const targetW=width*layer.scale/100,targetH=image.naturalHeight/Math.max(1,image.naturalWidth)*targetW;
+    ctx.globalAlpha=Math.max(0,Math.min(1,layer.opacity/100));
+    ctx.drawImage(image,width*layer.x/100-targetW/2,height*layer.y/100-targetH/2,targetW,targetH);
     ctx.restore();
   }
 
@@ -833,8 +835,14 @@ function paintCompositedFrame(params: {
     ctx.beginPath();
     ctx.rect(bx, by, bw, bh);
     ctx.clip();
-    ctx.filter = `blur(${Math.max(6, box.strength)}px)`;
-    ctx.drawImage(res.canvas, 0, 0);
+    if(box.mode==="solid"){ctx.fillStyle="#000";ctx.fillRect(bx,by,bw,bh);}
+    else if(box.mode==="pixelate"){
+      const small=document.createElement("canvas"),block=Math.max(8,box.strength);
+      small.width=Math.max(1,Math.round(bw/block));small.height=Math.max(1,Math.round(bh/block));
+      const sc=small.getContext("2d");if(!sc)throw Error("Privacy pixelation unavailable.");
+      sc.drawImage(res.canvas,bx,by,bw,bh,0,0,small.width,small.height);
+      ctx.imageSmoothingEnabled=false;ctx.drawImage(small,bx,by,bw,bh);ctx.imageSmoothingEnabled=true;
+    }else{ctx.filter=`blur(${Math.max(6,box.strength)}px)`;if(ctx.filter==="none")throw Error("Privacy blur unavailable.");ctx.drawImage(res.canvas,0,0);}
     ctx.restore();
   }
 
@@ -1630,9 +1638,8 @@ async function loadVideoElementSource(videoEl: HTMLVideoElement, url: string): P
       if (settled) return;
       settled = true;
       cleanup();
-      videoEl.dataset.loadedUrl = url;
-      resolve();
-    }, 6000);
+      reject(new Error("Video decode timed out. Export stopped to prevent stale frames."));
+    }, 15000);
 
     videoEl.addEventListener("loadeddata", onReady);
     videoEl.addEventListener("loadedmetadata", onReady);
@@ -1648,22 +1655,13 @@ async function seekVideoExact(videoEl: HTMLVideoElement, targetSec: number): Pro
   if (Math.abs(videoEl.currentTime - clamped) < 0.004 && videoEl.readyState >= 2) {
     return;
   }
-  await new Promise<void>(resolve => {
-    let settled = false;
-    const done = () => {
-      if (settled) return;
-      settled = true;
-      videoEl.removeEventListener("seeked", done);
-      window.clearTimeout(timer);
-      resolve();
-    };
-    const timer = window.setTimeout(done, 420);
-    videoEl.addEventListener("seeked", done);
-    try {
-      videoEl.currentTime = clamped;
-    } catch {
-      done();
-    }
+  await new Promise<void>((resolve,reject) => {
+    const cleanup=()=>{videoEl.removeEventListener("seeked",done);videoEl.removeEventListener("error",fail);window.clearTimeout(timer);};
+    const done=()=>{cleanup();if(videoEl.readyState<2||Math.abs(videoEl.currentTime-clamped)>.15)reject(new Error("Could not decode the requested frame."));else resolve();};
+    const fail=()=>{cleanup();reject(new Error("Video frame seek failed. No partial export was saved."));};
+    const timer=window.setTimeout(fail,8000);
+    videoEl.addEventListener("seeked",done,{once:true});videoEl.addEventListener("error",fail,{once:true});
+    try{videoEl.currentTime=clamped;}catch{fail();}
   });
 }
 
@@ -1676,9 +1674,10 @@ async function renderOfflineStereoAudio(
   totalSeqDuration: number,
   a1Muted: boolean,
   music: LocalRenderOptions["music"],
+  additionalTracks:NonNullable<LocalRenderOptions["audioTracks"]>,
   sampleRate = 48000
 ): Promise<AudioBuffer | null> {
-  if (typeof OfflineAudioContext === "undefined") return null;
+  if (typeof OfflineAudioContext === "undefined") throw Error("Offline audio mixing requires a supported browser.");
   const totalSamples = Math.max(Math.round(sampleRate * 0.1), Math.ceil(totalSeqDuration * sampleRate));
   const offlineCtx = new OfflineAudioContext(2, totalSamples, sampleRate);
   const decodedCache = new Map<string, AudioBuffer | null>();
@@ -1708,7 +1707,7 @@ async function renderOfflineStereoAudio(
     const gainVal = Math.max(0, Math.min(2, c.audio.volume ?? 1));
     if (gainVal <= 0.001) continue;
     const buf = await decodeUrl(c.url);
-    if (!buf) continue;
+    if (!buf) throw Error("Source audio could not be decoded. If the clip has no audio, mute it explicitly before export.");
 
     const src = offlineCtx.createBufferSource();
     src.buffer = buf;
@@ -1716,7 +1715,10 @@ async function renderOfflineStereoAudio(
     src.playbackRate.value = speed;
 
     const gain = offlineCtx.createGain();
-    gain.gain.value = gainVal;
+    const fi=Math.min(item.lenSec/2,Math.max(0,c.audio.fadeIn??0)),fo=Math.min(item.lenSec/2,Math.max(0,c.audio.fadeOut??0));
+    gain.gain.setValueAtTime(fi?0:gainVal,item.startSec);
+    if(fi)gain.gain.linearRampToValueAtTime(gainVal,item.startSec+fi);
+    if(fo){gain.gain.setValueAtTime(gainVal,item.endSec-fo);gain.gain.linearRampToValueAtTime(0,item.endSec);}
     src.connect(gain);
     connectVoiceEffectChain(
       offlineCtx as unknown as AudioContext,
@@ -1736,9 +1738,7 @@ async function renderOfflineStereoAudio(
     try {
       src.start(item.startSec, safeOffset, rawSpan);
       hasAnyAudioSource = true;
-    } catch {
-      // ignore invalid range
-    }
+    } catch { throw Error("Invalid source audio trim. Export stopped."); }
   }
 
   if (music?.url && !music.muted && music.volume > 0.001) {
@@ -1755,6 +1755,17 @@ async function renderOfflineStereoAudio(
     }
   }
 
+  for(const track of additionalTracks){
+    if(track.volume<=0||track.duration<=0)continue;
+    const buffer=await decodeUrl(track.url);if(!buffer)throw Error("An audio track could not be decoded.");
+    const start=Math.max(0,track.startTime),length=Math.min(track.duration,buffer.duration,totalSeqDuration-start);
+    if(length<=0)continue;
+    const source=offlineCtx.createBufferSource(),gain=offlineCtx.createGain();
+    source.buffer=buffer;const level=Math.min(1,Math.max(0,track.volume)),fi=Math.min(length/2,Math.max(0,track.fadeIn??0)),fo=Math.min(length/2,Math.max(0,track.fadeOut??0));
+    gain.gain.setValueAtTime(fi?0:level,start);if(fi)gain.gain.linearRampToValueAtTime(level,start+fi);
+    if(fo){gain.gain.setValueAtTime(level,start+length-fo);gain.gain.linearRampToValueAtTime(0,start+length);}
+    source.connect(gain).connect(offlineCtx.destination);source.start(start,0,length);hasAnyAudioSource=true;
+  }
   if (!hasAnyAudioSource) return null;
   return await offlineCtx.startRendering();
 }
@@ -1772,12 +1783,7 @@ async function renderSequenceWithWebCodecs(
   const qualityTier: ExportQualityTier = options.exportQuality ?? "high";
 
   // Try exact requested resolution (including true 4K UHD & 1440p QHD); gracefully step down ONLY if GPU rejects 4K
-  const resFallbacks: Array<"720p" | "1080p" | "1440p" | "4k"> =
-    resolution === "4k"
-      ? ["4k", "1440p", "1080p"]
-      : resolution === "1440p"
-        ? ["1440p", "1080p"]
-        : [resolution];
+  const resFallbacks=[resolution];
 
   let width = 1920;
   let height = 1080;
@@ -1798,11 +1804,13 @@ async function renderSequenceWithWebCodecs(
   const audioCfg = await selectWebCodecsAudioConfig();
   const projectExpectsAudio =
     (!options.a1Muted && options.clips.some(c => !c.audio.muted && !c.matteColor && Boolean(c.url))) ||
-    Boolean(options.music?.url && !options.music.muted && options.music.volume > 0.001);
+    Boolean(options.music?.url && !options.music.muted && options.music.volume > 0.001) || Boolean(options.audioTracks?.some(t=>t.volume>0));
   // If browser lacks AAC AudioEncoder while clips have audio, fall back cleanly so audio is never lost!
   if (!audioCfg && projectExpectsAudio) return null;
 
-  const { schedule, totalSeqDuration } = buildSchedule(options.clips);
+  const { schedule, totalSeqDuration:videoDuration } = buildSchedule(options.clips);
+  const totalSeqDuration=Math.max(videoDuration,...(options.audioTracks??[]).map(t=>t.startTime+t.duration));
+  if(totalSeqDuration>600)throw Error("Local export is limited to 10 minutes for memory safety. Use the cloud renderer for longer supported projects.");
   const audioSampleRate = audioCfg?.sampleRate || 48000;
 
   options.onProgress(3, "Preparing clean HD MP4 pipeline…");
@@ -1812,7 +1820,10 @@ async function renderSequenceWithWebCodecs(
       ? await loadImage(options.canvasBackdrop.photoUrl)
       : null;
 
+  if(options.overlay&&!logoImg)throw Error("Image overlay failed to load.");
+  if(options.canvasBackdrop?.mode==="photo"&&!backdropPhotoImg)throw Error("Backdrop image failed to load.");
   const res = createFrameResources(width, height, logoImg, backdropPhotoImg);
+  res.overlayImages=await Promise.all((options.overlays??[]).map(async item=>{const image=await loadImage(item.url);if(!image)throw Error("Overlay could not be decoded.");return {image,layer:item.layer};}));
 
   // Step 1: Render pristine glitch-free offline stereo audio mix
   let renderedAudio: AudioBuffer | null = null;
@@ -1823,6 +1834,7 @@ async function renderSequenceWithWebCodecs(
       totalSeqDuration,
       Boolean(options.a1Muted),
       options.music,
+      options.audioTracks??[],
       audioSampleRate
     );
   }
@@ -1936,9 +1948,7 @@ async function renderSequenceWithWebCodecs(
           break;
         }
       }
-      if (!activeEntry && frameIdx === totalVideoFrames - 1 && schedule.length > 0) {
-        activeEntry = schedule[schedule.length - 1];
-      }
+
 
       if (activeEntry && activeEntry.index !== lastClipIndex) {
         // Snapshot previous clip's last frame for smooth transition blending
@@ -1958,6 +1968,7 @@ async function renderSequenceWithWebCodecs(
 
         if (!activeEntry.clip.matteColor && activeEntry.clip.url) {
           await loadVideoElementSource(videoEl, activeEntry.clip.url);
+          if(Number.isFinite(videoEl.duration)&&activeEntry.clip.trimEnd>videoEl.duration+.05)throw Error("A source trim extends beyond the decoded video. Relink or correct the trim.");
         }
       }
 
@@ -2341,14 +2352,7 @@ export async function renderSequenceLocally(
 ): Promise<{ blob: Blob; url: string; ext: string; mimeType: string }> {
   if (!options.clips.length) throw new Error("Add at least one clip before rendering.");
 
-  // 1. Primary path: Offline Deterministic WebCodecs H.264 + AAC-LC -> FastStart .mp4
-  try {
-    const webCodecsResult = await renderSequenceWithWebCodecs(options);
-    if (webCodecsResult) return webCodecsResult;
-  } catch (err) {
-    console.warn("WebCodecs offline export unavailable, switching to compatibility renderer:", err);
-  }
-
-  // 2. Compatibility fallback: Fixed MediaRecorder (legal H.264 Level 4.2 / VP8 + smooth 720p)
-  return await renderSequenceWithMediaRecorderFallback(options);
+  const result=await renderSequenceWithWebCodecs(options);
+  if(result)return result;
+  throw new Error("This browser cannot encode the requested MP4 resolution or audio configuration. Choose a supported resolution or cloud export. No lower-resolution file was silently substituted.");
 }

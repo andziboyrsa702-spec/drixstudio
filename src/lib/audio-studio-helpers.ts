@@ -18,6 +18,10 @@ export type DawTrack = {
   muted: boolean;
   solo: boolean;
   frozen: boolean;
+  color?: string;
+  speaker?: string;
+  inverted?: boolean;
+  thaw?: { key:string; start:number };
   trimStart: number;      // seconds
   trimEnd: number;        // seconds
   offset: number;         // timeline start offset (seconds)
@@ -29,42 +33,17 @@ export type DawTrack = {
   laneKey?: string;
 };
 
-export type AutomationPoint = { time: number; value: number };
+import type { AutomationPoint } from "./audio-timeline";
+export type { AutomationPoint };
+export { valueAtAutomation, scheduleTrackAutomation } from "./audio-timeline";
 export type TrackAutomation = { volume: AutomationPoint[]; pan: AutomationPoint[] };
 export type SidechainSettings = { sourceTrackId: string; amount: number; thresholdDb: number; attackMs: number; releaseMs: number };
 export type ChannelSendSettings = { delay: number; reverb: number; preFader: boolean };
-export type GroupBusSettings = { gain: number; muted: boolean };
+export type GroupBusSettings = { gain: number; muted: boolean; parent?:string };
 export type AuxReturnSettings = { delayTimeSec: number; delayFeedback: number; delayLevel: number; reverbLevel: number };
 export const DEFAULT_AUX_RETURNS: AuxReturnSettings = { delayTimeSec: 0.28, delayFeedback: 0.24, delayLevel: 0.65, reverbLevel: 0.55 };
 export const AUDIO_GROUPS: TrackGroup[] = ["Vocals", "Dialogue", "Music", "SFX"];
 export const DEFAULT_SEND: ChannelSendSettings = { delay: 0, reverb: 0, preFader: false };
-export function valueAtAutomation(points: AutomationPoint[], time: number, fallback: number) {
-  const sorted = [...points].sort((a, b) => a.time - b.time);
-  if (!sorted.length) return fallback;
-  if (time < sorted[0].time) return fallback;
-  if (time === sorted[0].time) return sorted[0].value;
-  for (let i = 1; i < sorted.length; i++) {
-    if (time <= sorted[i].time) {
-      const a = sorted[i - 1], b = sorted[i];
-      const span = Math.max(0.0001, b.time - a.time);
-      const t = Math.max(0, Math.min(1, (time - a.time) / span));
-      return a.value + (b.value - a.value) * t;
-    }
-  }
-  return sorted[sorted.length - 1].value;
-}
-export function scheduleTrackAutomation(param: AudioParam, points: AutomationPoint[], timelineOffset: number, contextStart: number, fallback: number, min: number, max: number) {
-  const now = contextStart;
-  const sorted = [...points].filter(p => Number.isFinite(p.time) && Number.isFinite(p.value)).sort((a, b) => a.time - b.time);
-  const initial = Math.max(min, Math.min(max, valueAtAutomation(sorted, timelineOffset, fallback)));
-  param.cancelScheduledValues(now);
-  param.setValueAtTime(initial, now);
-  for (const point of sorted) {
-    if (point.time <= timelineOffset) continue;
-    const at = contextStart + (point.time - timelineOffset);
-    param.linearRampToValueAtTime(Math.max(min, Math.min(max, point.value)), at);
-  }
-}
 export type ChannelProcessingSettings = {
   eqEnabled: boolean; lowGainDb: number; midGainDb: number; midFreq: number; highGainDb: number;
   compEnabled: boolean; thresholdDb: number; ratio: number; attack: number; release: number; bypass: boolean;
@@ -74,11 +53,11 @@ export const DEFAULT_CHANNEL_PROCESSING: ChannelProcessingSettings = {
   compEnabled: false, thresholdDb: -18, ratio: 3, attack: 0.01, release: 0.15, bypass: false
 };
 export type ChannelInsertNodes = { low: BiquadFilterNode; mid: BiquadFilterNode; high: BiquadFilterNode; compressor: DynamicsCompressorNode };
-export function configureChannelInsertNodes(nodes: ChannelInsertNodes, settings: ChannelProcessingSettings | undefined, now: number) {
+export function configureChannelInsertNodes(nodes: ChannelInsertNodes, settings: ChannelProcessingSettings | undefined, now: number, initial=false) {
   const active = !!settings && !settings.bypass;
   const eqActive = active && !!settings?.eqEnabled;
   const compActive = active && !!settings?.compEnabled;
-  const smooth = (param: AudioParam, value: number) => param.setTargetAtTime(value, now, 0.015);
+  const smooth = (param: AudioParam, value: number) => initial ? param.setValueAtTime(value, now) : param.setTargetAtTime(value, now, 0.015);
   smooth(nodes.low.gain, eqActive ? settings!.lowGainDb : 0);
   smooth(nodes.mid.gain, eqActive ? settings!.midGainDb : 0);
   smooth(nodes.mid.frequency, eqActive ? Math.max(120, Math.min(10000, settings!.midFreq)) : 1000);
@@ -95,7 +74,7 @@ export function connectChannelProcessing(ctx: BaseAudioContext, input: AudioNode
   const compressor = ctx.createDynamicsCompressor(); compressor.knee.value = 6;
   const nodes = { low, mid, high, compressor };
   input.connect(low); low.connect(mid); mid.connect(high); high.connect(compressor);
-  configureChannelInsertNodes(nodes, settings, ctx.currentTime);
+  configureChannelInsertNodes(nodes, settings, ctx.currentTime,true);
   return compressor;
 }
 export type DynamicsSettings = {
@@ -272,4 +251,52 @@ export function computePeaks(buffer: AudioBuffer, bars = 180): number[] {
     out.push(max);
   }
   return out;
+}
+
+// Preserve source-rate WAV samples through editing and local session reload.
+// AudioContext.decodeAudioData normally resamples to the output device rate.
+export function decodeStudioAudio(ctx:AudioContext,bytes:ArrayBuffer) {
+  if(bytes.byteLength>=28) {
+    const view=new DataView(bytes);
+    if(view.getUint32(0)===0x52494646 && view.getUint32(8)===0x57415645) {
+      for(let p=12;p+16<=bytes.byteLength;) {
+        const size=view.getUint32(p+4,true);
+        if(view.getUint32(p)===0x666d7420 && size>=16) {
+          const rate=view.getUint32(p+12,true);
+          if(rate!==ctx.sampleRate && rate>=8000 && rate<=96000)
+            return new OfflineAudioContext(2,1,rate).decodeAudioData(bytes);
+          break;
+        }
+        p+=8+size+(size%2);
+      }
+    }
+  }
+  return ctx.decodeAudioData(bytes);
+}
+
+const delays=new Map<number,Promise<number>>();
+export function compressorDelayFrames(rate:number) {
+  const pending=delays.get(rate);
+  if(pending) return pending;
+  const result=(async()=>{
+    const ctx=new OfflineAudioContext(1,Math.ceil(rate*.05),rate);
+    const source=ctx.createBufferSource();
+    source.buffer=ctx.createBuffer(1,128,rate);
+    source.buffer.getChannelData(0)[0]=.25;
+    const comp=ctx.createDynamicsCompressor();
+    comp.threshold.value=0;comp.ratio.value=1;
+    source.connect(comp).connect(ctx.destination);
+    source.start();
+    const impulse=(await ctx.startRendering()).getChannelData(0);
+    return Math.max(0,impulse.findIndex(v=>Math.abs(v)>.001));
+  })().catch(()=>{delays.delete(rate);return 0;});
+  delays.set(rate,result);
+  return result;
+}
+
+export async function saveFloatSource(buffer:AudioBuffer) {
+  const key=crypto.randomUUID();
+  const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+  await saveLocalAudioBlob(key,new Blob([encodeWavWithFormat(channels,buffer.sampleRate,32)],{type:"audio/wav"}));
+  return key;
 }

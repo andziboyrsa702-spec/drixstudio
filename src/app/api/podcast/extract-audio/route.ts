@@ -56,6 +56,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Media asset not found in this project." }, { status: 404 });
   }
 
+  const ranged = body.startSeconds !== undefined || body.durationSeconds !== undefined;
+  const start = body.startSeconds;
+  const length = body.durationSeconds;
+  if (ranged && (typeof start !== "number" || !Number.isFinite(start) || start < 0 || start >= 7200 ||
+      typeof length !== "number" || !Number.isFinite(length) || length <= 0 || length > 600 || start + length > 7201)) {
+    return NextResponse.json({ error: "Invalid audio extraction range." }, { status: 400 });
+  }
   const { path: ffmpegPath } = resolveFfmpegExecutable();
   const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "drix-pod-audio-"));
 
@@ -67,14 +74,11 @@ export async function POST(request: Request) {
       throw new Error("Could not sign source media URL.");
     }
 
-    const res = await fetch(signed.signedUrl, { signal: AbortSignal.timeout(90_000) });
-    if (!res.ok) throw new Error(`Failed downloading source video (HTTP ${res.status}).`);
-
-    const ext = path.extname(asset.object_path) || ".mp4";
-    const inputPath = path.join(workDir, `source${ext}`);
     const outPath = path.join(workDir, "extracted.mp3");
-    await fs.writeFile(inputPath, Buffer.from(await res.arrayBuffer()));
-
+    // Seek directly on the private, server-signed source. This avoids loading an entire
+    // multi-gigabyte recording into the API process for every transcription segment.
+    const rangeArgs = ranged ? ["-ss", String(start)] : [];
+    const limitArgs = ranged ? ["-t", String(length)] : [];
     // 16 kHz mono 32-48 kbps MP3: ~18 MB per hour, crystal clear for Whisper STT
     await execFileAsync(
       ffmpegPath,
@@ -83,8 +87,11 @@ export async function POST(request: Request) {
         "-hide_banner",
         "-loglevel",
         "error",
+        "-rw_timeout", "60000000",
+        ...rangeArgs,
         "-i",
-        inputPath,
+        signed.signedUrl,
+        ...limitArgs,
         "-vn",
         "-ac",
         "1",

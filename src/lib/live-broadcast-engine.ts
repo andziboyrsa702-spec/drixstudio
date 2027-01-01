@@ -6,7 +6,7 @@ export type BroadcastEncoderPreset =
   | "hd-720p30"
   | "fullhd-1080p30"
   | "fullhd-1080p60"
-  | "qhd-1440p30";
+  | "qhd-1440p30" | "uhd-2160p30";
 
 export type ExternalAudioCategory =
   | "X-AIR / Mixer"
@@ -57,8 +57,8 @@ export type BroadcastEncoderProfile = {
   id: BroadcastEncoderPreset;
   label: string;
   shortLabel: string;
-  width: 426 | 640 | 854 | 1280 | 1920 | 2560;
-  height: 240 | 360 | 480 | 720 | 1080 | 1440;
+  width: 426 | 640 | 854 | 1280 | 1920 | 2560 | 3840;
+  height: 240 | 360 | 480 | 720 | 1080 | 1440 | 2160;
   fps: 24 | 30 | 60;
   videoBitrate: string;
   captureBitrate: number;
@@ -189,7 +189,8 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
     bufferSize: "24000k",
     audioBitrate: "256k",
     keyframeInterval: 1
-  }
+  },
+  "uhd-2160p30": {id:"uhd-2160p30",label:"4K UHD · 2160p30",shortLabel:"2160p",width:3840,height:2160,fps:30,videoBitrate:"24000k",captureBitrate:30_000_000,audioCaptureBitrate:256_000,maxVideoBitrate:"27000k",bufferSize:"48000k",audioBitrate:"256k",keyframeInterval:2}
 };
 
 /**

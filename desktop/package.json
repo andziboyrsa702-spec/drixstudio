@@ -45,6 +45,8 @@
       "splash.html",
       "package.json",
       "audio-engine-bridge.js",
+      "audio-encode.js",
+      "live-output.js",
       "icon.png",
       "icon.ico"
     ],

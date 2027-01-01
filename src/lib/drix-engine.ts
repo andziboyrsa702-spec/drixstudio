@@ -2658,11 +2658,13 @@ export function canDirectDownloadOriginalClip(opts: {
     duration: number;
     speed: number;
     reversed?: boolean;
+    chromaKey?: {enabled?:boolean};
+    keyframes?: {enabled?:boolean};
     transitionIn?: string;
     color?: { preset?: string; exposure?: number; contrast?: number; saturation?: number; temperature?: number };
     effects?: { blur?: number; vignette?: number; grain?: number; glow?: number; chromatic?: number; motion?: string };
     transform?: { scale?: number; x?: number; y?: number; rotation?: number; opacity?: number; flipH?: boolean; flipV?: boolean };
-    audio?: { muted?: boolean; volume?: number; voiceEffect?: string };
+    audio?: { muted?: boolean; volume?: number; voiceEffect?: string;fadeIn?:number;fadeOut?:number };
   };
   captionsCount: number;
   textLayersCount: number;
@@ -2677,7 +2679,7 @@ export function canDirectDownloadOriginalClip(opts: {
 }): boolean {
   if (opts.clipCount !== 1 || !opts.singleClip) return false;
   const c = opts.singleClip;
-  if (!c.url || c.matteColor) return false;
+  if (!c.url || c.matteColor || c.chromaKey?.enabled || c.keyframes?.enabled) return false;
   if (
     opts.captionsCount > 0 ||
     opts.textLayersCount > 0 ||
@@ -2731,7 +2733,7 @@ export function canDirectDownloadOriginalClip(opts: {
   }
   if (
     c.audio &&
-    (c.audio.muted ||
+    (c.audio.muted || (c.audio.fadeIn??0)>0 || (c.audio.fadeOut??0)>0 ||
       Math.abs((c.audio.volume ?? 1) - 1) > 0.05 ||
       (c.audio.voiceEffect && c.audio.voiceEffect !== "none"))
   ) {

@@ -162,7 +162,7 @@ class DrixPcmRecorderProcessor extends AudioWorkletProcessor {
     if (!input || !input[0]) return true;
     const left = new Float32Array(input[0]);
     const right = new Float32Array(input[1] || input[0]);
-    this.port.postMessage({ left, right }, [left.buffer, right.buffer]);
+    this.port.postMessage({ left, right, frame: typeof currentFrame === "number" ? currentFrame : 0 }, [left.buffer, right.buffer]);
     return true;
   }
 }

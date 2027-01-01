@@ -98,6 +98,7 @@ export async function PUT(request: Request) {
     hostSecret?: string;
     hostAction?: "rotate-code" | "approve-device" | "revoke-device";
     deviceId?: string;
+    operatorRole?:"director"|"audio"|"observer"|"full";
     deviceLabel?: string;
     state?: Partial<RemoteStudioSnapshot>;
     action?: string;
@@ -143,7 +144,7 @@ export async function PUT(request: Request) {
         return NextResponse.json({ ok: false, error: "Missing deviceId." }, { status: 400 });
       }
       const decision = body.hostAction === "approve-device" ? "approved" : "revoked";
-      const updated = setRemoteDeviceApproval(roomKey, hostSecret, body.deviceId, decision);
+      const updated = setRemoteDeviceApproval(roomKey, hostSecret, body.deviceId, decision,Date.now(),body.operatorRole??"full");
       if (!updated.ok) {
         return NextResponse.json(updated, { status: 404 });
       }

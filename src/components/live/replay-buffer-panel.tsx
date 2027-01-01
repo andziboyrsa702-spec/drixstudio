@@ -9,7 +9,8 @@ const SEGMENT_SECONDS = 12;
 const MAX_SEGMENTS = 5;
 const MAX_BUFFER_BYTES = 100 * 1024 * 1024;
 
-export function ReplayBufferPanel({ getProgramStream }: { getProgramStream: () => MediaStream }) {
+export function ReplayBufferPanel({ getProgramStream,onTake }: { getProgramStream: () => MediaStream;onTake:(blob:Blob,rate:number)=>void }) {
+  const [speed,setSpeed]=useState(1);
   const [active, setActive] = useState(false);
   const [segments, setSegments] = useState<ReplaySegment[]>([]);
   const [message, setMessage] = useState("Replay buffer is off.");
@@ -152,12 +153,13 @@ export function ReplayBufferPanel({ getProgramStream }: { getProgramStream: () =
       <div className="flex items-center justify-between border-t border-white/[0.08] pt-2 text-[10px] text-[#71717a]">
         <span>{segments.length}/{MAX_SEGMENTS} clips retained</span><span className="font-mono">{(bufferBytes / (1024 * 1024)).toFixed(1)} MB / 100 MB</span>
       </div>
+      <label className="flex gap-2 text-xs items-center">Replay speed <select className="bg-[#15161b] rounded p-1" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[.25,.5,1,2].map(s=><option key={s} value={s}>{s}×</option>)}</select> (video only, live audio continues)</label>
       {segments.length > 0 ? (
         <div className="space-y-1.5">
           {[...segments].reverse().map((segment, index) => (
             <div key={segment.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-2">
               <div className="min-w-0"><div className="text-[11px] font-medium text-[#f5f5f7]">{index === 0 ? "Latest replay" : `Replay ${index + 1}`} · {segment.durationSeconds}s</div><div className="font-mono text-[9.5px] text-[#a1a1aa]">{(segment.blob.size / (1024 * 1024)).toFixed(1)} MB · {new Date(segment.createdAt).toLocaleTimeString()}</div></div>
-              <button type="button" onClick={() => save(segment)} className="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2 text-[10px] font-medium text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"><Download className="h-3 w-3" /> Save</button>
+              <button type="button" onClick={()=>onTake(segment.blob,speed)} className="rounded border border-white/15 px-2 py-1 text-xs">Take</button><button type="button" onClick={() => save(segment)} className="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2 text-[10px] font-medium text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"><Download className="h-3 w-3" /> Save</button>
             </div>
           ))}
         </div>

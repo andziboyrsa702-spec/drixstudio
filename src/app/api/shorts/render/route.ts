@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 import { canUseResolution } from "@/lib/entitlement-access";
-import { COLOR_PRESETS, DEFAULT_CLIP_AUDIO, DEFAULT_COLOR_GRADE } from "@/lib/types";
+import { shortsTimeline } from "@/lib/shorts-render-plan";
+import { normalizeProduction } from "@/lib/shorts-production";
 import { canUserEditProject } from "@/lib/server-project-access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -57,37 +58,13 @@ export async function POST(request: Request) {
 
   const settings = clip.reframe_config && typeof clip.reframe_config === "object"
     ? clip.reframe_config as Record<string, unknown> : {};
-  const presetName = typeof settings.colorPreset === "string" ? settings.colorPreset : "Rec.709 Neutral";
-  const grade = COLOR_PRESETS[presetName] ?? DEFAULT_COLOR_GRADE;
-  const captionStyle = settings.captionStyle && typeof settings.captionStyle === "object"
-    ? settings.captionStyle as Record<string, unknown> : {};
-  const savedCaptions = Array.isArray(clip.caption_segments) ? clip.caption_segments : [];
-  const captions = savedCaptions.length ? savedCaptions : clip.hook_text.trim()
-    ? [{ id: "short-hook", start: 0, end: Math.min(clip.end_seconds - clip.start_seconds, 5), speaker: "", text: clip.hook_text.trim() }]
-    : [];
-  const logoAssetId = typeof settings.logoAssetId === "string" ? settings.logoAssetId : "";
-  const musicAssetId = typeof settings.musicAssetId === "string" ? settings.musicAssetId : "";
-  const linkedIds = [logoAssetId, musicAssetId].filter(Boolean);
-  let linkedAssets: Array<{ id: string; media_type: string }> = [];
-  if (linkedIds.length) {
-    const { data, error } = await supabase
-      .from("media_assets")
-      .select("id, media_type, project_id")
-      .in("id", linkedIds)
-      .eq("project_id", projectId);
-    if (error || (data ?? []).length !== linkedIds.length) {
-      return NextResponse.json({ error: "A selected logo or soundtrack is unavailable in this project." }, { status: 400 });
-    }
-    linkedAssets = data ?? [];
-  }
-  if (logoAssetId && !linkedAssets.some(item => item.id === logoAssetId && item.media_type === "image")) {
-    return NextResponse.json({ error: "The brand logo must be an image asset from this project." }, { status: 400 });
-  }
-  if (musicAssetId && !linkedAssets.some(item => item.id === musicAssetId && item.media_type === "audio")) {
-    return NextResponse.json({ error: "The soundtrack must be an audio asset from this project." }, { status: 400 });
-  }
-
-  const clipDuration = clip.end_seconds - clip.start_seconds;
+  const production=normalizeProduction(settings.production,clip.end_seconds-clip.start_seconds);
+  const ids=[...new Set([clip.source_asset_id,settings.logoAssetId,settings.musicAssetId,settings.dubAssetId,...production.broll.map(b=>b.assetId)].filter((x):x is string=>typeof x==="string"&&UUID.test(x)))];
+  const {data:assets,error:linkedError}=await supabase.from("media_assets").select("id,media_type,duration_ms").eq("project_id",projectId).in("id",ids);
+  if(linkedError)return NextResponse.json({error:"Could not verify clip media."},{status:400});
+  let plan:ReturnType<typeof shortsTimeline>;
+  try{plan=shortsTimeline(clip,assets??[]);}catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Invalid clip plan"},{status:400});}
+  const clipDuration=plan.editedDuration;
   const { entitlements, error: subscriptionError } = await getEffectiveEntitlementsForUser(supabase, project.owner_id);
   if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner render entitlement." }, { status: 500 });
   if (!canUseResolution(entitlements, "1080p")) {
@@ -106,66 +83,15 @@ export async function POST(request: Request) {
   if (reservation.error) return NextResponse.json({ error: "Could not reserve monthly render usage." }, { status: 503 });
   if (!reservation.data) return NextResponse.json({ error: "This Short would exceed your plan's monthly render allowance." }, { status: 429 });
 
-  const overlays = logoAssetId ? [{
-    assetId: logoAssetId,
-    startTime: 0,
-    endTime: clipDuration,
-    x: typeof settings.logoX === "number" ? Math.max(0, Math.min(100, settings.logoX)) : 84,
-    y: typeof settings.logoY === "number" ? Math.max(0, Math.min(100, settings.logoY)) : 12,
-    scale: typeof settings.logoScale === "number" ? Math.max(5, Math.min(40, settings.logoScale)) : 16,
-    opacity: typeof settings.logoOpacity === "number" ? Math.max(5, Math.min(100, settings.logoOpacity)) : 88
-  }] : [];
-  const musicTracks = musicAssetId ? [{
-    assetId: musicAssetId,
-    startTime: 0,
-    duration: clipDuration,
-    trackId: "A2",
-    volume: typeof settings.musicVolume === "number" ? Math.max(0, Math.min(1, settings.musicVolume)) : 0.24,
-    duckOnSpeech: true
-  }] : [];
+  const timeline=plan.timeline;
 
-  const timeline = [{
-    assetId: clip.source_asset_id,
-    trackId: "V1",
-    startTime: 0,
-    trimStart: clip.start_seconds,
-    trimEnd: clip.end_seconds,
-    speed: typeof settings.speed === "number" ? Math.max(0.5, Math.min(2, settings.speed)) : 1,
-    transitionIn: "none",
-    transform: {
-      scale: typeof settings.zoom === "number" ? Math.max(100, Math.min(250, settings.zoom)) : 120,
-      x: typeof settings.panX === "number" ? Math.max(-50, Math.min(50, settings.panX)) : 0,
-      y: 0,
-      rotation: 0,
-      opacity: 100,
-      flipH: false
-    },
-    chromaKey: { enabled: false },
-    color: { ...DEFAULT_COLOR_GRADE, ...grade },
-    audio: { ...DEFAULT_CLIP_AUDIO },
-    sequenceMeta: {
-      aspectRatio: clip.aspect_ratio,
-      fps: 30,
-      resolution: "1080p",
-      captions,
-      captionStyle: {
-        fontSize: typeof captionStyle.fontSize === "number" ? Math.max(14, Math.min(48, captionStyle.fontSize)) : 22,
-        position: captionStyle.position === "top" || captionStyle.position === "center" || captionStyle.position === "bottom" ? captionStyle.position : "bottom",
-        background: captionStyle.background !== false,
-        uppercase: captionStyle.uppercase === true
-      },
-      overlays,
-      musicTracks,
-      trackStates: { v1Visible: true, v2Visible: true, a1Muted: false, a2Muted: false, a3Muted: false }
-    }
-  }];
-
-  const { data: job, error: jobError } = await supabase
+  const { data: job, error: jobError } = await admin
     .from("render_jobs")
     .insert({
       project_id: projectId,
       created_by: user.id,
       input_timeline: timeline,
+      job_type: "short",
       usage_reservation_id: reservation.data
     })
     .select("id, status, created_at")
@@ -220,4 +146,20 @@ export async function GET(request: Request) {
       finishedAt: job.finished_at
     }
   }, { headers: { "Cache-Control": "no-store" } });
+}
+
+// Cancel only queued jobs, never steal a running worker's lease.
+export async function DELETE(request:Request){
+ const supabase=await createClient();const {data:{user}}=await supabase.auth.getUser();
+ if(!user)return NextResponse.json({error:"Sign in required."},{status:401});
+ const jobId=new URL(request.url).searchParams.get("jobId")??"";
+ if(!UUID.test(jobId))return NextResponse.json({error:"Invalid job ID."},{status:400});
+ const {data:job}=await supabase.from("render_jobs").select("id,project_id,status,usage_reservation_id").eq("id",jobId).maybeSingle();
+ if(!job||!(await canUserEditProject(supabase,user.id,job.project_id)))return NextResponse.json({error:"Job not found or access denied."},{status:404});
+ if(job.status!=="queued")return NextResponse.json({error:"Only queued jobs may be cancelled."},{status:409});
+ let admin:ReturnType<typeof createAdminClient>;try{admin=createAdminClient();}catch{return NextResponse.json({error:"Queue management is unavailable."},{status:503});}
+ const {data:cancelled,error}=await admin.from("render_jobs").update({status:"cancelled",finished_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",jobId).eq("status","queued").select("id").maybeSingle();
+ if(error||!cancelled)return NextResponse.json({error:"Job changed before cancellation."},{status:409});
+ if(job.usage_reservation_id){const {error:refundError}=await admin.from("usage_records").delete().eq("id",job.usage_reservation_id);if(refundError)return NextResponse.json({cancelled:true,warning:"Cancelled; usage refund requires reconciliation."});}
+ return NextResponse.json({cancelled:true});
 }
