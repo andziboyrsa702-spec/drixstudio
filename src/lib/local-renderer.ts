@@ -1,3 +1,5 @@
+import {mappedSourceProgress} from "./editor-transport";
+import {createRenderScheduleCursor,throwIfRenderCancelled} from "./editor-render-schedule";
 import {
   buildVideoFilterCss,
   evaluateSpeedCurve,
@@ -63,6 +65,7 @@ import {
 export type RenderableClip = {
   url: string;
   trackId?: "V1"|"V2"|"V3";
+  visible?:boolean;
   startTime?: number;
   trimStart: number;
   trimEnd: number;
@@ -125,6 +128,7 @@ export type LocalRenderOptions = {
     syncOffsetMs?: number;
     wordMotionOverride?: string;
   };
+  signal?:AbortSignal;
   onProgress: (pct: number, label: string) => void;
 };
 
@@ -1621,7 +1625,8 @@ async function selectWebCodecsAudioConfig(): Promise<AudioEncoderConfig | null> 
   return null;
 }
 
-async function loadVideoElementSource(videoEl: HTMLVideoElement, url: string): Promise<void> {
+async function loadVideoElementSource(videoEl: HTMLVideoElement, url: string,signal?:AbortSignal): Promise<void> {
+  throwIfRenderCancelled(signal);
   if (videoEl.dataset.loadedUrl === url && videoEl.readyState >= 1) return;
   await new Promise<void>((resolve, reject) => {
     let settled = false;
@@ -1629,6 +1634,7 @@ async function loadVideoElementSource(videoEl: HTMLVideoElement, url: string): P
       videoEl.removeEventListener("loadeddata", onReady);
       videoEl.removeEventListener("loadedmetadata", onReady);
       videoEl.removeEventListener("error", onErr);
+      signal?.removeEventListener("abort",onAbort);
       window.clearTimeout(timer);
     };
     const onReady = () => {
@@ -1644,6 +1650,7 @@ async function loadVideoElementSource(videoEl: HTMLVideoElement, url: string): P
       cleanup();
       reject(new Error("Could not load clip for video export."));
     };
+    const onAbort=()=>{if(settled)return;settled=true;cleanup();reject(new DOMException("Export cancelled.","AbortError"));};
     const timer = window.setTimeout(() => {
       if (settled) return;
       settled = true;
@@ -1654,22 +1661,26 @@ async function loadVideoElementSource(videoEl: HTMLVideoElement, url: string): P
     videoEl.addEventListener("loadeddata", onReady);
     videoEl.addEventListener("loadedmetadata", onReady);
     videoEl.addEventListener("error", onErr);
+    signal?.addEventListener("abort",onAbort,{once:true});
     videoEl.src = url;
     videoEl.load();
   });
 }
 
-async function seekVideoExact(videoEl: HTMLVideoElement, targetSec: number): Promise<void> {
+async function seekVideoExact(videoEl: HTMLVideoElement, targetSec: number,signal?:AbortSignal): Promise<void> {
+  throwIfRenderCancelled(signal);
   const maxDur = Number.isFinite(videoEl.duration) && videoEl.duration > 0 ? Math.max(0, videoEl.duration - 0.015) : targetSec;
   const clamped = Math.max(0, Math.min(targetSec, maxDur));
   if (Math.abs(videoEl.currentTime - clamped) < 0.004 && videoEl.readyState >= 2) {
     return;
   }
   await new Promise<void>((resolve,reject) => {
-    const cleanup=()=>{videoEl.removeEventListener("seeked",done);videoEl.removeEventListener("error",fail);window.clearTimeout(timer);};
-    const done=()=>{cleanup();if(videoEl.readyState<2||Math.abs(videoEl.currentTime-clamped)>.15)reject(new Error("Could not decode the requested frame."));else resolve();};
+    const cleanup=()=>{videoEl.removeEventListener("seeked",done);videoEl.removeEventListener("error",fail);signal?.removeEventListener("abort",abort);window.clearTimeout(timer);};
+    const done=()=>{cleanup();if(videoEl.readyState<2||Math.abs(videoEl.currentTime-clamped)>.025)reject(new Error("Could not decode the requested frame."));else resolve();};
     const fail=()=>{cleanup();reject(new Error("Video frame seek failed. No partial export was saved."));};
+    const abort=()=>{cleanup();reject(new DOMException("Export cancelled.","AbortError"));};
     const timer=window.setTimeout(fail,8000);
+    signal?.addEventListener("abort",abort,{once:true});
     videoEl.addEventListener("seeked",done,{once:true});videoEl.addEventListener("error",fail,{once:true});
     try{videoEl.currentTime=clamped;}catch{fail();}
   });
@@ -1685,33 +1696,49 @@ async function renderOfflineStereoAudio(
   a1Muted: boolean,
   music: LocalRenderOptions["music"],
   additionalTracks:NonNullable<LocalRenderOptions["audioTracks"]>,
-  sampleRate = 48000
+  sampleRate = 48000, signal?:AbortSignal
 ): Promise<AudioBuffer | null> {
   if (typeof OfflineAudioContext === "undefined") throw Error("Offline audio mixing requires a supported browser.");
   const totalSamples = Math.max(Math.round(sampleRate * 0.1), Math.ceil(totalSeqDuration * sampleRate));
   const offlineCtx = new OfflineAudioContext(2, totalSamples, sampleRate);
   const decodedCache = new Map<string, AudioBuffer | null>();
+  let decodedBytes=0;
+  const maxDecodedBytes=512*1024*1024;
   let hasAnyAudioSource = false;
 
   const decodeUrl = async (url: string): Promise<AudioBuffer | null> => {
     if (decodedCache.has(url)) return decodedCache.get(url) ?? null;
     try {
-      const resp = await fetch(url);
+      throwIfRenderCancelled(signal);
+      const resp = await fetch(url,{signal});
       if (!resp.ok) {
         decodedCache.set(url, null);
         return null;
       }
-      const arr = await resp.arrayBuffer();
-      const buf = await offlineCtx.decodeAudioData(arr.slice(0));
+      const maxSourceBytes=256*1024*1024;
+      const len=Number(resp.headers.get("content-length")||0);
+      if(len>maxSourceBytes||!resp.body){await resp.body?.cancel();throw Error("Browser audio source exceeds the 256 MiB download limit. Use cloud export.");}
+      const chunks:Uint8Array<ArrayBuffer>[]=[];let size=0;
+      const reader=resp.body.getReader();
+      try{while(true){throwIfRenderCancelled(signal);const result=await reader.read();if(result.done)break;size+=result.value.byteLength;if(size>maxSourceBytes){await reader.cancel();throw Error("Browser audio source exceeds the 256 MiB download limit. Use cloud export.");}chunks.push(new Uint8Array(result.value));}}
+      finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+      const arr=new Uint8Array(size);let cursor=0;for(const chunk of chunks){arr.set(chunk,cursor);cursor+=chunk.length;}
+      const buf = await offlineCtx.decodeAudioData(arr.buffer);
+      throwIfRenderCancelled(signal);
+      decodedBytes+=buf.length*buf.numberOfChannels*4;
+      if(decodedBytes>maxDecodedBytes)throw Error("Browser decoded audio memory budget exceeded. Use cloud export.");
       decodedCache.set(url, buf);
       return buf;
-    } catch {
+    } catch(error) {
+      throwIfRenderCancelled(signal);
+      if(error instanceof Error&&/limit|budget/.test(error.message))throw error;
       decodedCache.set(url, null);
       return null;
     }
   };
 
   for (const item of schedule) {
+    throwIfRenderCancelled(signal);
     const c = item.clip;
     if (a1Muted || c.audio.muted || !c.url || c.matteColor) continue;
     const gainVal = Math.max(0, Math.min(2, c.audio.volume ?? 1));
@@ -1729,11 +1756,15 @@ async function renderOfflineStereoAudio(
     gain.gain.setValueAtTime(fi?0:gainVal,item.startSec);
     if(fi)gain.gain.linearRampToValueAtTime(gainVal,item.startSec+fi);
     if(fo){gain.gain.setValueAtTime(gainVal,item.endSec-fo);gain.gain.linearRampToValueAtTime(0,item.endSec);}
-    src.connect(gain);
+    const frequencies=[80,250,1000,4000,10000],types:BiquadFilterType[]=["lowshelf","peaking","peaking","peaking","highshelf"];
+    const values=[c.audio.eq5?.sub80,c.audio.eq5?.warm250,c.audio.eq5?.mid1k,c.audio.eq5?.pres4k,c.audio.eq5?.air10k];
+    let node:AudioNode=src;
+    frequencies.forEach((frequency,index)=>{const eq=offlineCtx.createBiquadFilter();eq.type=types[index];eq.frequency.value=frequency;eq.Q.value=1.1;eq.gain.value=values[index]??0;node.connect(eq);node=eq;});
+    const pan=offlineCtx.createStereoPanner();pan.pan.value=Math.max(-1,Math.min(1,c.audio.pan??0));pan.connect(gain).connect(offlineCtx.destination);
     connectVoiceEffectChain(
       offlineCtx as unknown as AudioContext,
-      gain,
-      offlineCtx.destination,
+      node,
+      pan,
       c.audio.voiceEffect,
       Boolean(c.audio.reduceNoise),
       {
@@ -1785,20 +1816,18 @@ async function renderOfflineStereoAudio(
  * muxed into a FastStart ISO-BMFF `.mp4` file.
  * Eliminates 100% of audio scratching, dropped frames, slow-motion drift, and unplayable MP4s.
  */
-async function decodeScheduledLayers(entries:ScheduledClip[],t:number,decoderFor:(track:string)=>HTMLVideoElement){
+async function decodeScheduledLayers(entries:ScheduledClip[],t:number,decoderFor:(track:string)=>HTMLVideoElement,signal?:AbortSignal){
   if(new Set(entries.map(e=>e.clip.trackId??"V1")).size!==entries.length)throw Error("Overlapping clips on the same video track are unsupported.");
   return Promise.all(entries.map(async entry=>{
         const c=entry.clip,el=decoderFor(c.trackId??"V1"),elapsedInClip=Math.max(0,t-entry.startSec);
         if(!c.matteColor){
           if(!c.url)throw Error("Missing compositor source.");
-          await loadVideoElementSource(el,c.url);
+          await loadVideoElementSource(el,c.url,signal);
           if(Number.isFinite(el.duration)&&c.trimEnd>el.duration+.05)throw Error("Source trim extends beyond decoded video.");
-          const speed=Math.max(.25,Math.min(4,c.speed||1));
           const elapsed=applyPosterizeTime(elapsedInClip,c.proVfx?.posterizeFps);
-          const progress=Math.max(0,Math.min(1,elapsed/Math.max(.01,entry.lenSec)));
-          const curve=c.speedCurve&&c.speedCurve!=="normal"?(1+evaluateSpeedCurve(c.speedCurve,progress))*.5:1;
-          const source=c.reversed?c.trimEnd-elapsed*speed*curve:c.trimStart+elapsed*speed*curve;
-          await seekVideoExact(el,Math.max(c.trimStart,Math.min(c.trimEnd,source)));
+          const fraction=mappedSourceProgress(c.speedCurve,elapsed/Math.max(.01,entry.lenSec));
+          const source=c.reversed?c.trimEnd-(c.trimEnd-c.trimStart)*fraction:c.trimStart+(c.trimEnd-c.trimStart)*fraction;
+          await seekVideoExact(el,Math.max(c.trimStart,Math.min(c.trimEnd,source)),signal);
         }
         return {clip:c,videoEl:el,elapsedInClip,clipOutLen:entry.lenSec};
   }));
@@ -1821,7 +1850,7 @@ export async function renderEditorFrame(options:LocalRenderOptions,time:number):
  const videos=new Map<string,HTMLVideoElement>();
  const decoderFor=(track:string)=>{let el=videos.get(track);if(!el){el=document.createElement("video");el.crossOrigin="anonymous";el.muted=true;el.playsInline=true;el.preload="auto";videos.set(track,el);}return el;};
  try{
- const entries=schedule.filter(e=>t>=e.startSec-1e-6&&t<e.endSec-1e-6).sort((a,b)=>(a.clip.trackId??"V1").localeCompare(b.clip.trackId??"V1")||a.index-b.index);
+ const entries=schedule.filter(e=>e.clip.visible!==false&&t>=e.startSec-1e-6&&t<e.endSec-1e-6).sort((a,b)=>(a.clip.trackId??"V1").localeCompare(b.clip.trackId??"V1")||a.index-b.index);
  const layers=await decodeScheduledLayers(entries,t,decoderFor),top=layers.at(-1);
  paintCompositedFrame({res,width,height,fps,options,activeClip:top?.clip??null,inGapOrMatte:!top,videoEl:top?.videoEl??decoderFor("empty"),currentSeqSec:t,elapsedInClip:top?.elapsedInClip??0,clipOutLen:top?.clipOutLen??1,transitionCanvas:null,layers});
  return await new Promise<Blob>((resolve,reject)=>res.canvas.toBlob(blob=>blob?resolve(blob):reject(Error("Frame image could not be encoded.")),"image/png"));
@@ -1888,10 +1917,11 @@ async function renderSequenceWithWebCodecs(
       Boolean(options.a1Muted),
       options.music,
       options.audioTracks??[],
-      audioSampleRate
+      audioSampleRate,options.signal
     );
   }
 
+  throwIfRenderCancelled(options.signal);
   const muxer = new Mp4Muxer({
     video: { width, height, fps },
     audio:
@@ -1918,6 +1948,7 @@ async function renderSequenceWithWebCodecs(
       encodeError = err instanceof Error ? err : new Error(String(err));
     }
   });
+  try{
   videoEncoder.configure(videoCfg);
 
   if (audioCfg && renderedAudio) {
@@ -1945,7 +1976,8 @@ async function renderSequenceWithWebCodecs(
       const totalFrames = renderedAudio.length;
       const chunkSize = 1024;
       for (let offset = 0; offset < totalFrames; offset += chunkSize) {
-        if (encodeError) break;
+        throwIfRenderCancelled(options.signal);
+        if (encodeError) throw encodeError;
         const frames = Math.min(chunkSize, totalFrames - offset);
         const planar = new Float32Array(frames * 2);
         for (let i = 0; i < frames; i++) {
@@ -1960,13 +1992,16 @@ async function renderSequenceWithWebCodecs(
           timestamp: Math.round((offset / audioSampleRate) * 1_000_000),
           data: planar
         });
-        audioEncoder.encode(audioData);
-        audioData.close();
-        if (audioEncoder.encodeQueueSize > 32) {
+        try{audioEncoder.encode(audioData);}finally{audioData.close();}
+        while (audioEncoder.encodeQueueSize > 32) {
+          throwIfRenderCancelled(options.signal);if(encodeError)throw encodeError;
           await new Promise(r => window.setTimeout(r, 4));
         }
+        if(offset%(1024*32)===0)await new Promise(r=>window.setTimeout(r,0));
       }
+      throwIfRenderCancelled(options.signal);
       await audioEncoder.flush();
+      throwIfRenderCancelled(options.signal);
     } finally {
       try {
         if (audioEncoder.state !== "closed") audioEncoder.close();
@@ -1989,17 +2024,18 @@ async function renderSequenceWithWebCodecs(
   let lastClipIndex = -1;
   let lastProgressEmit = 0;
   const layerVideos=new Map<string,HTMLVideoElement>();
+  const entriesAt=createRenderScheduleCursor(schedule.filter(e=>e.clip.visible!==false));
   function decoderFor(track:string){
     let el=layerVideos.get(track);if(!el){el=document.createElement("video");el.crossOrigin="anonymous";el.muted=true;el.playsInline=true;el.preload="auto";layerVideos.set(track,el);}return el;
   }
 
   try {
     for (let frameIdx = 0; frameIdx < totalVideoFrames; frameIdx++) {
+      throwIfRenderCancelled(options.signal);
       if (encodeError) throw encodeError;
       const t = frameIdx / fps;
 
-      const entries=schedule.filter(e=>t>=e.startSec-1e-6&&t<e.endSec-1e-6)
-        .sort((a,b)=>(a.clip.trackId??"V1").localeCompare(b.clip.trackId??"V1")||a.index-b.index);
+      const entries=entriesAt(t);
       const activeEntry=entries.at(-1)??null;
       if(activeEntry&&activeEntry.index!==lastClipIndex){
         if(lastClipIndex>=0&&activeEntry.clip.transitionIn!=="none"&&entries.length===1){
@@ -2009,22 +2045,21 @@ async function renderSequenceWithWebCodecs(
         lastClipIndex=activeEntry.index;
       }
       if(!activeEntry){lastClipIndex=-1;transitionCanvas=null;}
-      const layers=await decodeScheduledLayers(entries,t,decoderFor);
+      const layers=await decodeScheduledLayers(entries,t,decoderFor,options.signal);
       const top=layers.at(-1);
       paintCompositedFrame({res,width,height,fps,options,activeClip:top?.clip??null,inGapOrMatte:!top,videoEl:top?.videoEl??videoEl,currentSeqSec:t,elapsedInClip:top?.elapsedInClip??0,clipOutLen:top?.clipOutLen??1,transitionCanvas,layers});
 
       while (videoEncoder.encodeQueueSize > 6) {
+        throwIfRenderCancelled(options.signal);if(encodeError)throw encodeError;
         await new Promise(r => window.setTimeout(r, 8));
       }
 
+      throwIfRenderCancelled(options.signal);
       const frame = new VideoFrame(res.canvas, {
         timestamp: Math.round(t * 1_000_000),
         duration: Math.round(1_000_000 / fps)
       });
-      videoEncoder.encode(frame, {
-        keyFrame: frameIdx === 0 || frameIdx % keyFrameInterval === 0
-      });
-      frame.close();
+      try{videoEncoder.encode(frame, {keyFrame:frameIdx===0||frameIdx%keyFrameInterval===0});}finally{frame.close();}
 
       const now = performance.now();
       if (now - lastProgressEmit >= 90 || frameIdx === totalVideoFrames - 1) {
@@ -2037,7 +2072,9 @@ async function renderSequenceWithWebCodecs(
     }
 
     options.onProgress(97, "Finalizing MP4 container…");
+    throwIfRenderCancelled(options.signal);
     await videoEncoder.flush();
+    throwIfRenderCancelled(options.signal);
     videoEncoder.close();
 
     if (encodeError) throw encodeError;
@@ -2056,12 +2093,8 @@ async function renderSequenceWithWebCodecs(
     } catch {
       // ignore
     }
-    try {
-      if (videoEncoder.state !== "closed") videoEncoder.close();
-    } catch {
-      // ignore
-    }
   }
+  }finally{try{if(videoEncoder.state!=="closed")videoEncoder.close();}catch{/* already closed */}}
 }
 
 /**

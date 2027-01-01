@@ -22,8 +22,7 @@ export function editorDeliveryIssues(timeline:unknown,engine:"local"|"cloud",ava
  if(tracks.a1Solo||tracks.a2Solo||tracks.a3Solo)add("Audio solo state is not supported in delivery. Clear solo or mute the unwanted tracks.");
  if(meta.masterMuted)add("Master monitor mute is active. Use track mutes to set export audio.");
  if(engine==="local"){
-   if(clips.some(c=>!visible(c)))add("Local export cannot preserve hidden video layers and their audio. Use a supported cloud export or explicitly disable the clip.");
-   const sorted=[...clips].sort((a,b)=>number(a.startTime)-number(b.startTime));
+   const sorted=clips.filter(visible).sort((a,b)=>number(a.startTime)-number(b.startTime));
    const end=(c:R)=>number(c.startTime)+(number(c.trimEnd)-number(c.trimStart))/Math.max(.01,number(c.speed,1));
    for(let i=0;i<sorted.length;i++)for(let j=i+1;j<sorted.length&&number(sorted[j].startTime)<end(sorted[i])-.000001;j++){
      const a=sorted[i],b=sorted[j];
@@ -55,7 +54,7 @@ export function editorDeliveryIssues(timeline:unknown,engine:"local"|"cloud",ava
    if(engine==="local"){
      if(named(c.speedCurve)&&!a.muted)add("Variable-speed video with source audio is not supported by the offline audio mixer. Mute the source or use constant speed.");
      if(c.trackId!=="V2"&&c.trackId!=="V3"&&!a.muted&&!tracks.a1Muted&&Math.abs(number(c.speed,1)-1)>.001&&a.keepPitch!==false)add("Local export cannot preserve pitch during speed changes. Disable keep-pitch or mute the source.");
-     if(nonzero(a.pan)||a.normalizeLoudness||nonzero(a.pitchSemitones)||a.eq5&&Object.values(rec(a.eq5)).some(nonzero))add("Local export does not reproduce all selected source audio processing (pan, loudness, pitch or EQ).");
+     if(a.normalizeLoudness||nonzero(a.pitchSemitones))add("Local export does not reproduce selected loudness normalization or manual pitch shifting.");
    } else {
      if(c.matteColor||!uuid.test(String(c.assetId)))add("Cloud export requires uploaded source video; local media and generated colour cards are unsupported.");
      if(c.reversed||named(c.speedCurve)||named(c.transitionIn)||named(anim.in)||named(anim.out)||named(anim.combo))add("Cloud export cannot reproduce reverse, speed curves, transitions or clip animations.");

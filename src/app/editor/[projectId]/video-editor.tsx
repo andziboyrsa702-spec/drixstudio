@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import {activeVideoLayers,frameTime,clipAtTime, nearbyDeck, sourceTimeAt, timelinePanelHeight, transportLoopBounds} from "@/lib/editor-transport";
+import {planProxyBatch,intersectsRange,removeAngleInterval} from "@/lib/editor-edit-operations";
+import {encodeRecovery,decodeRecovery,recoveryKey,recoveryPreference,type EditorRecoveryDraft} from "@/lib/editor-recovery";
+import {normalizedCurveRate,timelineTimeAtSource,activeVideoLayers,frameTime,clipAtTime, nearbyDeck, sourceTimeAt, timelinePanelHeight, transportLoopBounds} from "@/lib/editor-transport";
 import {editorDeliveryIssues,EMPTY_EDITOR_DOCUMENT} from "@/lib/editor-delivery-safety";
 import {audioEnvelope,estimateAngleOffset,suggestGradeMatch,type PilotAction} from "@/lib/editor-production";
 import {EditorProductionDesk} from "@/components/editor-production-desk";
@@ -179,7 +181,6 @@ import {
   DEFAULT_COLOR_GRADE,
   DEFAULT_KEYFRAMES,
   DEFAULT_TRANSFORM,
-  evaluateSpeedCurve,
   type AspectRatio,
   type AudioTrackClip,
   type CanvasBackdrop,
@@ -452,6 +453,10 @@ export function VideoEditor({
   const [saveConflict,setSaveConflict]=useState(false);
   const [gradeReference,setGradeReference]=useState<{meanLuma:number;contrast:number}|null>(null);
   const [proxyBusy,setProxyBusy]=useState(false),[useProxies,setUseProxies]=useState(false);
+  const proxyBatchRef=useRef(false);
+  const [proxyBatchProgress,setProxyBatchProgress]=useState("");
+  const [recoveryEnabled,setRecoveryEnabled]=useState(false),[recoveryDraft,setRecoveryDraft]=useState<EditorRecoveryDraft|null>(null),[recoveryStatus,setRecoveryStatus]=useState("");
+  const recoveryPending=useRef(false),recoveryWrite=useRef<string|null>(null);
   const [proxyEntries,setProxyEntries]=useState<Record<string,{jobId:string;status:string;progress:number;url:string|null;error:string|null;receivedAt:number}>>({});
   const [proxyError,setProxyError]=useState("");
   const proxyUrlFor=(assetId:string,original:string)=>useProxies?proxyEntries[assetId]?.url||original:original;
@@ -689,11 +694,15 @@ export function VideoEditor({
 
   // Instant Local Baked Render state
   const [localRendering, setLocalRendering] = useState(false);
+  const localRenderController=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{localRenderController.current?.abort();proxyBatchRef.current=false;},[]);
   const [localProgress, setLocalProgress] = useState(0);
   const [localLabel, setLocalLabel] = useState("");
   const [localResult, setLocalResult] = useState<{ url: string; ext: string; size: number } | null>(
     null
   );
+
+  useEffect(()=>()=>{if(localResult?.url)URL.revokeObjectURL(localResult.url);},[localResult]);
 
   // Auto-Cut Silence Engine state
   const [silenceThresholdDb, setSilenceThresholdDb] = useState(-34);
@@ -812,6 +821,32 @@ export function VideoEditor({
       localBlobUrls[assetId] || getCachedLocalMediaUrl(assetId) || fallbackUrl,
     [localBlobUrls]
   );
+
+  const mediaRenewing=useRef(false);
+  const lastMediaRenewal=useRef(Date.now());
+  async function renewMediaLinks(){
+    if(playingRef.current||mediaRenewing.current)return;
+    mediaRenewing.current=true;
+    try{
+      const res=await fetch("/api/editor/media?projectId="+encodeURIComponent(projectId),{cache:"no-store"});
+      const data=await res.json();if(!res.ok)throw Error(data.error??"Media links unavailable.");
+      if(playingRef.current)return;
+      const urls=new Map<string,string>((data.entries??[]).filter((e:{url:string|null})=>!!e.url).map((e:{assetId:string;url:string})=>[e.assetId,e.url]));
+      if(!urls.size)return;
+      setAssets(prev=>prev.map(a=>a.url?.startsWith("blob:")||!urls.has(a.id)?a:{...a,url:urls.get(a.id)!}));
+      setClips(prev=>prev.map(c=>c.url?.startsWith("blob:")||!urls.has(c.assetId)?c:{...c,url:urls.get(c.assetId)!}));
+      lastMediaRenewal.current=Date.now();setStatus("Project source links refreshed; original timeline unchanged.");
+    }catch(error){setStatus("Media link refresh failed: "+String(error));}finally{mediaRenewing.current=false;}
+  }
+  useEffect(()=>{
+    const timer=window.setInterval(()=>{if(!playingRef.current)void renewMediaLinks();},30*60*1000);
+    return()=>window.clearInterval(timer);
+    // renewal is project-scoped and never runs while playback is active
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[projectId]);
+  useEffect(()=>{if(!playing&&Date.now()-lastMediaRenewal.current>25*60*1000)void renewMediaLinks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[playing,projectId]);
 
   // Only the current clip and its adjacent cuts are mounted. Inactive clips request metadata,
   // not full streams. Keep the program monitor independent of background analysis.
@@ -1028,7 +1063,7 @@ export function VideoEditor({
           next=active.startTime+getClipSequenceLength(active);
         }else if(video&&!video.paused&&!video.seeking&&video.readyState>=2){
           const end=active.startTime+getClipSequenceLength(active);
-          const derived=active.startTime+Math.max(0,(video.currentTime-active.trimStart)/Math.max(.1,active.speed||1));
+          const derived=timelineTimeAtSource(active,video.currentTime);
           next=Math.min(end,Math.max(t,derived));
           if(active.trimEnd>active.trimStart&&video.currentTime>=active.trimEnd-.005)next=end;
           if(now-lastUiSyncRef.current>=33)setClipTime(video.currentTime);
@@ -1079,7 +1114,7 @@ export function VideoEditor({
       if (layerVideo.muted !== shouldMute) layerVideo.muted = shouldMute;
       const targetVol = Math.min(1, Math.max(0, clip.audio.volume));
       if (Math.abs(layerVideo.volume - targetVol) > 0.01) layerVideo.volume = targetVol;
-      const targetRate = Math.min(4, Math.max(0.25, playbackRate * (clip.speed || 1)));
+      const targetRate = Math.min(4, Math.max(0.25, playbackRate * (clip.speed || 1)*normalizedCurveRate(clip.speedCurve,(sequenceTime-clip.startTime)/getClipSequenceLength(clip))));
       if (Math.abs(layerVideo.playbackRate - targetRate) > 0.01) layerVideo.playbackRate = targetRate;
       const syncLayer = () => {
         if (!layerVideo.isConnected) return;
@@ -1238,7 +1273,7 @@ export function VideoEditor({
       if (dur > 0 && deckLoadedSrcRef.current[selected.id]===selected.url) setClipDuration(dur);
       const startAt = hasPending
         ? Math.min(selected.trimEnd > 0 ? selected.trimEnd : dur, Math.max(selected.trimStart, pending.localTime))
-        : Math.max(selected.trimStart, Math.min(selected.trimEnd || dur, selected.trimStart + Math.max(0, sequenceTime - selected.startTime) * (selected.speed || 1)));
+        : sourceTimeAt(selected,sequenceTime);
       if (hasPending) pendingSeekRef.current = null;
       if (Math.abs(activeEl.currentTime - startAt) > 0.16) {
         try { activeEl.currentTime = startAt; } catch { /* ignore */ }
@@ -1266,16 +1301,8 @@ export function VideoEditor({
     if (!deckAudioRigsRef.current.has(video)&&Math.abs(video.volume - targetVol) > 0.008) video.volume = targetVol;
 
     const clipLen = getClipSequenceLength(selected);
-    const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
-    const curveMult = selected.speedCurve && selected.speedCurve !== "normal" ? evaluateSpeedCurve(selected.speedCurve, p) : 1;
-    const voiceRateBoost =
-      selected.audio.voiceEffect === "chipmunk"
-        ? 1.35
-        : selected.audio.voiceEffect === "deep-voice"
-          ? 0.82
-          : selected.audio.pitchSemitones
-            ? Math.pow(2, selected.audio.pitchSemitones / 12)
-            : 1;
+    const p = Math.max(0, Math.min(1, (timelineTimeAtSource(selected,clipTime)-selected.startTime)/clipLen));
+    const curveMult = normalizedCurveRate(selected.speedCurve,p);
     const videoWithPitch = video as HTMLVideoElement & { preservesPitch?: boolean };
     const wantPreservePitch =
       selected.audio.voiceEffect === "chipmunk" ||
@@ -1286,7 +1313,7 @@ export function VideoEditor({
     if ("preservesPitch" in videoWithPitch && videoWithPitch.preservesPitch !== wantPreservePitch) {
       videoWithPitch.preservesPitch = wantPreservePitch;
     }
-    const targetRate = Math.min(4, Math.max(0.25, playbackRate * (selected.speed || 1) * curveMult * voiceRateBoost));
+    const targetRate = Math.min(4, Math.max(0.25, playbackRate * (selected.speed || 1) * curveMult));
     if (Math.abs(video.playbackRate - targetRate) > 0.008) {
       video.playbackRate = targetRate;
     }
@@ -1348,10 +1375,7 @@ export function VideoEditor({
       if (abRaw && !abRaw.paused) abRaw.pause();
       return;
     }
-    const elapsed = Math.max(0, sequenceTime - selected.startTime) * (selected.speed || 1);
-    const localTime = selected.reversed
-      ? Math.max(selected.trimStart, clipEnd - elapsed)
-      : Math.min(clipEnd, selected.trimStart + elapsed);
+    const localTime=sourceTimeAt(selected,sequenceTime);
 
     if (selected.reversed) {
       if (!video.paused) video.pause();
@@ -1804,14 +1828,31 @@ export function VideoEditor({
   function addOpaquePrivacy(){
     setMosaicBoxes(prev=>[...prev,{id:crypto.randomUUID(),label:"Opaque privacy cover",x:50,y:50,width:25,height:25,strength:24,mode:"solid",startTime:0,endTime:Math.max(.1,sequenceDuration)}]);setDirty(true);setStatus("Added opaque privacy cover. Adjust area and verify the final output.");
   }
+  async function requestProxy(assetId:string,sourceDuration:number){
+    const response=await fetch("/api/editor/proxy/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,assetId,sourceDuration})});
+    const result=await response.json();if(!response.ok)throw Error(result.error??"Proxy creation failed.");
+    return result;
+  }
   async function createReviewProxy(){
-    if(!selected||proxyBusy)return;setProxyBusy(true);
+    if(!selected||proxyBusy||proxyBatchRef.current)return;setProxyBusy(true);
+    try{await requestProxy(selected.assetId,selected.duration);setStatus("Full-source editing proxy requested. Turn on proxy editing when it is ready.");}
+    catch(error){setStatus(String(error));}finally{setProxyBusy(false);}
+  }
+  const proxyBatchCandidates=useMemo(()=>planProxyBatch(clips.filter(c=>/^[0-9a-f-]{36}$/i.test(c.assetId)),new Set(Object.entries(proxyEntries).filter(([,p])=>["queued","running","succeeded"].includes(p.status)).map(([id])=>id))),[clips,proxyEntries]);
+  async function queueProxyBatch(){
+    if(proxyBusy||proxyBatchRef.current||!proxyBatchCandidates.length)return;
+    if(!window.confirm("Queue up to "+proxyBatchCandidates.length+" full-source proxies? Render seconds count against the project allowance."))return;
+    proxyBatchRef.current=true;setProxyBusy(true);let queued=0,failed=0;
     try{
-      const response=await fetch("/api/editor/proxy/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,assetId:selected.assetId,sourceDuration:selected.duration})});
-      const result=await response.json();
-      if(!response.ok)throw Error(result.error??"Proxy creation failed.");
-      setStatus("Full-source editing proxy requested. Turn on proxy editing when it is ready.");
-    }catch(error){setStatus(String(error));}finally{setProxyBusy(false);}
+      for(const candidate of proxyBatchCandidates){
+        if(!proxyBatchRef.current)break;
+        setProxyBatchProgress("Requesting "+(queued+failed+1)+" / "+proxyBatchCandidates.length);
+        try{await requestProxy(candidate.assetId,candidate.sourceDuration);queued++;}
+        catch(error){failed++;setStatus("Proxy batch source failed: "+String(error));}
+      }
+      setProxyBatchProgress(queued+" accepted · "+failed+" failed · "+(proxyBatchCandidates.length-queued-failed)+" not requested");
+      setStatus("Proxy batch finished requesting sources. Jobs may still be queued; originals remain available.");
+    }finally{proxyBatchRef.current=false;setProxyBusy(false);}
   }
 
   function handleAutoColorEnhance() {
@@ -2347,7 +2388,9 @@ export function VideoEditor({
   }
 
   function cutSelectedAngleToProgram() {
-    if (!selected || selected.trackId === "V1" || isTrackLocked("V1") || isTrackLocked(selected.trackId)) return;
+    if (!selected || selected.disabled||selected.matteColor||selected.trackId === "V1" || isTrackLocked("V1") || isTrackLocked(selected.trackId)) return;
+    const unsafe=(c:TimelineClip)=>c.reversed||c.speedCurve!=="normal"||c.keyframes?.enabled||c.stabilization?.enabled||c.cameraTrack?.enabled||c.transitionIn!=="none"||c.audio.fadeIn>0||c.audio.fadeOut>0||c.animation.in!=="none"||c.animation.out!=="none"||c.animation.combo!=="none";
+    if(unsafe(selected)){setStatus("Camera cut requires a constant-speed angle without clip-relative animation or tracking.");return;}
     const angleDuration = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
     const angleEnd = selected.startTime + angleDuration;
     if (sequenceTime < selected.startTime || sequenceTime >= angleEnd - 0.05) {
@@ -2355,7 +2398,7 @@ export function VideoEditor({
       return;
     }
     const currentProgram = clips.find(clip => {
-      if (clip.trackId !== "V1") return false;
+      if (clip.trackId !== "V1"||clip.disabled) return false;
       const end = clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
       return sequenceTime >= clip.startTime && sequenceTime < end;
     });
@@ -2370,8 +2413,11 @@ export function VideoEditor({
       setStatus("The selected camera angle has no usable duration at the playhead.");
       return;
     }
-    const next = clips.filter(clip => clip.id !== currentProgram?.id);
-    if (currentProgram && sequenceTime > currentProgram.startTime + 0.05) {
+    if(currentProgram&&unsafe(currentProgram)){setStatus("Camera cut requires a constant-speed program clip without clip-relative animation or tracking.");return;}
+    if(clips.some(c=>c.id!==selected.id&&c.id!==currentProgram?.id&&intersectsRange(c,sequenceTime,switchEnd))){setStatus("Another active video layer would obscure this camera cut. Split, move or disable that overlapping layer first.");return;}
+    const next = clips.filter(clip => clip.id !== currentProgram?.id&&clip.id!==selected.id);
+    next.push(...removeAngleInterval(selected,sequenceTime,switchEnd,()=>crypto.randomUUID()));
+    if (currentProgram && sequenceTime > currentProgram.startTime + .000001) {
       const beforeSourceEnd = currentProgram.trimStart + (sequenceTime - currentProgram.startTime) * (currentProgram.speed || 1);
       next.push({ ...currentProgram, id: crypto.randomUUID(), trimEnd: Number(beforeSourceEnd.toFixed(3)) });
     }
@@ -2387,7 +2433,7 @@ export function VideoEditor({
       trimEnd: Number(Math.min(selected.trimEnd, angleSourceEnd).toFixed(3))
     };
     next.push(programAngle);
-    if (currentProgram && switchEnd < programEnd - 0.05) {
+    if (currentProgram && switchEnd < programEnd - .000001) {
       const remainderSourceStart = currentProgram.trimStart + (switchEnd - currentProgram.startTime) * (currentProgram.speed || 1);
       next.push({
         ...currentProgram,
@@ -3253,6 +3299,17 @@ export function VideoEditor({
     commit(next, clipId, `Swapped clip media to "${asset.name}" (edits preserved)`);
   }
 
+  async function relinkSelectedSource(assetId:string){
+    if(!selected||isTrackLocked(selected.trackId)||!assetId)return;
+    const target=assets.find(a=>a.id===assetId&&a.type==="video"&&a.url);
+    if(!target?.url)return;
+    const duration=await probeVideoDuration(target.url);
+    if(playingRef.current){setStatus("Pause playback before relinking media.");return;}
+    if(!Number.isFinite(duration)||duration<selected.trimEnd-.01){setStatus("Relink rejected: replacement must decode and cover the original source trim.");return;}
+    setClips(prev=>prev.map(c=>c.id===selected.id&&c.assetId===selected.assetId&&c.trimEnd<=duration+.01?{...c,assetId:target.id,url:target.url!,duration,name:target.name}:c));
+    setStatus("Relinked selected clip to replacement media while preserving its source trim.");
+  }
+
   function handleTimelineSetTransition(clipId: string, kind: TransitionKind, duration?: number) {
     const target = clips.find(c => c.id === clipId);
     if (!target) return;
@@ -3557,7 +3614,7 @@ export function VideoEditor({
     setStatus("Deleted keyframe");
   }
 
-  function applyWorkspacePreset(preset: "stage" | "edit" | "color" | "timeline") {
+  function applyWorkspacePreset(preset: "stage" | "edit" | "color" | "timeline"|"audio"|"deliver"|"graphics") {
     setMonitorExpanded(false);
     if (preset === "stage") {
       setLeftPanelOpen(false);
@@ -3575,6 +3632,8 @@ export function VideoEditor({
       setInspectorTab("color");
       setTimelineHeight(timelinePanelHeight(window.innerHeight,.32));
       setStatus("Workspace: Color Grading & Scopes");
+    } else if(preset==="audio"||preset==="deliver"||preset==="graphics"){
+      setLeftPanelOpen(false);setRightPanelOpen(true);setInspectorTab(preset==="graphics"?"overlay":preset);setTimelineHeight(timelinePanelHeight(window.innerHeight,preset==="audio"?.56:.36));setStatus("Workspace: "+preset);
     } else {
       setLeftPanelOpen(false);
       setRightPanelOpen(false);
@@ -4138,10 +4197,55 @@ export function VideoEditor({
   },[clips,editorMeta]);
   const saveDocument=useMemo(()=>editorDocument.map((c,i)=>i===0?{...c,sequenceMeta:{...editorMeta,versions}}:c),[editorDocument,editorMeta,versions]);
   const latestSaveRef=useRef(saveDocument);latestSaveRef.current=saveDocument;
+  const deliveryChecks=useMemo(()=>{const available=new Set(assets.filter(a=>a.url).map(a=>a.id));return {local:editorDeliveryIssues(editorDocument,"local",available),cloud:editorDeliveryIssues(editorDocument,"cloud",available)};},[editorDocument,assets]);
+  const localDraftKey=recoveryKey(userId,projectId);
+  useEffect(()=>{
+    try{const enabled=localStorage.getItem(recoveryPreference(userId,projectId))==="1";setRecoveryEnabled(enabled);
+      const draft=decodeRecovery(localStorage.getItem(localDraftKey),userId,projectId);
+      recoveryPending.current=!!draft;setRecoveryDraft(draft);recoveryWrite.current=null;
+      setRecoveryStatus(draft?"Unsaved device recovery found. Review or discard before starting a new recovery.":"");
+    }catch{setRecoveryStatus("Device recovery storage unavailable.");}
+  },[projectId,userId,localDraftKey]);
+  useEffect(()=>{
+    if(!recoveryEnabled||!hydrated||!dirty||recoveryPending.current)return;
+    const persist=()=>{
+      try{
+        const raw=encodeRecovery({version:1,projectId,userId,baseRevision:revisionRef.current,updatedAt:Date.now(),timeline:latestSaveRef.current});
+        localStorage.setItem(localDraftKey,raw);recoveryWrite.current=raw;setRecoveryStatus("Unsaved metadata backed up on this device.");
+      }catch(error){setRecoveryStatus(String(error));}
+    };
+    const timer=window.setTimeout(persist,1500);window.addEventListener("pagehide",persist);
+    return()=>{window.clearTimeout(timer);window.removeEventListener("pagehide",persist);};
+  },[recoveryEnabled,hydrated,dirty,saveDocument,projectId,userId,localDraftKey]);
+  function toggleRecovery(){
+    try{
+      if(recoveryEnabled){
+        if(!window.confirm("Disable device recovery and remove stored draft metadata?"))return;
+        localStorage.removeItem(localDraftKey);localStorage.removeItem(recoveryPreference(userId,projectId));recoveryPending.current=false;recoveryWrite.current=null;setRecoveryDraft(null);setRecoveryEnabled(false);setRecoveryStatus("Device recovery disabled.");
+      }else{
+        if(!window.confirm("Store unsaved timeline metadata on this browser? Do not enable on a shared computer. Media files and signed URLs are not saved."))return;
+        localStorage.setItem(recoveryPreference(userId,projectId),"1");setRecoveryEnabled(true);
+      }
+    }catch{setRecoveryStatus("Device storage unavailable.");}
+  }
+  function restoreRecovery(){
+    if(!recoveryDraft)return;
+    const changed=recoveryDraft.baseRevision!==revisionRef.current;
+    if(!window.confirm((changed?"The cloud revision changed since this draft. Restoring may conflict with newer work. ":"")+"Restore device metadata into the editor as unsaved edits? Missing media must be relinked."))return;
+    setPlaying(false);restoreEditorDocument(recoveryDraft.timeline,assets);setDirty(true);setRecoveryDraft(null);recoveryPending.current=false;setRecoveryStatus("Recovered metadata. Inspect and save manually.");
+    // A stale local draft must not automatically overwrite the newer authenticated revision.
+    setAutosaveEnabled(false);
+  }
+  function discardRecovery(){
+    if(!window.confirm("Discard the device recovery draft?"))return;
+    try{localStorage.removeItem(localDraftKey);recoveryPending.current=false;recoveryWrite.current=null;setRecoveryDraft(null);setRecoveryStatus("Device recovery cleared.");}
+    catch{setRecoveryStatus("Could not clear local recovery.");}
+  }
   useEffect(()=>{
     if(!hydrated)return;
     if(!historyRef.current||skipHistory.current){historyRef.current=editorDocument;skipHistory.current=false;return;}
     if(historyRef.current===editorDocument)return;
+    if(JSON.stringify(historyRef.current)===JSON.stringify(editorDocument)){historyRef.current=editorDocument;return;}
     const previous=historyRef.current;
     historyRef.current=editorDocument;setPast(p=>[...p.slice(-49),previous]);setFuture([]);setDirty(true);
   },[editorDocument,hydrated]);
@@ -4167,11 +4271,11 @@ export function VideoEditor({
         throw Error(result.error?.message??"Save failed.");
       }
       revisionRef.current=result.data.updated_at;
-      if(latestSaveRef.current===snapshot){setDirty(false);setStatus("Saved");return true;}
+      if(latestSaveRef.current===snapshot){setDirty(false);setStatus("Saved");try{if(!recoveryPending.current&&recoveryWrite.current&&localStorage.getItem(localDraftKey)===recoveryWrite.current){localStorage.removeItem(localDraftKey);recoveryWrite.current=null;setRecoveryStatus("Cloud saved; device draft cleared.");}}catch{/* cloud save succeeded */}return true;}
       setStatus("Newer edits are waiting to save.");return false;
     }catch(err){setStatus("Save failed: "+(err instanceof Error?err.message:"Unknown error"));return false;}
     finally{saveRunning.current=false;setSaving(false);}
-  },[projectId,userId,saveConflict,hydrated]);
+  },[projectId,userId,saveConflict,hydrated,localDraftKey]);
   useEffect(()=>{
     if(!autosaveEnabled||!dirty||saving||saveConflict||!hydrated)return;
     const timer=setTimeout(()=>void saveTimeline(),Math.max(5,Math.min(120,autosaveSeconds))*1000);
@@ -4208,6 +4312,7 @@ export function VideoEditor({
           return {
             url: c.matteColor?"":resolveMediaUrl(c.assetId,c.url),
             trackId:c.trackId,
+            visible:c.trackId==="V1"?trackState.v1Visible:c.trackId==="V2"?trackState.v2Visible:trackState.v3Visible,
             startTime: c.startTime,
             trimStart: c.trimStart,
             trimEnd: c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 10,
@@ -4273,7 +4378,7 @@ export function VideoEditor({
   // One-Click Download & Local Baked Video Save (bakes ALL captions, color, transitions, transform, overlays & audio, then saves straight to Downloads!)
   async function runLocalBakedExport(opts?: { autoDownload?: boolean }) {
     const shouldAutoDownload = opts?.autoDownload !== false;
-    if (!clips.length || localRendering) return;
+    if (!clips.length || localRendering||localRenderController.current) return;
     const issues=editorDeliveryIssues(editorDocument,"local",new Set(assets.filter(a=>a.url).map(a=>a.id)));
     if(issues.length){setStatus("Export blocked: "+issues.join(" "));setRightPanelOpen(true);setInspectorTab("pro");return;}
     const safeFileBase=(projectName.replace(/[^a-zA-Z0-9_-]+/g,"_")||"drix_video").slice(0,48);
@@ -4287,6 +4392,7 @@ export function VideoEditor({
     }
 
     if (dirty) void saveTimeline();
+    const controller=new AbortController();localRenderController.current=controller;
     setLocalRendering(true);
     setLocalProgress(2);
     setLocalLabel("Preparing video & captions for save…");
@@ -4296,7 +4402,8 @@ export function VideoEditor({
     setLocalResult(null);
 
     try {
-      const rendered=await renderSequenceLocally(localRenderOptions());
+      const rendered=await renderSequenceLocally({...localRenderOptions(),signal:controller.signal});
+      if(controller.signal.aborted){URL.revokeObjectURL(rendered.url);throw new DOMException("Export cancelled.","AbortError");}
 
       setLocalResult({ url: rendered.url, ext: rendered.ext, size: rendered.blob.size });
       const outFilename = `${safeFileBase}_edited.${rendered.ext}`;
@@ -4309,9 +4416,9 @@ export function VideoEditor({
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Could not save edited video";
       setLocalLabel(msg);
-      setStatus(`Save failed: ${msg}`);
+      setStatus(controller.signal.aborted?"Export cancelled. No partial file was downloaded.":`Save failed: ${msg}`);
     } finally {
-      setLocalRendering(false);
+      localRenderController.current=null;setLocalRendering(false);
     }
   }
 
@@ -4327,7 +4434,7 @@ export function VideoEditor({
       const response = await fetch("/api/render-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId })
+        body: JSON.stringify({ projectId, revision:revisionRef.current })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not queue cloud export.");
@@ -5006,7 +5113,10 @@ export function VideoEditor({
                 { id: "stage", label: "Stage", active: !leftPanelOpen && !rightPanelOpen && !monitorExpanded && timelineHeight < 320 },
                 { id: "edit", label: "Edit", active: leftPanelOpen && rightPanelOpen && !monitorExpanded },
                 { id: "color", label: "Color", active: !leftPanelOpen && rightPanelOpen && inspectorTab === "color" },
-                { id: "timeline", label: "Timeline", active: !leftPanelOpen && !rightPanelOpen && timelineHeight >= 320 }
+                { id: "timeline", label: "Timeline", active: !leftPanelOpen && !rightPanelOpen && timelineHeight >= 320 },
+                {id:"audio",label:"Audio",active:!leftPanelOpen&&rightPanelOpen&&inspectorTab==="audio"},
+                {id:"graphics",label:"Graphics",active:!leftPanelOpen&&rightPanelOpen&&inspectorTab==="overlay"},
+                {id:"deliver",label:"Deliver",active:!leftPanelOpen&&rightPanelOpen&&inspectorTab==="deliver"}
               ] as const
             ).map(ws => (
               <button
@@ -5066,6 +5176,7 @@ export function VideoEditor({
         <div className="flex shrink-0 items-center gap-1.5">
           <button type="button" aria-pressed={lightPreview} title="Light preview pauses background waveform and thumbnail analysis and reduces VFX preview resolution. Export settings are unchanged." onClick={()=>{setLightPreview(v=>!v);setStatus(lightPreview?"Full preview analysis enabled.":"Light preview: background analysis paused.");}} className={`studio-keycap h-7 px-2 text-xs ${lightPreview?"text-[#ff8292]":"text-zinc-300"}`}>{lightPreview?"Light preview":"Full preview"}</button>
           <button type="button" aria-pressed={useProxies} disabled={playing} title="Toggle full-source editing proxies while playback is paused. Original sources are always used for export." onClick={()=>setUseProxies(v=>!v)} className="studio-keycap h-7 px-2 text-xs disabled:opacity-40">{useProxies?"Proxy on":"Proxy off"}</button>
+          {recoveryDraft&&<button type="button" onClick={()=>{setRightPanelOpen(true);setInspectorTab("pro");}} className="studio-keycap px-2 text-xs text-amber-200">Recover draft</button>}
           <button type="button" aria-label={workspaceFullscreen?"Exit full-screen editor":"Full-screen editor"} title={workspaceFullscreen?"Exit full-screen editor":"Full-screen editor"} onClick={()=>{const task=document.fullscreenElement?document.exitFullscreen():editorRootRef.current?.requestFullscreen?.();void task?.catch(()=>setStatus("Fullscreen is unavailable in this browser."));}} className="studio-keycap flex h-7 items-center gap-1 px-2 text-xs"><Maximize2 size={14}/><span className="hidden xl:inline">Full screen</span></button>
           <button
             type="button"
@@ -9848,7 +9959,7 @@ export function VideoEditor({
                       Download Video to Storage
                     </div>
                     <p className="mt-0.5 text-[11px] leading-relaxed text-[#a1a1aa]">
-                      Saves straight to your Downloads folder automatically. Unedited clips save in under 1 second; videos with captions, cuts, or effects briefly bake into a playable MP4/WebM first so your edits show on every device.
+                      Saves straight to your Downloads folder automatically. Browser export renders supported edits into an MP4. Large projects may need cloud rendering; review the output before publishing.
                     </p>
                   </div>
 
@@ -9859,7 +9970,7 @@ export function VideoEditor({
                     className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-[#d11a2a] text-[12px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-35 cursor-pointer"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    {localRendering ? `Saving to storage (${localProgress}%)…` : "Download Edited Video"}
+                    {localRendering ? `Rendering (${localProgress}%)…` : "Download Edited Video"}
                   </button>
 
                   <button
@@ -9881,6 +9992,7 @@ export function VideoEditor({
                         />
                       </div>
                       <div className="text-[10.5px] text-[#a1a1aa]">{localLabel}</div>
+                      <button type="button" className="rounded-full border border-white/20 px-3 py-1.5 text-xs" onClick={()=>{localRenderController.current?.abort();setLocalLabel("Cancelling export…");}}>Cancel browser export</button>
                     </div>
                   )}
 
@@ -9979,8 +10091,8 @@ export function VideoEditor({
                 <EditorProductionDesk
                   clips={clips.filter(c=>!c.disabled&&!c.matteColor)} selectedId={selectedId} captions={captions}
                   time={sequenceTime} duration={sequenceDuration} fps={fps}
-                  localIssues={editorDeliveryIssues(editorDocument,"local",new Set(assets.filter(a=>a.url).map(a=>a.id)))}
-                  cloudIssues={editorDeliveryIssues(editorDocument,"cloud",new Set(assets.filter(a=>a.url).map(a=>a.id)))}
+                  localIssues={deliveryChecks.local}
+                  cloudIssues={deliveryChecks.cloud}
                   notes={reviewNotes} saveConflict={saveConflict} unsynced={localAudioBlobs.current.size}
                   onSeek={seekToSequenceTime} onSplitCue={splitCueBoundaries} onRunPilot={runPilot}
                   onAlign={syncAngles} onApplyAlign={applyAngleSync}
@@ -9993,7 +10105,14 @@ export function VideoEditor({
                   onResolve={id=>setReviewNotes(prev=>prev.map(n=>n.id===id?{...n,resolved:!n.resolved}:n))}
                   onProxy={()=>void createReviewProxy()} proxyBusy={proxyBusy} proxyEnabled={useProxies} proxyPlaying={playing}
                   proxyStatus={proxyError|| (selected&&proxyEntries[selected.assetId]?proxyEntries[selected.assetId].status+(proxyEntries[selected.assetId].status==="running"?" · "+proxyEntries[selected.assetId].progress+"%":""):"No proxy for selected source")}
-                  onToggleProxy={()=>{if(!playing)setUseProxies(v=>!v);}} onFrameCheck={()=>void checkExportFrame()} checkingFrame={checkingFrame} frameCheck={frameCheck}
+                  onToggleProxy={()=>{if(!playing)setUseProxies(v=>!v);}}
+                  proxyBatchCount={proxyBatchCandidates.length} proxyBatchProgress={proxyBatchProgress} onProxyBatch={()=>void queueProxyBatch()} onStopProxyBatch={()=>{proxyBatchRef.current=false;setProxyBatchProgress("Stopping requests; queued jobs continue.");}}
+                  recoveryEnabled={recoveryEnabled} recoveryFound={!!recoveryDraft} recoveryStatus={recoveryStatus} onToggleRecovery={toggleRecovery} onRestoreRecovery={restoreRecovery} onDiscardRecovery={discardRecovery}
+                  onCameraCut={()=>cutSelectedAngleToProgram()} projectId={projectId}
+                  missingSources={clips.filter(c=>!c.disabled&&!c.matteColor&&!c.url).length} onRenewMedia={()=>void renewMediaLinks()}
+                  relinkOptions={assets.filter(a=>a.type==="video"&&a.url).map(a=>({id:a.id,name:a.name}))} onRelink={id=>void relinkSelectedSource(id)}
+                  potentialDuplicates={assets.length-new Set(assets.map(a=>a.name.toLowerCase()+"|"+a.type+"|"+a.sizeBytes)).size}
+                  onFrameCheck={()=>void checkExportFrame()} checkingFrame={checkingFrame} frameCheck={frameCheck}
                 />
                 <ProNleToolboxPanel
                   hasSelected={Boolean(selected)}

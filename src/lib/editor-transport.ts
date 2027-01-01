@@ -1,5 +1,6 @@
+import {evaluateSpeedCurve,type SpeedCurvePreset} from "./types";
 /** Pure transport helpers: selection is never a substitute for sequence time. */
-export type TransportClip = {id:string;trackId:"V1"|"V2"|"V3";startTime:number;trimStart:number;trimEnd:number;duration:number;speed:number;reversed?:boolean;disabled?:boolean;matteColor?:string;url?:string};
+export type TransportClip = {id:string;trackId:"V1"|"V2"|"V3";startTime:number;trimStart:number;trimEnd:number;duration:number;speed:number;speedCurve?:SpeedCurvePreset;reversed?:boolean;disabled?:boolean;matteColor?:string;url?:string};
 export function transportLength(c:TransportClip) {
   return Math.max(.1, ((c.trimEnd>c.trimStart?c.trimEnd:c.duration||5)-c.trimStart)/Math.max(.1,c.speed||1));
 }
@@ -11,10 +12,37 @@ export function clipAtTime<T extends TransportClip>(clips:readonly T[],time:numb
     if(hit)return hit;
   }
 }
+const CURVE_STEPS=512;
+const curves=new Map<SpeedCurvePreset,{samples:number[];mean:number}>();
+function curveTable(preset:SpeedCurvePreset){
+ let table=curves.get(preset);if(table)return table;
+ const samples=[0];for(let i=0;i<CURVE_STEPS;i++)samples.push(samples[i]+evaluateSpeedCurve(preset,(i+.5)/CURVE_STEPS));
+ const sum=samples[CURVE_STEPS];table={samples:samples.map(n=>n/sum),mean:sum/CURVE_STEPS};curves.set(preset,table);return table;
+}
+export function mappedSourceProgress(preset:SpeedCurvePreset|undefined,progress:number){
+ const p=Math.max(0,Math.min(1,progress));if(!preset||preset==="normal"||p===1)return p;
+ const {samples}=curveTable(preset),index=Math.floor(p*CURVE_STEPS),frac=p*CURVE_STEPS-index;
+ return samples[index]+(samples[index+1]-samples[index])*frac;
+}
+export function mappedTimelineProgress(preset:SpeedCurvePreset|undefined,sourceProgress:number){
+ const p=Math.max(0,Math.min(1,sourceProgress));if(!preset||preset==="normal"||p===1)return p;
+ const {samples}=curveTable(preset);let lo=0,hi=CURVE_STEPS;
+ while(hi-lo>1){const mid=(hi+lo)>>1;if(samples[mid]<=p)lo=mid;else hi=mid;}
+ return (lo+(p-samples[lo])/(samples[hi]-samples[lo]))/CURVE_STEPS;
+}
+export function normalizedCurveRate(preset:SpeedCurvePreset|undefined,progress:number){
+ if(!preset||preset==="normal")return 1;
+ return evaluateSpeedCurve(preset,progress)/curveTable(preset).mean;
+}
 export function sourceTimeAt(c:TransportClip,time:number) {
-  const end=c.trimEnd>c.trimStart?c.trimEnd:c.duration||c.trimStart+5;
-  const elapsed=Math.max(0,(time-c.startTime)*Math.max(.1,c.speed||1));
-  return c.reversed?Math.max(c.trimStart,end-elapsed):Math.min(end,c.trimStart+elapsed);
+ const end=c.trimEnd>c.trimStart?c.trimEnd:c.duration||c.trimStart+5;
+ const progress=mappedSourceProgress(c.speedCurve,(time-c.startTime)/transportLength(c));
+ return c.reversed?end-(end-c.trimStart)*progress:c.trimStart+(end-c.trimStart)*progress;
+}
+export function timelineTimeAtSource(c:TransportClip,source:number){
+ const end=c.trimEnd>c.trimStart?c.trimEnd:c.duration||c.trimStart+5;
+ const progress=(c.reversed?end-source:source-c.trimStart)/Math.max(.001,end-c.trimStart);
+ return c.startTime+mappedTimelineProgress(c.speedCurve,progress)*transportLength(c);
 }
 export function nearbyDeck<T extends TransportClip>(clips:readonly T[],selected:T|null):T[] {
   const out:T[]=[];

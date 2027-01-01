@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Sign in to queue an export." }, { status: 401 });
   }
 
-  let body: { projectId?: unknown };
+  let body: { projectId?: unknown;revision?:unknown };
   try {
     body = await request.json();
   } catch {
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
 
   const { data: session, error: sessionError } = await supabase
     .from("edit_sessions")
-    .select("timeline")
+    .select("timeline,updated_at")
     .eq("project_id", projectId)
     .maybeSingle();
 
@@ -56,6 +56,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Save a timeline with at least one clip before exporting." }, { status: 409 });
   }
 
+  if(body.revision!==undefined&&body.revision!==session.updated_at)return NextResponse.json({error:"The saved timeline revision changed. Reload and review before queuing a render."},{status:409});
   const issues=editorDeliveryIssues(session.timeline,"cloud");
   if(issues.length)return NextResponse.json({error:issues.join(" "),issues},{status:422});
   const inputTimeline=editorCloudPayload(session.timeline);

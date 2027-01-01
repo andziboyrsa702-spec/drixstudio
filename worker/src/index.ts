@@ -561,6 +561,7 @@ async function renderJob(job: RenderJob) {
   heartbeat.unref();
   try {
     let outputFile:string;
+    let expectedOutputDuration:number|null=null;
     if(job.job_type==="proxy"){
       const input=Array.isArray(job.input_timeline)?job.input_timeline[0]:null;
       if(!input||!job.usage_reservation_id||typeof input.assetId!=="string"||typeof input.sourcePath!=="string"||!Number.isFinite(input.reservedSeconds)||input.reservedSeconds<=0||input.reservedSeconds>maxTotalSeconds)throw Error("Invalid proxy job.");
@@ -598,6 +599,7 @@ async function renderJob(job: RenderJob) {
       0
     );
     const totalDuration = Math.max(videoEnd, audioEnd);
+    expectedOutputDuration=totalDuration;
     if (totalDuration > maxTotalSeconds) throw new Error("The sequence exceeds the maximum export duration.");
 
     const overlayLayers=trackStates.v2Visible===false?[]:(meta?.overlays??[]);
@@ -828,6 +830,11 @@ async function renderJob(job: RenderJob) {
     }
     await updateJob(job.id, { progress: 90 });
 
+    if(expectedOutputDuration!==null){
+      const validation=await probe(outputFile);
+      const outputDuration=Number(validation.format?.duration);
+      if(!validation.streams.some(s=>s.codec_type==="video"&&Number(s.width)>0&&Number(s.height)>0)||!Number.isFinite(outputDuration)||Math.abs(outputDuration-expectedOutputDuration)>.5)throw Error("Export failed output verification: video stream or timeline duration mismatch.");
+    }
     const outputStat = await stat(outputFile);
     if (outputStat.size <= 0 || outputStat.size > maxOutputBytes) {
       throw new Error("The rendered export exceeds the output size limit.");
