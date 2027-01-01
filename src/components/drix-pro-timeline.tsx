@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import {flushSync} from "react-dom";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   ArrowRightToLine,
@@ -344,9 +345,6 @@ export function DrixProTimeline({
   trackState,
   sequenceTime,
   sequenceDuration,
-  clipTime,
-  playing,
-  masterMuted,
   loopEnabled,
   activeTool,
   snapEnabled,
@@ -464,9 +462,6 @@ export function DrixProTimeline({
   trackState: ProTimelineTrackState;
   sequenceTime: number;
   sequenceDuration: number;
-  clipTime: number;
-  playing: boolean;
-  masterMuted: boolean;
   loopEnabled: boolean;
   activeTool: ProTimelineTool;
   snapEnabled: boolean;
@@ -567,6 +562,7 @@ export function DrixProTimeline({
   const lanesContainerRef = useRef<HTMLDivElement>(null);
   const scrubbingRulerRef = useRef(false);
   const dragRef = useRef<DragSession | null>(null);
+  const pointerHandlers=useRef<{move:(e:PointerEvent)=>void;up:(e:PointerEvent)=>void}|null>(null);
 
   const [trackDensity, setTrackDensity] = useState<"compact" | "standard" | "tall">(() =>
     timelineHeight <= 210 ? "compact" : "standard"
@@ -589,7 +585,6 @@ export function DrixProTimeline({
   const [editingMarkerId, setEditingMarkerId] = useState<string | null>(null);
   const [editingMarkerDraft, setEditingMarkerDraft] = useState("");
   const [scrollState, setScrollState] = useState({ leftPct: 0, widthPct: 100 });
-  const [peakHold, setPeakHold] = useState<[number, number]>([0, 0]);
   const [transitionPopover, setTransitionPopover] = useState<{
     clipId: string;
     category: "All" | TransitionCategory;
@@ -628,22 +623,6 @@ export function DrixProTimeline({
   }, [timelineZoom]);
 
   const anyAudioSolo = trackState.a1Solo || trackState.a2Solo || trackState.a3Solo;
-
-  // Update Stereo Meter Peak Hold smoothly
-  useEffect(() => {
-    if (!playing || masterMuted) {
-      const decay = window.setTimeout(() => setPeakHold([0, 0]), 450);
-      return () => window.clearTimeout(decay);
-    }
-    const peaks = selected ? waveformCache[selected.assetId] : undefined;
-    const idx =
-      peaks && selected && selected.duration > 0
-        ? Math.min(peaks.length - 1, Math.max(0, Math.floor((clipTime / selected.duration) * peaks.length)))
-        : 0;
-    const l = !trackState.a1Muted && !selected?.audio.muted ? Math.min(100, (peaks?.[idx] ?? 24) * (selected?.audio.volume ?? 1)) : 0;
-    const r = l * 0.94;
-    setPeakHold(prev => [Math.max(l, prev[0] - 2.5), Math.max(r, prev[1] - 2.5)]);
-  }, [playing, masterMuted, clipTime, selected, waveformCache, trackState.a1Muted]);
 
   // Close menus / popovers on outside click or Escape
   useEffect(() => {
@@ -710,8 +689,8 @@ export function DrixProTimeline({
     return pts;
   };
 
-  // Unified global pointer handler for EVERY direct-manipulation gesture on the timeline
-  useEffect(() => {
+  // Unified global pointer handler for every direct-manipulation gesture on the timeline.
+  useLayoutEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
       const drag = dragRef.current;
       const container = lanesContainerRef.current;
@@ -1069,16 +1048,18 @@ export function DrixProTimeline({
       setMarqueeBox(null);
     };
 
-    window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", onPointerUp);
-    window.addEventListener("pointercancel", onPointerUp);
-    return () => {
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerUp);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displaySpan, snapEnabled, swapTargetClipId, clips, markers, musicTracks, detectedBeats, workRange, sequenceTime]);
+    pointerHandlers.current={move:onPointerMove,up:onPointerUp};
+  });
+  useEffect(()=>{
+    let frame=0,pending:PointerEvent|null=null;
+    const flush=()=>{frame=0;const e=pending;pending=null;if(e)pointerHandlers.current?.move(e);};
+    const move=(e:PointerEvent)=>{if(!dragRef.current)return;pending=e;if(!frame)frame=requestAnimationFrame(flush);};
+    const up=(e:PointerEvent)=>{if(frame)cancelAnimationFrame(frame);if(pending)flushSync(flush);pointerHandlers.current?.up(e);};
+    window.addEventListener("pointermove",move);
+    window.addEventListener("pointerup",up);
+    window.addEventListener("pointercancel",up);
+    return()=>{if(frame)cancelAnimationFrame(frame);window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);};
+  },[]);
 
   const openContextMenu = (e: React.MouseEvent, target: ContextMenuTarget) => {
     e.preventDefault();
@@ -1825,7 +1806,7 @@ export function DrixProTimeline({
               <span className="relative z-10 truncate font-medium">{track.name}</span>
               <div className="relative z-10 flex shrink-0 items-center gap-1">
                 {track.duckOnSpeech && (
-                  <span className="rounded bg-black/45 px-1 text-[8px] font-semibold text-[#30d158]">DUCK</span>
+                  <span className="rounded bg-black/45 px-1 text-[8px] font-semibold text-[#30d158]" title="Cloud sidechain ducking; fixed attenuation in preview">DUCK</span>
                 )}
                 <span className="tabular-nums text-[9px] text-[#30d158]">{Math.round(track.volume * 100)}%</span>
                 <button
@@ -2278,7 +2259,7 @@ export function DrixProTimeline({
               aria-label="Timeline panel height"
               type="range"
               min={150}
-              max={560}
+              max={640}
               step={10}
               value={timelineHeight}
               onChange={e => onSetHeight(Number(e.target.value))}
@@ -2302,7 +2283,7 @@ export function DrixProTimeline({
           className="flex min-h-0 flex-1 overflow-x-auto overflow-y-auto bg-[rgba(8,8,12,0.68)]"
         >
           {/* Sticky Left Track Headers Column (h-max + self-start + shrink-0 rows keep headers 1:1 pixel-locked to lanes!) */}
-          <div className="sticky left-0 z-30 flex h-max w-[156px] shrink-0 self-start flex-col border-r border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
+          <div className="sticky left-0 z-30 flex h-max w-[128px] shrink-0 self-start flex-col border-r border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
             {/* SMPTE Timecode + Work Range Quick Controls */}
             <div className="sticky top-0 z-35 flex h-9 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2">
               <span className="font-mono text-[11px] font-semibold tracking-wide text-white">
@@ -3109,7 +3090,7 @@ export function DrixProTimeline({
               className="relative border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)]"
             >
               {clips.length > 0 ? (
-                clips.map(clip => {
+                clips.filter(clip=>clip.trackId==="V1").map(clip => {
                   const len = getClipSequenceLength(clip);
                   const leftPct = (clip.startTime / displaySpan) * 100;
                   const widthPct = Math.max(2.0, (len / displaySpan) * 100);
@@ -3180,7 +3161,7 @@ export function DrixProTimeline({
                         </svg>
                       ) : (
                         <div className="flex h-full items-center px-2 text-[9.5px] text-[#30d158]">
-                          {clip.matteColor ? "Silent Matte" : "Audio Stream"}
+                          {clip.matteColor ? "Silent matte" : "Waveform unavailable"}
                         </div>
                       )}
 
@@ -3318,59 +3299,6 @@ export function DrixProTimeline({
       </div>
 
       {/* Right Docked Pure-Black Calibrated Stereo Peak Meter with Live Peak Hold */}
-      <div
-        aria-label="Master stereo audio meter"
-        className="hidden w-11 shrink-0 flex-col border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1 py-1.5 sm:flex"
-      >
-        <div className="flex min-h-0 flex-1 items-stretch gap-1">
-          <div className="flex flex-1 gap-[2px]">
-            {[0, 1].map(ch => {
-              const peaks = selected ? waveformCache[selected.assetId] : undefined;
-              const idx =
-                peaks && selected && selected.duration > 0
-                  ? Math.min(peaks.length - 1, Math.max(0, Math.floor((clipTime / selected.duration) * peaks.length)))
-                  : 0;
-              const rawLvl =
-                playing && !masterMuted && !trackState.a1Muted && !selected?.audio.muted && !selected?.disabled
-                  ? Math.min(100, (peaks?.[idx] ?? 24) * (selected?.audio.volume ?? 1) * (ch === 0 ? 1 : 0.94))
-                  : 0;
-              const hold = peakHold[ch];
-              return (
-                <div key={ch} className="relative h-full flex-1 overflow-hidden border border-white/[0.08] bg-[#000000]">
-                  <div
-                    className="absolute inset-x-0 bottom-0 transition-all duration-75"
-                    style={{
-                      height: `${rawLvl}%`,
-                      background: "linear-gradient(180deg, #ed1c2b 0%, #eab308 18%, #22c55e 42%, #15803d 100%)"
-                    }}
-                  />
-                  {hold > 2 && (
-                    <div
-                      style={{ bottom: `${Math.min(98, hold)}%` }}
-                      className="absolute inset-x-0 h-[2px] bg-white/90"
-                    />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex flex-col justify-between py-0.5 text-right tabular-nums text-[7.5px] leading-none text-[#71717a]">
-            <span>0</span>
-            <span>-6</span>
-            <span>-12</span>
-            <span>-18</span>
-            <span>-24</span>
-            <span>-36</span>
-            <span>-48</span>
-            <span>dB</span>
-          </div>
-        </div>
-        <div className="mt-1 flex items-center justify-around border-t border-white/[0.08] pt-1 text-[8px] font-medium text-[#71717a]">
-          <span>L</span>
-          <span>R</span>
-        </div>
-      </div>
-
       {/* Live Floating Precision Drag HUD Badge */}
       {dragHud && (
         <div
@@ -3954,7 +3882,7 @@ export function DrixProTimeline({
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5 text-[#a1a1aa]" />
-                  {tr.duckOnSpeech ? "Disable Auto-Duck" : "Enable Auto-Duck under Speech"}
+                  {tr.duckOnSpeech ? "Disable cloud ducking" : "Enable cloud ducking (preview reduced)"}
                 </button>
                 <button
                   type="button"

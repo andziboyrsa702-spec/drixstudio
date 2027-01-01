@@ -13,6 +13,8 @@ export async function analyzeClipAudio(
     minSilenceSec?: number;
     paddingSec?: number;
     waveformBins?: number;
+    signal?:AbortSignal;
+    maxBytes?:number;
   }
 ): Promise<SilenceAnalysisResult> {
   const thresholdDb = options?.thresholdDb ?? -34;
@@ -20,9 +22,19 @@ export async function analyzeClipAudio(
   const paddingSec = options?.paddingSec ?? 0.14;
   const waveformBins = options?.waveformBins ?? 80;
 
-  const res = await fetch(mediaUrl);
+  const res = await fetch(mediaUrl,{signal:options?.signal});
   if (!res.ok) throw new Error(`Audio fetch failed (HTTP ${res.status})`);
-  const ab = await res.arrayBuffer();
+  let ab:ArrayBuffer;
+  if(options?.maxBytes){
+    const cap=options.maxBytes;
+    if(Number(res.headers.get("content-length")||0)>cap){await res.body?.cancel();throw Error("Waveform source exceeds preview budget.");}
+    const reader=res.body?.getReader();if(!reader)throw Error("Waveform source is unavailable.");
+    const chunks:Uint8Array<ArrayBuffer>[]=[];let total=0;
+    try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>cap){await reader.cancel();throw Error("Waveform source exceeds preview budget.");}chunks.push(new Uint8Array(value));}}
+    finally{reader.releaseLock();}
+    ab=await new Blob(chunks).arrayBuffer();
+  }else ab=await res.arrayBuffer();
+  options?.signal?.throwIfAborted();
 
   const ctx = new AudioContext();
   let decoded: AudioBuffer;
@@ -32,6 +44,7 @@ export async function analyzeClipAudio(
     await ctx.close();
   }
 
+  options?.signal?.throwIfAborted();
   const samples = decoded.getChannelData(0);
   const sr = decoded.sampleRate;
   const duration = decoded.duration;

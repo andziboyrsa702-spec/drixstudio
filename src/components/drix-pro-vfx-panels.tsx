@@ -1056,7 +1056,7 @@ export function LiveProVfxCanvas({
   transformCss,
   clipPath,
   opacity,
-  videoFitMode = "cover"
+  videoFitMode = "cover", lightPreview=false
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   clipVfx?: ClipProVfx;
@@ -1067,6 +1067,7 @@ export function LiveProVfxCanvas({
   clipPath?: string;
   opacity: number;
   videoFitMode?: "cover" | "contain";
+  lightPreview?:boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scratchRef = useRef<ProVfxScratchState>({});
@@ -1103,7 +1104,7 @@ export function LiveProVfxCanvas({
       if (!hasActiveProVfx(merged) && !hasAdjColor) return;
 
       const rect = canvas.getBoundingClientRect();
-      const targetW = Math.min(640, Math.max(320, Math.round(rect.width || 640)));
+      const targetW = Math.min(lightPreview?360:640, Math.max(240, Math.round(rect.width || 640)));
       const targetH = Math.max(180, Math.round((targetW * (rect.height || 360)) / Math.max(1, rect.width || 640)));
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
@@ -1153,7 +1154,7 @@ export function LiveProVfxCanvas({
 
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
-  }, [videoRef]);
+  }, [videoRef, lightPreview]);
 
   return (
     <canvas

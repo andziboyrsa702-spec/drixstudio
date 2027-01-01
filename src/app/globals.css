@@ -916,3 +916,17 @@ img, video, canvas, svg { max-width: 100%; }
 .drix-video-production button:focus-visible,.drix-video-production select:focus-visible,.drix-video-production input:focus-visible {
   outline:2px solid #ff5468;outline-offset:2px;
 }
+
+/* Integrated editing workspace: viewport-first sizing, rose/graphite chrome, no synthetic meter. */
+.drix-video-production { height:100dvh; min-height:0; width:100%; }
+.drix-video-production > header { background:linear-gradient(115deg,#25131d,#15121c 45%,#101015); border-bottom:1px solid rgba(255,255,255,.13); min-height:42px; }
+.drix-video-production .program-monitor-frame { transition:none; }
+.drix-video-production .video-timeline { max-height:calc(100dvh - 175px); }
+.drix-video-production [data-video-track], .drix-video-production [data-audio-track] { min-height:0; }
+.drix-video-production aside { max-width:32vw; background:linear-gradient(150deg,#211a24,#13121a); }
+.drix-video-production [role="separator"] { outline-offset:-2px; }
+.drix-video-production [role="separator"]:focus-visible { outline:2px solid #ff5468; }
+@media(max-width:800px) {
+  .drix-video-production aside { max-width:37vw; }
+  .drix-video-production > header nav { gap:8px; }
+}
