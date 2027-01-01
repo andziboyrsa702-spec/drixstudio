@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AudioLines, ChevronLeft, Download, Maximize, Minimize, CloudDownload, CloudUpload } from "lucide-react";
+import { AudioLines, ChevronLeft, Download, Maximize, Minimize, CloudDownload, CloudUpload, History } from "lucide-react";
 
 export type StudioMode = "record" | "edit" | "mix" | "master";
 
@@ -21,7 +21,7 @@ export function modeForDockKey(key: string): StudioMode | null {
 const LABELS: Record<StudioMode, string> = { record: "Record", edit: "Edit", mix: "Mix", master: "Master" };
 
 export function StudioModeBar({
-  mode, onMode, mixer, onEngineering, onExport, canExport, onError, projects, projectId, onProject, busy, onSave, onOpen
+  mode, onMode, mixer, onEngineering, onExport, canExport, onError, projects, projectId, onProject, busy, onSave, onOpen, onVersions, onOpenRevision
 }: {
   mixer:React.ReactNode;
   onEngineering: () => void;
@@ -36,7 +36,13 @@ export function StudioModeBar({
   busy: boolean;
   onSave: () => void;
   onOpen: () => void;
+  onVersions:()=>Promise<Array<{id:string;created_at:string}>>;
+  onOpenRevision:(id:string)=>void;
 }) {
+  const [versions,setVersions]=useState<Array<{id:string;created_at:string}>>([]);
+  const [historyOpen,setHistoryOpen]=useState(false);
+  const [historyBusy,setHistoryBusy]=useState(false);
+  useEffect(()=>{setHistoryOpen(false);setVersions([]);},[projectId]);
   const [full, setFull] = useState(false);
   const [supported, setSupported] = useState(false);
   useEffect(() => {
@@ -77,13 +83,19 @@ export function StudioModeBar({
             <select
               aria-label="Cloud session project"
               value={projectId}
-              onChange={event => onProject(event.target.value)}
+              disabled={busy||historyBusy}
+              onChange={event => {setHistoryOpen(false);onProject(event.target.value);}}
               className="h-8 max-w-[200px] rounded-full border border-white/[0.14] bg-black/30 px-3 text-[11.5px] text-white"
             >
               {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
             </select>
             <button type="button" disabled={busy} onClick={onSave} className={action}><CloudUpload className="h-3.5 w-3.5" /> Save</button>
             <button type="button" disabled={busy} onClick={onOpen} className={action}><CloudDownload className="h-3.5 w-3.5" /> Open</button>
+            <button type="button" disabled={busy||historyBusy} className={action} onClick={async()=>{setHistoryBusy(true);try{setVersions(await onVersions());setHistoryOpen(true);}catch(e){onError(String(e));}finally{setHistoryBusy(false);}}}><History size={14}/>Versions</button>
+            {historyOpen&&<div role="dialog" aria-label="Saved audio revisions" className="absolute right-4 top-14 z-50 w-72 rounded-xl border border-white/15 bg-[#18151d] p-3 shadow-2xl">
+              <div className="flex justify-between"><b className="text-xs text-white">Project revisions</b><button onClick={()=>setHistoryOpen(false)} className="text-xs text-zinc-300">Close</button></div>
+              <div className="mt-2 max-h-64 overflow-y-auto">{versions.length===0?<p className="text-xs text-zinc-400">No immutable versions yet.</p>:versions.map(v=><button key={v.id} type="button" disabled={busy} onClick={()=>{setHistoryOpen(false);onOpenRevision(v.id);}} className="block w-full rounded-md p-2 text-left text-xs text-white hover:bg-white/10">{new Date(v.created_at).toLocaleString()}</button>)}</div>
+            </div>}
           </>
         )}
         {mixer}

@@ -160,10 +160,12 @@ export function MediaUploadHeaderButton() {
 export function MediaLibraryClient({
   projects,
   initialAssets,
+  initialProjectId,
   userId
 }: {
   projects: ProjectOption[];
   initialAssets: LibraryAsset[];
+  initialProjectId?: string;
   userId: string;
 }) {
   const router = useRouter();
@@ -174,7 +176,7 @@ export function MediaLibraryClient({
 
   const [assets, setAssets] = useState<LibraryAsset[]>(initialAssets);
   const [customFolders, setCustomFolders] = useState<string[]>([]);
-  const [targetProjectId, setTargetProjectId] = useState(projects[0]?.id ?? "");
+  const [targetProjectId, setTargetProjectId] = useState(initialProjectId??projects[0]?.id??"");
   const [targetFolder, setTargetFolder] = useState("General");
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -186,9 +188,9 @@ export function MediaLibraryClient({
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "video" | "audio" | "image">("all");
-  const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [projectFilter, setProjectFilter] = useState<string>(initialProjectId??"all");
   const [folderFilter, setFolderFilter] = useState<string>("all");
-  const [selectedAsset, setSelectedAsset] = useState<LibraryAsset | null>(initialAssets[0] ?? null);
+  const [selectedAsset, setSelectedAsset] = useState<LibraryAsset | null>((initialProjectId ? initialAssets.find(a=>a.project_id===initialProjectId) : initialAssets[0]) ?? null);
   const [checkedIds, setCheckedIds] = useState<string[]>(initialAssets[0] ? [initialAssets[0].id] : []);
   const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
   const [editingName, setEditingName] = useState(initialAssets[0]?.original_filename ?? "");

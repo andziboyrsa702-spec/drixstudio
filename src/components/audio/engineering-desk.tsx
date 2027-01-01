@@ -4,7 +4,7 @@ import { studioKeys,defaultKeys,isKeyMap } from "@/lib/audio-shortcuts";
 import { RepairPanel } from "./repair-panel";
 import { DeliveryPanel } from "./delivery-panel";
 import { AutomationLaneEditor } from "./automation-lane-editor";
-import { AUDIO_GROUPS, WORKSPACE_STATE_KEY, type TrackGroup, type GroupBusSettings, type TrackAutomation, type DawTrack } from "@/lib/audio-studio-helpers";
+import { AUDIO_GROUPS, type TrackGroup, type GroupBusSettings, type TrackAutomation, type DawTrack } from "@/lib/audio-studio-helpers";
 import { busPath, valueAtAutomation, writeGesture, type AutomationPoint } from "@/lib/audio-timeline";
 import { discardTake, listTakes, recoverTake } from "@/lib/audio-journal";
 import { download } from "@/lib/audio-lab-client";
@@ -15,14 +15,13 @@ type Props=Omit<ComponentProps<typeof DeliveryPanel>,"run"> & Pick<ComponentProp
   routes:Record<string,TrackGroup|"master">;buses:Record<string,GroupBusSettings>;
   route:(id:string,bus:TrackGroup|"master")=>void;bus:(id:string,b:GroupBusSettings)=>void;
   automate:(id:string,a:TrackAutomation)=>void;play:()=>void;playing:boolean;time:number;
-  session:()=>unknown;restore:(json:string)=>void;recover:(wav:ArrayBuffer,offset:number)=>Promise<void>;
+  workspaceKey:string;legacyWorkspaceKey:string;session:()=>unknown;restore:(json:string)=>void;recover:(wav:ArrayBuffer,offset:number)=>Promise<void>;
   keys:Record<string,string>;changeKeys:(keys:Record<string,string>)=>void;
   missing:string[];relink:(i:number,file:File)=>Promise<void>;
 };
 const tabs=["Mix","Automation","Repair","Delivery","Recovery","Settings"];
-const versionPrefix=WORKSPACE_STATE_KEY+".version.";
-function versionKeys() {
-  return Object.keys(localStorage).filter(key=>key.startsWith(versionPrefix)||key===WORKSPACE_STATE_KEY+".backup").sort().reverse();
+function versionKeys(workspaceKey:string) {
+  return Object.keys(localStorage).filter(key=>key.startsWith(workspaceKey+".version.")||key===workspaceKey+".backup").sort().reverse();
 }
 function Automation({track,tracks,time,playing,play,lanes,automate,duration}:Props & {track:DawTrack}) {
   const [key,setKey]=useState<"volume"|"pan">("volume");
@@ -78,6 +77,7 @@ function Automation({track,tracks,time,playing,play,lanes,automate,duration}:Pro
 
 export function EngineeringDesk(props:Props) {
   const {tracks,track,buses,routes,route,bus,patch,close,playing,play}=props;
+  const versionPrefix=props.workspaceKey+".version.";
   const dialog=useRef<HTMLDialogElement>(null);
   const [tab,setTab]=useState(track?"Mix":"Recovery");
   const [bindings,setBindings]=useState(props.keys);
@@ -90,10 +90,10 @@ export function EngineeringDesk(props:Props) {
   useEffect(()=>{
     const node=dialog.current!;
     node.showModal();
-    try {setVersions(versionKeys());} catch {setMessage("Local versions unavailable.");}
+    try {setVersions(versionKeys(props.workspaceKey));} catch {setMessage("Local versions unavailable.");}
     void listTakes().then(setTakes).catch(()=>setMessage("Recording recovery unavailable."));
     return ()=>{node.close();job.current?.abort();};
-  },[]);
+  },[props.workspaceKey]);
   async function run(fn:(signal:AbortSignal)=>Promise<string>) {
     if(job.current) return;
     const controller=new AbortController();
@@ -155,7 +155,7 @@ export function EngineeringDesk(props:Props) {
               const data=props.session();
               if(tracks.some(t=>!t.localAudioKey&&!t.assetId)) throw Error("Some sources are temporary. Use the ZIP archive for these clips.");
               localStorage.setItem(versionPrefix+new Date().toISOString()+" "+name,JSON.stringify(data));
-              setVersions(versionKeys());return "Version saved.";
+              setVersions(versionKeys(props.workspaceKey));return "Version saved.";
             })}>Save version</button>
             <button disabled={!tracks.length} onClick={()=>run(async signal=>{
               const {default:Zip}=await import("jszip");
@@ -183,7 +183,13 @@ export function EngineeringDesk(props:Props) {
               if(confirm("Replace the current session with this version?"))props.restore(json);
               return "";
             })}>Restore version</button>
-            <button onClick={()=>run(async()=>{if(confirm("Delete this version?"))localStorage.removeItem(key);setVersions(versionKeys());return "";})}>Delete</button></div>)}
+            <button onClick={()=>run(async()=>{if(confirm("Delete this version?"))localStorage.removeItem(key);setVersions(versionKeys(props.workspaceKey));return "";})}>Delete</button></div>)}
+          <button onClick={()=>run(async()=>{
+            if(!confirm("Older local sessions were not tied to an account. Only restore if this is your session on this device."))return "";
+            const json=localStorage.getItem(props.legacyWorkspaceKey)??localStorage.getItem(props.legacyWorkspaceKey+".backup");
+            if(!json)return "No older local draft found.";
+            props.restore(json);return "Older draft restored.";
+          })}>Recover older local draft</button>
           {!!props.missing.length&&<h3>Missing sources</h3>}
           {props.missing.map((label,i)=><div key={i}><label>Relink {label}<input type="file" accept="audio/*" onChange={e=>{
             const file=e.target.files?.[0];if(file)void run(async()=>{await props.relink(i,file);return "Relinked "+label;});

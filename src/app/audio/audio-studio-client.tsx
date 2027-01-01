@@ -127,7 +127,8 @@ import {
 import { connectPluginChain, createPluginSlot, PLUGIN_BY_ID, type PluginChainSlot } from "@/lib/audio-plugin-rack-50";
 import { useMixHistory } from "@/components/audio/use-mix-history";
 import { StudioModeBar, modeForDockKey, MODE_TABS, type StudioMode } from "@/components/audio/studio-mode-bar";
-import { loadCloudSession, saveCloudSession } from "@/lib/audio-session-cloud";
+import { scopedDraftKey } from "@/lib/production-core";
+import { loadCloudSession, saveCloudSession, listCloudRevisions } from "@/lib/audio-session-cloud";
 
 export type StudioAudioAsset = {
   id: string;
@@ -236,13 +237,16 @@ export function AudioStudioClient({
   assets,
   initialProjectId,
   initialSampleRate,
+  userId,
   projects
 }: {
   assets: StudioAudioAsset[];
   initialProjectId?: string;
   initialSampleRate: ExportSampleRate;
+  userId:string;
   projects: Array<{ id: string; name: string }>;
 }) {
+  const workspaceKey=scopedDraftKey(WORKSPACE_STATE_KEY,userId,initialProjectId);
   const [selectedAssetId, setSelectedAssetId] = useState(
     () => assets.find(a => a.project_id === initialProjectId)?.id ?? assets[0]?.id ?? ""
   );
@@ -756,7 +760,7 @@ export function AudioStudioClient({
     if (restoredWorkspaceRef.current) return;
     setInitialized(true);
     try {
-      const raw = localStorage.getItem(WORKSPACE_STATE_KEY);
+      const raw = localStorage.getItem(workspaceKey);
       if (!raw) { restoredWorkspaceRef.current = true; return; }
       const saved = JSON.parse(raw) as SavedWorkspace;
       restoredWorkspaceRef.current = true;
@@ -767,7 +771,7 @@ export function AudioStudioClient({
       restoredWorkspaceRef.current = true;
       // ignore invalid saved state
     }
-  }, [assets, applyWorkspace]);
+  }, [assets, applyWorkspace, workspaceKey]);
 
   const buildWorkspacePayload = useCallback(() => {
     return {
@@ -871,15 +875,15 @@ export function AudioStudioClient({
     const save = () => {
       try {
         const snapshot=buildWorkspacePayload();
-        const previous=localStorage.getItem(WORKSPACE_STATE_KEY);
+        const previous=localStorage.getItem(workspaceKey);
         const next=JSON.stringify(snapshot);
-        if(previous && previous!==next && !sessionStorage.getItem("drix-backup-initialized")) {
+        if(previous && previous!==next && !sessionStorage.getItem(workspaceKey+".backup-initialized")) {
           try {
-            localStorage.setItem(WORKSPACE_STATE_KEY+".backup",previous);
-            sessionStorage.setItem("drix-backup-initialized","1");
+            localStorage.setItem(workspaceKey+".backup",previous);
+            sessionStorage.setItem(workspaceKey+".backup-initialized","1");
           } catch { /* prioritize current session */ }
         }
-        localStorage.setItem(WORKSPACE_STATE_KEY,next);
+        localStorage.setItem(workspaceKey,next);
         for(const track of snapshot.savedTracks) {
           const key=track.localAudioKey;
           const id=key && journalCleanup.current.get(key);
@@ -896,7 +900,7 @@ export function AudioStudioClient({
     pendingSave.current = save;
     const timer = window.setTimeout(save, 400);
     return () => window.clearTimeout(timer);
-  }, [buildWorkspacePayload, restoring, initialized]);
+  }, [buildWorkspacePayload, restoring, initialized,workspaceKey]);
 
   const getAudioContext = useCallback(() => {
     if (!audioCtxRef.current) {
@@ -3247,17 +3251,18 @@ export function AudioStudioClient({
     setStatus("Saving session to your project…");
     try {
       const payload = buildWorkspacePayload();
-      // Include every track, also ones that exist only in memory.
-      const savedTracks = tracks.map(t => ({
-        trackId: t.id, laneKey: t.laneKey, frozen: t.frozen, assetId: t.assetId, localAudioKey: t.localAudioKey, name: t.name, group: t.group,
-        volume: t.volume, pan: t.pan, mono: t.mono, muted: t.muted, solo: t.solo, trimStart: t.trimStart,
-        trimEnd: t.trimEnd, offset: t.offset, crossfadeSec: t.crossfadeSec, clipGainDb: t.clipGainDb,
-        fadeInSec: t.fadeInSec, fadeOutSec: t.fadeOutSec
+      if(missing.length) throw Error("Relink missing tracks before saving a complete revision.");
+      const savedTracks=tracks.map(t=>({
+        ...payload.savedTracks.find(saved=>saved.trackId===t.id),
+        trackId:t.id,laneKey:t.laneKey,frozen:t.frozen,color:t.color,speaker:t.speaker,inverted:t.inverted,thaw:t.thaw,
+        assetId:t.assetId,localAudioKey:t.localAudioKey,name:t.name,group:t.group,volume:t.volume,pan:t.pan,mono:t.mono,
+        muted:t.muted,solo:t.solo,trimStart:t.trimStart,trimEnd:t.trimEnd,offset:t.offset,crossfadeSec:t.crossfadeSec,
+        clipGainDb:t.clipGainDb,fadeInSec:t.fadeInSec,fadeOutSec:t.fadeOutSec
       }));
       await saveCloudSession(createClient(), cloudProjectId, { ...payload, savedTracks }, saved => {
         const track = tracks.find(t => t.id === saved.trackId);
-        return track ? audioBufferToPcmWav(track.originalBuffer) : null;
-      });
+        return track ? audioBufferToPcmWav(track.buffer, 32) : null;
+      }, async saved=> saved.thaw?await loadLocalAudioBlob(saved.thaw.key):null);
       setStatus("Session saved to your project.");
     } catch (err) {
       setStatus(`Cloud save failed: ${err instanceof Error ? err.message : "Error"}`);
@@ -3266,13 +3271,13 @@ export function AudioStudioClient({
     }
   }
 
-  async function handleCloudOpen() {
+  async function handleCloudOpen(revisionId?:string) {
     if (!cloudProjectId) return;
     if (tracks.length > 0 && !window.confirm("Replace the session on screen with the saved one?")) return;
     setCloudBusy(true);
     setStatus("Opening saved session…");
     try {
-      const saved = await loadCloudSession<SavedWorkspace>(createClient(), cloudProjectId, saveLocalAudioBlob);
+      const saved = await loadCloudSession<SavedWorkspace>(createClient(), cloudProjectId, saveLocalAudioBlob, revisionId);
       stopPlayback();
       if (tracks.length > 0) pushTrackHistory();
       applyWorkspace(saved);
@@ -3338,6 +3343,8 @@ export function AudioStudioClient({
           const trimEnd=Math.min(buffer.duration,activeTrack.trimEnd+(buffer.duration-activeTrack.buffer.duration));
           pushTrackHistory();updateTrack(activeTrack.id,{localAudioKey,assetId:undefined,buffer,trimEnd,peaks:computePeaks(buffer)});
         }}
+        workspaceKey={workspaceKey}
+        legacyWorkspaceKey={WORKSPACE_STATE_KEY}
         session={buildWorkspacePayload}
         restore={json=>{
           const saved=JSON.parse(json) as SavedWorkspace;
@@ -3375,6 +3382,8 @@ export function AudioStudioClient({
         busy={cloudBusy}
         onSave={() => void handleCloudSave()}
         onOpen={() => void handleCloudOpen()}
+        onVersions={async()=>{if(!cloudProjectId)return [];return listCloudRevisions(createClient(),cloudProjectId);}}
+        onOpenRevision={id=>void handleCloudOpen(id)}
       />
       <dialog ref={exportDialog} aria-labelledby="render-title" className="render-sheet">
         <form method="dialog">

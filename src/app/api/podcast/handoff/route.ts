@@ -5,6 +5,8 @@ import { canUserEditProject } from "@/lib/server-project-access";
 import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 import { requireUserCapability } from "@/lib/server/capability-guard";
 
+import { sourceRangeValid } from "@/lib/production-core";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
@@ -26,6 +28,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({error:"Invalid body."},{status:400});
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
   const sourceAssetId = typeof body.sourceAssetId === "string" ? body.sourceAssetId : "";
   const moments = Array.isArray(body.moments) ? body.moments.slice(0, 12) : [];
@@ -49,7 +52,7 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (!source) return NextResponse.json({ error: "Source podcast video not found in this project." }, { status: 404 });
 
-  const allTranscript = Array.isArray(body.transcript) ? body.transcript : [];
+  const allTranscript = Array.isArray(body.transcript) ? body.transcript.slice(0, 10000) : [];
   const rows: Array<{
     id: string;
     project_id: string;
@@ -76,9 +79,9 @@ export async function POST(request: Request) {
   for (const item of moments) {
     if (!item || typeof item !== "object") continue;
     const m = item as Record<string, unknown>;
-    const start = Math.max(0, Number(m.start) || 0);
-    const end = Math.min(start + 180, Number(m.end) || start + 30);
-    if (end <= start + 1) continue;
+    const start = typeof m.start === "number" ? m.start : NaN;
+    const end = typeof m.end === "number" ? m.end : NaN;
+    if (!sourceRangeValid(start,end,source.duration_ms,180) || end <= start + 1) return NextResponse.json({error:"A clip exceeds its source or has invalid timings."},{status:400});
     const title = typeof m.title === "string" && m.title.trim() ? m.title.trim().slice(0, 120) : `Podcast Clip ${rows.length + 1}`;
     const hook = typeof m.hook === "string" ? m.hook.slice(0, 500) : "";
 
@@ -89,26 +92,26 @@ export async function POST(request: Request) {
       .slice(0, 200)
       .map((seg, idx) => {
         const segStart = Math.max(0, Number((Math.max(Number(seg.start), start) - start).toFixed(2)));
-        const segEnd = Math.max(segStart + 0.1, Number((Math.min(Number(seg.end), end) - start).toFixed(2)));
-        const rawWords = Array.isArray(seg.words) ? seg.words : [];
+        const segEnd = Math.min(end-start, Math.max(segStart, Number((Math.min(Number(seg.end), end) - start).toFixed(2))));
+        const rawWords = Array.isArray(seg.words) ? seg.words.slice(0, 1000) : [];
         const words = rawWords
           .filter((w): w is Record<string, unknown> => Boolean(w && typeof w === "object"))
           .filter(w => Number(w.end) > start && Number(w.start) < end)
           .map(w => ({
             word: String(w.word ?? ""),
             start: Math.max(0, Number((Number(w.start) - start).toFixed(2))),
-            end: Math.max(0.05, Number((Math.min(Number(w.end), end) - start).toFixed(2))),
-          }));
+            end: Math.min(end-start, Number((Math.min(Number(w.end), end) - start).toFixed(2))),
+          })).filter(w=>w.end>w.start);
         return {
           id: `handoff-${rows.length}-${idx}`,
           start: segStart,
           end: segEnd,
           speaker: typeof seg.speaker === "string" ? seg.speaker : "",
-          text: String(seg.text ?? "").trim(),
+          text: String(seg.text ?? "").slice(0,4000).trim(),
           ...(words.length > 0 ? { words } : {}),
         };
       })
-      .filter(c => c.text.length > 0);
+      .filter(c => c.text.length > 0 && c.end > c.start);
 
     rows.push({
       id: crypto.randomUUID(),
@@ -120,7 +123,7 @@ export async function POST(request: Request) {
       start_seconds: start,
       end_seconds: end,
       approval_status: "pending",
-      analysis_score: typeof m.score === "number" ? Math.max(0, Math.min(100, Math.round(m.score))) : 72,
+      analysis_score: typeof m.score === "number" && Number.isFinite(m.score) ? Math.max(0, Math.min(100, Math.round(m.score))) : 0,
       analysis_signals: ["Sent from Podcast Studio", ...(captionSegments.length > 0 ? ["Reused episode transcript"] : [])],
       caption_segments: captionSegments,
       reframe_config: { panX: 0, zoom: 120, speed: 1, colorPreset: "Rec.709 Neutral" },

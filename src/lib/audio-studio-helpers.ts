@@ -200,9 +200,9 @@ export async function loadLocalAudioBlob(key: string): Promise<Blob | null> {
   return result;
 }
 
-export function audioBufferToPcmWav(buffer: AudioBuffer): Blob {
+export function audioBufferToPcmWav(buffer: AudioBuffer, bitDepth: 24 | 32 = 24): Blob {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel).slice());
-  return new Blob([encodeWavWithFormat(channels, buffer.sampleRate, 24)], { type: "audio/wav" });
+  return new Blob([encodeWavWithFormat(channels, buffer.sampleRate, bitDepth)], { type: "audio/wav" });
 }
 
 

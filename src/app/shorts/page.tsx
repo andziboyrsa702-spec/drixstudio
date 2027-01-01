@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
 import { ShortsFactoryClient, type ShortsFactoryAsset, type ShortsSourceVideo } from "./shorts-factory-client";
@@ -18,7 +19,10 @@ export default async function ShortsFactoryPage({ searchParams }: Props) {
       .limit(150)
   ]);
 
-  const items = media ?? [];
+  const requestedProject=(projects??[]).find(p=>p.id===params.project)?.id;
+  if(params.project&&!requestedProject)notFound();
+  const projectMedia=requestedProject?await supabase.from("media_assets").select("id, project_id, object_path, original_filename, media_type, size_bytes, mime_type,duration_ms").eq("project_id",requestedProject).in("media_type",["video","audio","image"]).order("created_at",{ascending:false}).limit(150):null;
+  const items=Array.from(new Map([...(projectMedia?.data??[]),...(media??[])].map(a=>[a.id,a])).values());
   const paths = items.map(item => item.object_path);
   const signedMap = new Map<string, string>();
 
@@ -66,7 +70,7 @@ export default async function ShortsFactoryPage({ searchParams }: Props) {
         projects={projects ?? []}
         videos={videos}
         assets={assets}
-        initialProjectId={params.project}
+        initialProjectId={requestedProject}
         userId={user.id}
       />
     </StudioShell>

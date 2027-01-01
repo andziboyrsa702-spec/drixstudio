@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { requireStudioUser } from "@/lib/studio-data";
@@ -5,9 +6,10 @@ import { StudioShell } from "@/components/studio-shell";
 import { formatBytes } from "@/lib/timecode";
 import { MediaLibraryClient, MediaUploadHeaderButton, type LibraryAsset } from "./media-library-client";
 
-export default async function MediaPage() {
+export default async function MediaPage({searchParams}:{searchParams:Promise<{project?:string}>}) {
   const { supabase, user, displayName } = await requireStudioUser();
 
+  const params=await searchParams;
   const [{ data: projects }, { data: assets }] = await Promise.all([
     supabase.from("projects").select("id, name").order("updated_at", { ascending: false }),
     supabase
@@ -22,7 +24,10 @@ export default async function MediaPage() {
   const projectList = projects ?? [];
   const projectMap = new Map(projectList.map(p => [p.id, p.name]));
 
-  const assetList = assets ?? [];
+  const selectedProject=projectList.find(p=>p.id===params.project)?.id;
+  if(params.project&&!selectedProject)notFound();
+  const extra=selectedProject?await supabase.from("media_assets").select("id,project_id,object_path,original_filename,media_type,mime_type,size_bytes,metadata,created_at").eq("project_id",selectedProject).order("created_at",{ascending:false}).limit(200):null;
+  const assetList = Array.from(new Map([...(extra?.data??[]),...(assets??[])].map(a=>[a.id,a])).values());
   const signedMap = new Map<string, string>();
   const paths = assetList.map(a => a.object_path).filter((p): p is string => Boolean(p));
   if (paths.length > 0) {
@@ -72,7 +77,7 @@ export default async function MediaPage() {
         </div>
       }
     >
-      <MediaLibraryClient projects={projectList} initialAssets={hydrated} userId={user.id} />
+      <MediaLibraryClient projects={projectList} initialAssets={hydrated} userId={user.id} initialProjectId={selectedProject} />
     </StudioShell>
   );
 }

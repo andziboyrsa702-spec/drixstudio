@@ -917,7 +917,7 @@ export function OverviewDashboard({
                     </Link>
                     <div className="flex flex-wrap items-center justify-between gap-2 px-2">
                       <div className="min-w-0">
-                        <Link href={`/editor/${project.id}`} className="block truncate text-[13.5px] font-semibold text-white">
+                        <Link href={`/projects/${project.id}`} className="block truncate text-[13.5px] font-semibold text-white">
                           {project.name}
                         </Link>
                         <div className="text-[11px] text-[#b3aab6]">
@@ -982,7 +982,7 @@ export function OverviewDashboard({
                   </div>
                   <div className="px-2 pb-1.5 pt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <Link href={`/editor/${project.id}`} className="truncate text-[13.5px] font-semibold text-white hover:text-[#ffc2ca]">
+                      <Link href={`/projects/${project.id}`} className="truncate text-[13.5px] font-semibold text-white hover:text-[#ffc2ca]">
                         {project.name}
                       </Link>
                       <span

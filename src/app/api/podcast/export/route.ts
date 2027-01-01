@@ -38,9 +38,11 @@ import {
   buildFfmpegSplitRetentionFilter,
   type AntiScrollBeat
 } from "@/lib/shorts-pro-engine";
+import { sourceRangeValid } from "@/lib/production-core";
+import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import {
   createPodcastRenderJob,
-  deletePodcastRenderJob,
   getPodcastRenderJob,
   updatePodcastRenderJob
 } from "@/lib/podcast-render-jobs";
@@ -190,7 +192,8 @@ async function executePodcastRender(
   let musicPath: string | null = null;
   if (params.musicSignedUrl) {
     const mRes = await fetch(params.musicSignedUrl, { signal: AbortSignal.timeout(60_000) });
-    if (mRes.ok) {
+    if (!mRes.ok) throw Error("Could not download selected music.");
+    {
       musicPath = path.join(workDir, "music-bed.audio");
       await fs.writeFile(musicPath, Buffer.from(await mRes.arrayBuffer()));
     }
@@ -413,21 +416,24 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Render job not found or expired." }, { status: 404 });
   }
 
+  const {data: accessible}=await supabase.from("projects").select("id").eq("id",job.projectId).maybeSingle();
+  if(!accessible)return NextResponse.json({error:"Render job is unavailable."},{status:404});
   if (wantDownload) {
     if (job.status !== "done" || !job.outputPath || !job.filename) {
       return NextResponse.json({ error: "Render is not finished yet." }, { status: 409 });
     }
-    const buf = await fs.readFile(job.outputPath);
+    const stat = await fs.stat(job.outputPath).catch(()=>null);
+    if(!stat?.isFile())return NextResponse.json({error:"Render file is no longer available. Export again."},{status:410});
+    const stream=Readable.toWeb(createReadStream(job.outputPath)) as ReadableStream<Uint8Array>;
     const asciiName = job.filename.replace(/[^\x20-\x7E]/g, "_");
     const contentType = job.contentType || "video/mp4";
     const savedAssetId = job.savedAssetId;
-    deletePodcastRenderJob(job.id);
-    return new NextResponse(buf, {
+    return new NextResponse(stream, {
       status: 200,
       headers: {
         "Content-Type": contentType,
         "Content-Disposition": `attachment; filename="${asciiName}"`,
-        "Content-Length": String(buf.byteLength),
+        "Content-Length": String(stat.size),
         "Cache-Control": "no-store",
         "X-Drix-Export-Filename": asciiName,
         ...(savedAssetId ? { "X-Drix-Saved-Asset-Id": savedAssetId } : {})
@@ -465,6 +471,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Valid JSON request body required." }, { status: 400 });
   }
 
+  if(!body||typeof body!=="object"||Array.isArray(body))return NextResponse.json({error:"Invalid body."},{status:400});
   const shortsClipId=typeof body.shortsClipId==="string"?body.shortsClipId:"";
   if(!shortsClipId){const gate=await requireUserCapability(supabase,user.id,"multiCamPodcast","Podcast Studio Export");if(!gate.ok)return gate.response;}
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
@@ -481,7 +488,7 @@ export async function POST(request: Request) {
   const segments: ExportSegmentInput[] = [];
   let totalDuration = 0;
   for (const item of rawSegments) {
-    if (!item || typeof item !== "object") continue;
+    if (!item || typeof item !== "object") return NextResponse.json({error:"Invalid segment."},{status:400});
     const rec = item as Record<string, unknown>;
     const assetId = typeof rec.assetId === "string" ? rec.assetId : "";
     const startSec = Number(rec.startSec);
@@ -564,7 +571,7 @@ export async function POST(request: Request) {
   const uniqueAssetIds = Array.from(new Set(segments.map(s => s.assetId)));
   const { data: assets, error: assetErr } = await supabase
     .from("media_assets")
-    .select("id, project_id, object_path")
+    .select("id, project_id, object_path, media_type, duration_ms")
     .eq("project_id", projectId)
     .in("id", uniqueAssetIds);
 
@@ -572,6 +579,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "One or more camera assets were not found in this project." }, { status: 404 });
   }
 
+  if(segments.some(seg=>{const a=assets.find(a=>a.id===seg.assetId);return !a||a.media_type!=="video"||!sourceRangeValid(seg.startSec,seg.endSec,a.duration_ms);}))return NextResponse.json({error:"One or more camera segments exceed their video source."},{status:400});
   const assetUrlMap = new Map<string, { url: string; ext: string }>();
   for (const a of assets) {
     const { data: signed } = await supabase.storage.from("project-media").createSignedUrl(a.object_path, 900);
@@ -588,11 +596,13 @@ export async function POST(request: Request) {
       .select("object_path")
       .eq("id", musicAssetId)
       .eq("project_id", projectId)
+      .eq("media_type","audio")
       .maybeSingle();
     if (mAsset?.object_path) {
       const { data: mSigned } = await supabase.storage.from("project-media").createSignedUrl(mAsset.object_path, 900);
       musicSignedUrl = mSigned?.signedUrl ?? null;
     }
+    if(!musicSignedUrl)return NextResponse.json({error:"Selected music is unavailable in this project."},{status:400});
   }
 
   const renderParams: RenderJobParams = {
@@ -623,7 +633,7 @@ export async function POST(request: Request) {
   if (isAsync) {
     const jobId = crypto.randomUUID();
     const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "drix-pod-job-"));
-    createPodcastRenderJob({ id: jobId, userId: user.id, projectId, totalSegments: segments.length });
+    try{createPodcastRenderJob({ id: jobId, userId: user.id, projectId, totalSegments: segments.length });}catch{await fs.rm(workDir,{recursive:true,force:true});return NextResponse.json({error:"Local render queue unavailable or full."},{status:503});}
     updatePodcastRenderJob(jobId, { workDir });
 
     void (async () => {

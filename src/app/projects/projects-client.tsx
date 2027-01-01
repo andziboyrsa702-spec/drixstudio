@@ -337,7 +337,7 @@ export function ProjectsClient({
 
               <div>
                 <h2 className="truncate text-[26px] font-semibold leading-tight tracking-[-0.03em] text-white sm:text-[28px]">
-                  <Link href={`/editor/${heroProject.id}`} className="hover:underline">
+                  <Link href={`/projects/${heroProject.id}`} className="hover:underline">
                     {heroProject.name}
                   </Link>
                 </h2>
@@ -372,6 +372,7 @@ export function ProjectsClient({
                 >
                   <Film className="h-3.5 w-3.5" /> Open in Editor
                 </Link>
+                <Link href={`/projects/${heroProject.id}`} className="studio-keycap inline-flex h-8 items-center rounded-[9px] px-3 text-[12px] text-white">Production workspace</Link>
                 <Link href={`/audio?project=${heroProject.id}`} className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded-[9px] px-3 text-[12px] font-medium text-[#f5f5f7]">
                   <AudioLines className="h-3.5 w-3.5" /> Audio
                 </Link>
@@ -538,7 +539,7 @@ export function ProjectsClient({
                 <div className="flex flex-1 flex-col gap-2.5 p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="min-w-0 truncate text-[15px] font-semibold text-white">
-                      <Link href={`/editor/${project.id}`} className="hover:underline">
+                      <Link href={`/projects/${project.id}`} className="hover:underline">
                         {project.name}
                       </Link>
                     </h3>
@@ -661,7 +662,7 @@ export function ProjectsClient({
                     className="grid grid-cols-[1.6fr_0.9fr_0.8fr_0.7fr_1.2fr] items-center gap-3 px-4 py-3 text-[12.5px] hover:bg-[rgba(255,255,255,0.07)]"
                   >
                     <div className="min-w-0">
-                      <Link href={`/editor/${project.id}`} className="truncate font-medium text-white hover:underline">
+                      <Link href={`/projects/${project.id}`} className="truncate font-medium text-white hover:underline">
                         {project.name}
                       </Link>
                       <div className="text-[11px] text-[#71717a]">

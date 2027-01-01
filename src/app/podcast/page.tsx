@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
 import { PlanPageLock } from "@/components/plan-gate";
@@ -45,7 +46,10 @@ export default async function PodcastStudioPage({ searchParams }: Props) {
       .limit(120)
   ]);
 
-  const items = media ?? [];
+  const requestedProject=(projects??[]).find(p=>p.id===params.project)?.id;
+  if(params.project&&!requestedProject)notFound();
+  const projectMedia=requestedProject?await supabase.from("media_assets").select("id, project_id, object_path, original_filename, size_bytes, mime_type, media_type").eq("project_id",requestedProject).in("media_type",["video","audio"]).order("created_at",{ascending:false}).limit(120):null;
+  const items=Array.from(new Map([...(projectMedia?.data??[]),...(media??[])].map(a=>[a.id,a])).values());
   const paths = items.map(item => item.object_path);
   const signedMap = new Map<string, string>();
 
@@ -92,7 +96,7 @@ export default async function PodcastStudioPage({ searchParams }: Props) {
         projects={projects ?? []}
         videos={videos}
         musicAssets={musicAssets}
-        initialProjectId={params.project}
+        initialProjectId={requestedProject}
         userId={user.id}
       />
     </StudioShell>

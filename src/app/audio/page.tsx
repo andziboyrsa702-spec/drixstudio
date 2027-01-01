@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { requireStudioUser } from "@/lib/studio-data";
 import "./studio.css";
 import { AudioStudioClient, type StudioAudioAsset } from "./audio-studio-client";
@@ -22,7 +23,10 @@ export default async function AudioStudioPage({ searchParams }: Props) {
   const rawPreferences = preferenceRow?.preferences && typeof preferenceRow.preferences === "object" ? preferenceRow.preferences as Record<string, unknown> : {};
   const initialSampleRate = [44100, 48000, 96000].includes(Number(rawPreferences.defaultSampleRate)) ? Number(rawPreferences.defaultSampleRate) as 44100 | 48000 | 96000 : 48000;
   const projectMap = new Map((projects ?? []).map(p => [p.id, p.name]));
-  const mediaList = media ?? [];
+  const requestedProject=(projects??[]).find(p=>p.id===params.project)?.id;
+  if(params.project&&!requestedProject)notFound();
+  const projectMedia=requestedProject?await supabase.from("media_assets").select("id, project_id, object_path, original_filename, media_type").eq("project_id",requestedProject).in("media_type",["audio","video"]).order("created_at",{ascending:false}).limit(100):null;
+  const mediaList=Array.from(new Map([...(projectMedia?.data??[]),...(media??[])].map(a=>[a.id,a])).values());
   const signedMap = new Map<string, string>();
   const paths = mediaList.map(m => m.object_path).filter((p): p is string => Boolean(p));
   if (paths.length > 0) {
@@ -41,6 +45,6 @@ export default async function AudioStudioPage({ searchParams }: Props) {
   }));
 
   return (
-    <AudioStudioClient assets={assets} initialProjectId={params.project} initialSampleRate={initialSampleRate} projects={projects ?? []} />
+    <AudioStudioClient key={requestedProject??"unassigned"} userId={user.id} assets={assets} initialProjectId={requestedProject} initialSampleRate={initialSampleRate} projects={projects ?? []} />
   );
 }

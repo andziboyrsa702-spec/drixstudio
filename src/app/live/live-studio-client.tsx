@@ -75,6 +75,7 @@ import { ReplayBufferPanel } from "@/components/live/replay-buffer-panel";
 import { BroadcastAudioProcessingPanel } from "@/components/live/broadcast-audio-processing-panel";
 import { ProductionDesk } from "@/components/live/production-desk";
 import { keyGreen, type Layer } from "@/lib/live-production";
+import { recordingFormat } from "@/lib/production-core";
 import { RecordingJournal, readRecording, videoMime } from "@/lib/live-recording-journal";
 import { QrCodeSvg } from "@/components/live/qr-code-svg";
 
@@ -187,6 +188,7 @@ function classifyCameraDevice(label: string): string {
 
 export function LiveStudioClient({
   projects,
+  initialProjectId,
   userId,
   planTier = "starter",
   isSubscribed = false,
@@ -194,6 +196,7 @@ export function LiveStudioClient({
   maxRtmpDestinations = 1
 }: {
   projects: ProjectOption[];
+  initialProjectId?: string;
   userId: string;
   planTier?: "starter" | "creator" | "professional" | "studio";
   isSubscribed?: boolean;
@@ -498,7 +501,7 @@ export function LiveStudioClient({
   const [recSeconds, setRecSeconds] = useState(0);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
-  const [targetProjectId, setTargetProjectId] = useState(projects[0]?.id ?? "");
+  const [targetProjectId, setTargetProjectId] = useState(projects.find(p=>p.id===initialProjectId)?.id ?? projects[0]?.id ?? "");
   const [savingToProject, setSavingToProject] = useState(false);
   const [status, setStatus] = useState("Click Scan Cameras & Mics to detect built-in webcams, USB capture cards, virtual cameras, and microphones.");
 
@@ -4445,11 +4448,12 @@ export function LiveStudioClient({
       const supabase = createClient();
       const nowStamp = new Date();
       const pad = (n: number) => String(n).padStart(2, "0");
-      const filename = `Live Broadcast ${nowStamp.getFullYear()}-${pad(nowStamp.getMonth() + 1)}-${pad(nowStamp.getDate())} ${pad(nowStamp.getHours())}-${pad(nowStamp.getMinutes())}.webm`;
+      const format=recordingFormat(recordedBlob.type);
+      const filename = `Live Broadcast ${nowStamp.getFullYear()}-${pad(nowStamp.getMonth() + 1)}-${pad(nowStamp.getDate())} ${pad(nowStamp.getHours())}-${pad(nowStamp.getMinutes())}.${format.extension}`;
       const objectPath = `${targetProjectId}/${crypto.randomUUID()}-${filename}`;
       const { error: upErr } = await supabase.storage
         .from("project-media")
-        .upload(objectPath, recordedBlob, { contentType: "video/webm", upsert: false });
+        .upload(objectPath, recordedBlob, { contentType: format.mime, upsert: false });
       if (upErr) throw new Error(upErr.message);
 
       const { error: dbErr } = await supabase.from("media_assets").insert({
@@ -4459,11 +4463,11 @@ export function LiveStudioClient({
         object_path: objectPath,
         original_filename: filename,
         media_type: "video",
-        mime_type: "video/webm",
+        mime_type: format.mime,
         size_bytes: recordedBlob.size,
-        metadata: { folder: "Live Recordings" }
+        metadata: { folder: "Live Recordings", estimatedDurationMs: recSeconds>0?recSeconds*1000:null }
       });
-      if (dbErr) throw new Error(dbErr.message);
+      if (dbErr) { await supabase.storage.from("project-media").remove([objectPath]); throw new Error(dbErr.message); }
       setStatus(`Saved ${filename} to your project Media Library.`);
     } catch (err) {
       setStatus(`Upload failed: ${err instanceof Error ? err.message : "Error"}`);
