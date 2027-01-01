@@ -44,7 +44,7 @@ export async function POST(request: Request) {
 
   const { data: job, error: jobError } = await supabase
     .from("render_jobs")
-    .select("id, project_id, status, output_bucket, output_path, output_mime_type, output_size_bytes")
+    .select("id, project_id, status, output_bucket, output_path, output_mime_type, output_size_bytes").neq("job_type","proxy")
     .eq("id", exportId)
     .maybeSingle();
   if (jobError || !job) return NextResponse.json({ error: "Export not found or access denied." }, { status: 404 });

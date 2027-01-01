@@ -33,3 +33,16 @@ export function transportLoopBounds(duration:number,loop:boolean,range:{start:nu
   if(loop&&range&&range.start>=0&&range.end>range.start&&range.start<duration)return {start:range.start,end:Math.min(duration,range.end)};
   return {start:0,end:duration};
 }
+
+/** One enabled layer per track, in bottom-to-top compositing order. */
+export function activeVideoLayers<T extends TransportClip>(clips:readonly T[],time:number):T[]{
+ return (["V1","V2","V3"] as const).flatMap(track=>{
+  let hit:T|undefined;
+  for(const c of clips)if(!c.disabled&&c.trackId===track&&time>=c.startTime&&time<c.startTime+transportLength(c)&&(!hit||c.startTime>=hit.startTime))hit=c;
+  return hit?[hit]:[];
+ });
+}
+export function frameTime(seconds:number,fps:number){
+ if(!Number.isFinite(seconds)||!Number.isFinite(fps)||fps<=0)return 0;
+ return Math.round(Math.max(0,seconds)*fps)/fps;
+}

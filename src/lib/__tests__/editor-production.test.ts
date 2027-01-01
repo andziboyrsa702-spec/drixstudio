@@ -13,7 +13,9 @@ test("privacy and layered delivery preflight rejects unsupported effects and acc
  const solid=[{...clip,sequenceMeta:{mosaicBoxes:[{mode:"solid",x:50,y:50,width:20,height:20,startTime:0,endTime:5}]}}];
  assert.deepEqual(editorDeliveryIssues(solid,"cloud"),[]);
  assert.ok(editorDeliveryIssues([{...clip,sequenceMeta:{mosaicBoxes:[{mode:"solid",x:NaN,y:50,width:20,height:20,startTime:0,endTime:5}]}}],"local").length);
- assert.ok(editorDeliveryIssues([clip,{...clip,assetId:id2,trackId:"V2",startTime:2}],"local").some(x=>x.includes("Overlapping")));
+ assert.deepEqual(editorDeliveryIssues([clip,{...clip,assetId:id2,trackId:"V2",startTime:2}],"local"),[]);
+ assert.ok(editorDeliveryIssues([clip,{...clip,assetId:id2,trackId:"V1",startTime:2}],"local").some(x=>x.includes("Overlapping")));
+ assert.ok(editorDeliveryIssues([clip,{...clip,assetId:id2,trackId:"V2",startTime:2,effects:{glow:50}}],"local").some(x=>x.includes("Overlapping")));
  assert.deepEqual(editorDeliveryIssues([clip,{...clip,assetId:id2,trackId:"V2",startTime:5}],"local"),[]);
 });
 test("cloud payload does not lose enabled clips or visibility and does not resurrect disabled sources",()=>{

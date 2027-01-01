@@ -92,7 +92,7 @@ export async function POST(request: Request) {
   if (exportIds.length > 0) {
     const { data: renders } = await supabase
       .from("render_jobs")
-      .select("id, output_bucket, output_path, output_mime_type, output_size_bytes")
+      .select("id, output_bucket, output_path, output_mime_type, output_size_bytes").neq("job_type","proxy")
       .in("id", exportIds);
     const itemsToInsert = (renders ?? [])
       .filter((r) => r.output_path)

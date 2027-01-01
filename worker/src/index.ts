@@ -1,3 +1,4 @@
+import {proxyArgs,validProxyDuration} from "./editing-proxy.js";
 import {buildShortMotionFilters} from "./shorts-motion.js";
 import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
@@ -13,6 +14,7 @@ import { Readable, Transform } from "node:stream";
 
 type RenderJob = {
   id: string;
+  job_type?:string;
   project_id: string;
   input_timeline: unknown;
   output_bucket: "project-exports";
@@ -142,7 +144,7 @@ type MediaAsset = {
 };
 
 type Probe = {
-  streams: Array<{ codec_type?: string; width?: number; height?: number; duration?: string }>;
+  streams: Array<{ codec_type?: string; width?: number; height?: number; duration?: string; nb_frames?:string; start_time?:string }>;
   format?: { duration?: string };
 };
 
@@ -558,6 +560,27 @@ async function renderJob(job: RenderJob) {
   }, 60_000);
   heartbeat.unref();
   try {
+    let outputFile:string;
+    if(job.job_type==="proxy"){
+      const input=Array.isArray(job.input_timeline)?job.input_timeline[0]:null;
+      if(!input||!job.usage_reservation_id||typeof input.assetId!=="string"||typeof input.sourcePath!=="string"||!Number.isFinite(input.reservedSeconds)||input.reservedSeconds<=0||input.reservedSeconds>maxTotalSeconds)throw Error("Invalid proxy job.");
+      const {data:asset,error}=await db.from("media_assets").select("id,project_id,bucket_id,object_path,media_type,mime_type,size_bytes").eq("id",input.assetId).eq("project_id",job.project_id).maybeSingle();
+      if(error||!asset||asset.object_path!==input.sourcePath)throw Error("Proxy source changed or is unavailable.");
+      const source=await downloadAsset(asset as MediaAsset,workDir,"proxy-source",["video"]);
+      const original=await probe(source);
+      const duration=Number(original.format?.duration);
+      if(!original.streams.some(s=>s.codec_type==="video")||!Number.isFinite(duration)||duration<=0||duration>input.reservedSeconds+.25||duration>maxTotalSeconds)throw Error("Source exceeds proxy reservation or contains no video.");
+      await updateJob(job.id,{progress:15});
+      outputFile=join(workDir,"editing-proxy.mp4");
+      // Prefer supported host hardware; FFmpeg may choose software. Retry on CPU if necessary.
+      try{await run("ffmpeg",proxyArgs(source,outputFile,true));}
+      catch{await run("ffmpeg",proxyArgs(source,outputFile,false));}
+      const result=await probe(outputFile);
+      const originalVideo=original.streams.find(s=>s.codec_type==="video"),proxyVideo=result.streams.find(s=>s.codec_type==="video");
+      if(originalVideo?.nb_frames&&proxyVideo?.nb_frames&&Number.isFinite(Number(originalVideo.nb_frames))&&Number(originalVideo.nb_frames)!==Number(proxyVideo.nb_frames))throw Error("Proxy frame count differs from source.");
+      if(original.streams.some(s=>s.codec_type==="audio")&&!result.streams.some(s=>s.codec_type==="audio"))throw Error("Proxy audio stream is missing.");
+      if(!validProxyDuration(duration,Number(result.format?.duration))||!result.streams.some(s=>s.codec_type==="video"&&(s.width??Infinity)<=960&&(s.height??Infinity)<=960))throw Error("Proxy validation failed; original source retained.");
+    }else{
     const clips = parseTimeline(job.input_timeline);
     const meta = clips[0]?.sequenceMeta;
     if(!job.usage_reservation_id||(!meta?.editorExportVersion&&!meta?.shortsExportVersion))throw Error("This job predates the verified export contract. Requeue from the current editor.");
@@ -747,7 +770,7 @@ async function renderJob(job: RenderJob) {
     const hasCaptions = validCaptions.length > 0;
 
     const punches=(Array.isArray(meta?.antiScrollBeats)?meta.antiScrollBeats:[]).slice(0,14).filter(b=>[b.timeSec,b.durationSec,b.zoomFactor].every(Number.isFinite)&&b.timeSec>=0&&b.durationSec>0&&b.durationSec<=4);
-    let outputFile = baseMaster;
+    outputFile = baseMaster;
     if (hasOverlay || hasCaptions || meta?.splitWave || punches.length || privacy.length) {
       outputFile = join(workDir, "export.mp4");
       const finalArgs = ["-y", "-i", baseMaster];
@@ -802,6 +825,7 @@ async function renderJob(job: RenderJob) {
       await run("ffmpeg", finalArgs);
     }
 
+    }
     await updateJob(job.id, { progress: 90 });
 
     const outputStat = await stat(outputFile);
@@ -809,7 +833,7 @@ async function renderJob(job: RenderJob) {
       throw new Error("The rendered export exceeds the output size limit.");
     }
 
-    const objectPath = `${job.project_id}/${job.id}-${workerAttemptId}.mp4`;
+    const objectPath = `${job.project_id}/${job.job_type==="proxy"?"proxy-":""}${job.id}-${workerAttemptId}.mp4`;
     const uploadUrl = new URL(
       `/storage/v1/object/${job.output_bucket}/${objectPath.split("/").map(encodeURIComponent).join("/")}`,
       supabaseUrl

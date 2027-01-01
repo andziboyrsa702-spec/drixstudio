@@ -49,7 +49,7 @@ export async function POST(request: Request) {
       if (!job.export_id) throw new Error("Missing export reference.");
       const { data: render } = await supabase
         .from("render_jobs")
-        .select("output_bucket, output_path, output_size_bytes, status")
+        .select("output_bucket, output_path, output_size_bytes, status").neq("job_type","proxy")
         .eq("id", job.export_id)
         .single();
       if (!render || render.status !== "succeeded" || !render.output_path) {

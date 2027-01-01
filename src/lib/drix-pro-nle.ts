@@ -392,11 +392,11 @@ export type LiveVideoAudioRig = {
   }) => void;
 };
 
-export function createLiveVideoAudioRig(videoEl: HTMLVideoElement): LiveVideoAudioRig | null {
+export function createLiveVideoAudioRig(videoEl: HTMLVideoElement,monitor?:{ctx:AudioContext;bus:AudioNode}): LiveVideoAudioRig | null {
   if (typeof window === "undefined") return null;
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
-  const ctx = new AudioCtx();
+  const ctx = monitor?.ctx??new AudioCtx();
   const source = ctx.createMediaElementSource(videoEl);
 
   const freqs = [80, 250, 1000, 4000, 10000];
@@ -428,7 +428,7 @@ export function createLiveVideoAudioRig(videoEl: HTMLVideoElement): LiveVideoAud
   eqNodes[eqNodes.length - 1].connect(voiceIn);
   voiceIn.connect(panner);
   panner.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(monitor?.bus??ctx.destination);
 
   let currentVoiceSig = "none|0|0";
 

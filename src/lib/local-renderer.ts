@@ -62,6 +62,7 @@ import {
 
 export type RenderableClip = {
   url: string;
+  trackId?: "V1"|"V2"|"V3";
   startTime?: number;
   trimStart: number;
   trimEnd: number;
@@ -218,10 +219,10 @@ function buildSchedule(clips: RenderableClip[]): {
   let cursor = 0;
   for (let i = 0; i < clips.length; i++) {
     const c = clips[i];
-    const startSec = typeof c.startTime === "number" && c.startTime > cursor ? c.startTime : cursor;
+    const startSec = typeof c.startTime === "number" ? Math.max(0,c.startTime) : cursor;
     const lenSec = Math.max(0.1, (c.trimEnd - c.trimStart) / (c.speed || 1));
     schedule.push({ clip: c, index: i, startSec, endSec: startSec + lenSec, lenSec });
-    cursor = startSec + lenSec;
+    cursor = Math.max(cursor,startSec + lenSec);
   }
   return { schedule, totalSeqDuration: Math.max(0.1, cursor) };
 }
@@ -349,6 +350,7 @@ function paintCompositedFrame(params: {
   elapsedInClip: number;
   clipOutLen: number;
   transitionCanvas: HTMLCanvasElement | null;
+  layers?:Array<{clip:RenderableClip;videoEl:HTMLVideoElement;elapsedInClip:number;clipOutLen:number}>;
 }): void {
   const {
     res,
@@ -401,6 +403,12 @@ function paintCompositedFrame(params: {
     ctx.fillRect(0, 0, width, height);
   }
 
+  ctx.restore();
+  const layers=params.layers??(activeClip&&!inGapOrMatte?[{clip:activeClip,videoEl,elapsedInClip,clipOutLen}]:[]);
+  for(const [layerIndex,layer] of layers.entries()){
+  const {clip:activeClip,videoEl,elapsedInClip,clipOutLen}=layer;
+  const inGapOrMatte=false;
+  ctx.save();
   if (activeClip?.matteColor && !inGapOrMatte) {
     ctx.fillStyle = activeClip.matteColor;
     ctx.fillRect(0, 0, width, height);
@@ -409,7 +417,7 @@ function paintCompositedFrame(params: {
     const vh = videoEl.videoHeight || height;
 
     // DRIX Blur Fill Background Layer
-    if (canvasBackdrop?.mode === "blur") {
+    if (canvasBackdrop?.mode === "blur" && layerIndex===0) {
       ctx.save();
       const coverScale = Math.max(width / vw, height / vh) * 1.08;
       const bw = vw * coverScale;
@@ -428,7 +436,7 @@ function paintCompositedFrame(params: {
     const an = evaluateClipAnimationState(activeClip.animation, elapsedInClip, clipOutLen);
     const mot = evaluateEffectMotion(activeClip.effects?.motion, elapsedInClip);
 
-    if (transitionCanvas && transitionProgress < 1 && activeClip.transitionIn !== "none") {
+    if (layers.length===1 && transitionCanvas && transitionProgress < 1 && activeClip.transitionIn !== "none") {
       ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - transitionProgress);
       ctx.drawImage(transitionCanvas, 0, 0, width, height);
@@ -564,6 +572,8 @@ function paintCompositedFrame(params: {
     }
   }
   ctx.restore();
+
+  }
 
   // Cinematic Vignette Effect
   if (activeClip?.effects?.vignette && activeClip.effects.vignette > 0) {
@@ -1775,6 +1785,49 @@ async function renderOfflineStereoAudio(
  * muxed into a FastStart ISO-BMFF `.mp4` file.
  * Eliminates 100% of audio scratching, dropped frames, slow-motion drift, and unplayable MP4s.
  */
+async function decodeScheduledLayers(entries:ScheduledClip[],t:number,decoderFor:(track:string)=>HTMLVideoElement){
+  if(new Set(entries.map(e=>e.clip.trackId??"V1")).size!==entries.length)throw Error("Overlapping clips on the same video track are unsupported.");
+  return Promise.all(entries.map(async entry=>{
+        const c=entry.clip,el=decoderFor(c.trackId??"V1"),elapsedInClip=Math.max(0,t-entry.startSec);
+        if(!c.matteColor){
+          if(!c.url)throw Error("Missing compositor source.");
+          await loadVideoElementSource(el,c.url);
+          if(Number.isFinite(el.duration)&&c.trimEnd>el.duration+.05)throw Error("Source trim extends beyond decoded video.");
+          const speed=Math.max(.25,Math.min(4,c.speed||1));
+          const elapsed=applyPosterizeTime(elapsedInClip,c.proVfx?.posterizeFps);
+          const progress=Math.max(0,Math.min(1,elapsed/Math.max(.01,entry.lenSec)));
+          const curve=c.speedCurve&&c.speedCurve!=="normal"?(1+evaluateSpeedCurve(c.speedCurve,progress))*.5:1;
+          const source=c.reversed?c.trimEnd-elapsed*speed*curve:c.trimStart+elapsed*speed*curve;
+          await seekVideoExact(el,Math.max(c.trimStart,Math.min(c.trimEnd,source)));
+        }
+        return {clip:c,videoEl:el,elapsedInClip,clipOutLen:entry.lenSec};
+  }));
+}
+
+/** Inspect a still using the same original-source compositor as browser MP4 export.
+ * History-dependent transitions/FX must be reviewed using a full rendered sequence. */
+export async function renderEditorFrame(options:LocalRenderOptions,time:number):Promise<Blob>{
+ if(options.clips.some(c=>(c.transitionIn&&c.transitionIn!=="none")||hasActiveProVfx(c.proVfx))||hasActiveProVfx(mergeProVfxWithAdjustments(undefined,options.adjustmentLayers,time)))throw Error("History-dependent transitions or advanced VFX require a full render check.");
+ const fps=Math.min(60,Math.max(24,Math.round(options.fps||30)));
+ const {width,height}=getCanvasSize(options.aspectRatio,options.resolution??"1080p",false);
+ const {schedule,totalSeqDuration}=buildSchedule(options.clips);
+ const end=Math.max(totalSeqDuration,...(options.audioTracks??[]).map(t=>t.startTime+t.duration));
+ const t=Math.max(0,Math.min(Math.max(0,Math.ceil(end*fps)-1)/fps,Math.round(time*fps)/fps));
+ const logo=options.overlay?.url?await loadImage(options.overlay.url):null;
+ const photo=options.canvasBackdrop?.mode==="photo"&&options.canvasBackdrop.photoUrl?await loadImage(options.canvasBackdrop.photoUrl):null;
+ if(options.overlay&&!logo||options.canvasBackdrop?.mode==="photo"&&!photo)throw Error("Frame image source unavailable.");
+ const res=createFrameResources(width,height,logo,photo);
+ res.overlayImages=await Promise.all((options.overlays??[]).map(async item=>{const image=await loadImage(item.url);if(!image)throw Error("Overlay unavailable.");return {image,layer:item.layer};}));
+ const videos=new Map<string,HTMLVideoElement>();
+ const decoderFor=(track:string)=>{let el=videos.get(track);if(!el){el=document.createElement("video");el.crossOrigin="anonymous";el.muted=true;el.playsInline=true;el.preload="auto";videos.set(track,el);}return el;};
+ try{
+ const entries=schedule.filter(e=>t>=e.startSec-1e-6&&t<e.endSec-1e-6).sort((a,b)=>(a.clip.trackId??"V1").localeCompare(b.clip.trackId??"V1")||a.index-b.index);
+ const layers=await decodeScheduledLayers(entries,t,decoderFor),top=layers.at(-1);
+ paintCompositedFrame({res,width,height,fps,options,activeClip:top?.clip??null,inGapOrMatte:!top,videoEl:top?.videoEl??decoderFor("empty"),currentSeqSec:t,elapsedInClip:top?.elapsedInClip??0,clipOutLen:top?.clipOutLen??1,transitionCanvas:null,layers});
+ return await new Promise<Blob>((resolve,reject)=>res.canvas.toBlob(blob=>blob?resolve(blob):reject(Error("Frame image could not be encoded.")),"image/png"));
+ }finally{for(const el of videos.values()){el.pause();el.removeAttribute("src");el.load();}}
+}
+
 async function renderSequenceWithWebCodecs(
   options: LocalRenderOptions
 ): Promise<{ blob: Blob; url: string; ext: string; mimeType: string } | null> {
@@ -1930,82 +1983,35 @@ async function renderSequenceWithWebCodecs(
   videoEl.muted = true;
   videoEl.preload = "auto";
 
-  const totalVideoFrames = Math.max(1, Math.round(totalSeqDuration * fps));
+  const totalVideoFrames = Math.max(1, Math.ceil(totalSeqDuration * fps));
   const keyFrameInterval = Math.max(15, fps * 2);
   let transitionCanvas: HTMLCanvasElement | null = null;
   let lastClipIndex = -1;
   let lastProgressEmit = 0;
+  const layerVideos=new Map<string,HTMLVideoElement>();
+  function decoderFor(track:string){
+    let el=layerVideos.get(track);if(!el){el=document.createElement("video");el.crossOrigin="anonymous";el.muted=true;el.playsInline=true;el.preload="auto";layerVideos.set(track,el);}return el;
+  }
 
   try {
     for (let frameIdx = 0; frameIdx < totalVideoFrames; frameIdx++) {
       if (encodeError) throw encodeError;
       const t = frameIdx / fps;
 
-      let activeEntry: ScheduledClip | null = null;
-      for (let i = 0; i < schedule.length; i++) {
-        if (t >= schedule[i].startSec - 1e-6 && t < schedule[i].endSec - 1e-6) {
-          activeEntry = schedule[i];
-          break;
-        }
+      const entries=schedule.filter(e=>t>=e.startSec-1e-6&&t<e.endSec-1e-6)
+        .sort((a,b)=>(a.clip.trackId??"V1").localeCompare(b.clip.trackId??"V1")||a.index-b.index);
+      const activeEntry=entries.at(-1)??null;
+      if(activeEntry&&activeEntry.index!==lastClipIndex){
+        if(lastClipIndex>=0&&activeEntry.clip.transitionIn!=="none"&&entries.length===1){
+          transitionCanvas=document.createElement("canvas");transitionCanvas.width=width;transitionCanvas.height=height;
+          transitionCanvas.getContext("2d")?.drawImage(res.canvas,0,0);
+        }else transitionCanvas=null;
+        lastClipIndex=activeEntry.index;
       }
-
-
-      if (activeEntry && activeEntry.index !== lastClipIndex) {
-        // Snapshot previous clip's last frame for smooth transition blending
-        if (lastClipIndex >= 0 && activeEntry.clip.transitionIn !== "none") {
-          if (!transitionCanvas) {
-            transitionCanvas = document.createElement("canvas");
-            transitionCanvas.width = width;
-            transitionCanvas.height = height;
-          }
-          const tCtx = transitionCanvas.getContext("2d");
-          tCtx?.clearRect(0, 0, width, height);
-          tCtx?.drawImage(res.canvas, 0, 0, width, height);
-        } else {
-          transitionCanvas = null;
-        }
-        lastClipIndex = activeEntry.index;
-
-        if (!activeEntry.clip.matteColor && activeEntry.clip.url) {
-          await loadVideoElementSource(videoEl, activeEntry.clip.url);
-          if(Number.isFinite(videoEl.duration)&&activeEntry.clip.trimEnd>videoEl.duration+.05)throw Error("A source trim extends beyond the decoded video. Relink or correct the trim.");
-        }
-      }
-
-      const inGap = !activeEntry;
-      const elapsedInClip = activeEntry ? Math.max(0, Math.min(activeEntry.lenSec, t - activeEntry.startSec)) : 0;
-
-      if (activeEntry && !activeEntry.clip.matteColor && activeEntry.clip.url) {
-        const c = activeEntry.clip;
-        const speed = Math.max(0.25, Math.min(4, c.speed || 1));
-        const posterizedElapsed = applyPosterizeTime(elapsedInClip, c.proVfx?.posterizeFps);
-        const clipProgress = Math.max(0, Math.min(1, posterizedElapsed / Math.max(0.01, activeEntry.lenSec)));
-        let sourceSec = c.trimStart + posterizedElapsed * speed;
-        if (c.speedCurve && c.speedCurve !== "normal") {
-          const avgCurve = (1 + evaluateSpeedCurve(c.speedCurve, clipProgress)) * 0.5;
-          sourceSec = c.trimStart + posterizedElapsed * speed * avgCurve;
-        }
-        if (c.reversed) {
-          sourceSec = c.trimEnd - (sourceSec - c.trimStart);
-        }
-        sourceSec = Math.max(c.trimStart, Math.min(c.trimEnd, sourceSec));
-        await seekVideoExact(videoEl, sourceSec);
-      }
-
-      paintCompositedFrame({
-        res,
-        width,
-        height,
-        fps,
-        options,
-        activeClip: activeEntry?.clip ?? null,
-        inGapOrMatte: inGap,
-        videoEl,
-        currentSeqSec: t,
-        elapsedInClip,
-        clipOutLen: activeEntry?.lenSec ?? 1,
-        transitionCanvas
-      });
+      if(!activeEntry){lastClipIndex=-1;transitionCanvas=null;}
+      const layers=await decodeScheduledLayers(entries,t,decoderFor);
+      const top=layers.at(-1);
+      paintCompositedFrame({res,width,height,fps,options,activeClip:top?.clip??null,inGapOrMatte:!top,videoEl:top?.videoEl??videoEl,currentSeqSec:t,elapsedInClip:top?.elapsedInClip??0,clipOutLen:top?.clipOutLen??1,transitionCanvas,layers});
 
       while (videoEncoder.encodeQueueSize > 6) {
         await new Promise(r => window.setTimeout(r, 8));
@@ -2042,6 +2048,7 @@ async function renderSequenceWithWebCodecs(
     options.onProgress(100, "Export complete");
     return { blob, url, ext: "mp4", mimeType: "video/mp4" };
   } finally {
+    for(const el of layerVideos.values()){el.pause();el.removeAttribute("src");el.load();}
     try {
       videoEl.pause();
       videoEl.removeAttribute("src");

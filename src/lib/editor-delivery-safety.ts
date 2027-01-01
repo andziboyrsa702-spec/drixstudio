@@ -23,8 +23,17 @@ export function editorDeliveryIssues(timeline:unknown,engine:"local"|"cloud",ava
  if(meta.masterMuted)add("Master monitor mute is active. Use track mutes to set export audio.");
  if(engine==="local"){
    if(clips.some(c=>!visible(c)))add("Local export cannot preserve hidden video layers and their audio. Use a supported cloud export or explicitly disable the clip.");
-   const sorted=[...clips].sort((a,b)=>number(a.startTime)-number(b.startTime));let end=0;
-   for(const c of sorted){const start=number(c.startTime),finish=start+(number(c.trimEnd)-number(c.trimStart))/Math.max(.01,number(c.speed,1));if(start<end-.005)add("Overlapping video clips require cloud compositing. Local export supports non-overlapping video clips only.");end=Math.max(end,finish);}
+   const sorted=[...clips].sort((a,b)=>number(a.startTime)-number(b.startTime));
+   const end=(c:R)=>number(c.startTime)+(number(c.trimEnd)-number(c.trimStart))/Math.max(.01,number(c.speed,1));
+   for(let i=0;i<sorted.length;i++)for(let j=i+1;j<sorted.length&&number(sorted[j].startTime)<end(sorted[i])-.000001;j++){
+     const a=sorted[i],b=sorted[j];
+     if((a.trackId??"V1")===(b.trackId??"V1"))add("Overlapping clips on the same video track must be trimmed or moved.");
+     for(const c of [a,b]){
+       const fx=rec(c.effects);
+       if(named(c.transitionIn)||nonzero(fx.vignette)||nonzero(fx.glow)||nonzero(fx.grain)||Object.keys(rec(c.proVfx)).some(k=>{const v=rec(c.proVfx)[k];return typeof v==="number"?nonzero(v):typeof v==="string"?named(v):Boolean(v);})||rec(c.cameraTrack).enabled||c.matteColor)add("Overlapping video layers with transitions, canvas-wide VFX, tracked overlays or colour cards require simplifying those edits before local export.");
+     }
+     if(rec(meta.canvasBackdrop).mode==="blur")add("Blur backdrop with overlapping video layers is not supported.");
+   }
    if(overlays.length>12)add("Local export supports up to twelve image overlays.");
    if(music.some(m=>m.duckOnSpeech))add("Local export does not implement speech-triggered ducking; use cloud audio mixing or disable ducking.");
    if(clips.some(c=>c.reversed&&!rec(c.audio).muted))add("Local reverse video requires muted source audio; reversed source audio is not yet supported.");

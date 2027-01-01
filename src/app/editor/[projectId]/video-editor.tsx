@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {clipAtTime, nearbyDeck, sourceTimeAt, timelinePanelHeight, transportLoopBounds} from "@/lib/editor-transport";
+import {activeVideoLayers,frameTime,clipAtTime, nearbyDeck, sourceTimeAt, timelinePanelHeight, transportLoopBounds} from "@/lib/editor-transport";
 import {editorDeliveryIssues,EMPTY_EDITOR_DOCUMENT} from "@/lib/editor-delivery-safety";
 import {audioEnvelope,estimateAngleOffset,suggestGradeMatch,type PilotAction} from "@/lib/editor-production";
 import {EditorProductionDesk} from "@/components/editor-production-desk";
@@ -255,7 +255,10 @@ import {
   formatTimecode,
   parseSubtitles
 } from "@/lib/timecode";
-import { renderSequenceLocally, triggerBrowserFileDownload, type ExportQualityTier } from "@/lib/local-renderer";
+import {EditorMonitorAudio} from "@/lib/editor-monitor-audio";
+import {EditorDecodeStatus} from "@/components/editor-decode-status";
+import {EditorStereoMeter} from "@/components/editor-stereo-meter";
+import { renderEditorFrame, renderSequenceLocally, type LocalRenderOptions, triggerBrowserFileDownload, type ExportQualityTier } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
 import { getTimelineDuration, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
@@ -428,6 +431,8 @@ export function VideoEditor({
   const abRawVideoRef = useRef<HTMLVideoElement>(null);
   const timelineResizeDragRef = useRef<{ startY: number; startH: number } | null>(null);
   const layerVideoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+  const monitorRef=useRef<EditorMonitorAudio|null>(null);
+  const [meterPartial,setMeterPartial]=useState(false);
   const musicAudioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
   const musicAudioRef = useRef<HTMLAudioElement>(null);
   const monitorBoxRef = useRef<HTMLDivElement>(null);
@@ -446,7 +451,29 @@ export function VideoEditor({
   const revisionRef=useRef(initialUpdatedAt),saveRunning=useRef(false);
   const [saveConflict,setSaveConflict]=useState(false);
   const [gradeReference,setGradeReference]=useState<{meanLuma:number;contrast:number}|null>(null);
-  const [proxyBusy,setProxyBusy]=useState(false),[proxyUrl,setProxyUrl]=useState<string|null>(null);
+  const [proxyBusy,setProxyBusy]=useState(false),[useProxies,setUseProxies]=useState(false);
+  const [proxyEntries,setProxyEntries]=useState<Record<string,{jobId:string;status:string;progress:number;url:string|null;error:string|null;receivedAt:number}>>({});
+  const [proxyError,setProxyError]=useState("");
+  const proxyUrlFor=(assetId:string,original:string)=>useProxies?proxyEntries[assetId]?.url||original:original;
+  useEffect(()=>{
+    let cancelled=false;
+    const refresh=async()=>{
+      if(playingRef.current)return;
+      try{
+        const res=await fetch("/api/editor/proxy/jobs?projectId="+encodeURIComponent(projectId),{cache:"no-store"});
+        if(!res.ok)throw Error("Proxy service unavailable");
+        const {entries}=await res.json();
+        if(cancelled||playingRef.current)return;
+        setProxyError("");
+        setProxyEntries(old=>{const next=Object.fromEntries(entries.map((e:{assetId:string;jobId:string;status:string;progress:number;url:string|null;error:string|null})=>{
+          const previous=old[e.assetId]?.jobId===e.jobId?old[e.assetId]:undefined;
+          return [e.assetId,{...e,url:e.url&&previous?.url&&Date.now()-previous.receivedAt<45*60000?previous.url:e.url,receivedAt:e.url?(previous?.url&&Date.now()-previous.receivedAt<45*60000?previous.receivedAt:Date.now()):0}];
+        }));return JSON.stringify(old)===JSON.stringify(next)?old:next;});
+      }catch{if(!cancelled)setProxyError("Proxy status unavailable. Original media remains available.");}
+    };
+    void refresh();const timer=window.setInterval(()=>void refresh(),8000);
+    return()=>{cancelled=true;window.clearInterval(timer);};
+  },[projectId]);
   const [reviewNotes,setReviewNotes]=useState<NonNullable<SequenceMeta["reviewNotes"]>>([]);
   const localAudioBlobs=useRef(new Map<string,{blob:Blob;name:string}>());
   const pendingMedia=useRef(new Set<string>());
@@ -791,10 +818,10 @@ export function VideoEditor({
   const deckClips = useMemo(()=>nearbyDeck(clips,selected),[clips,selected]);
   useEffect(()=>{
     for(const [element,rig] of deckAudioRigsRef.current){
-      if(!element.isConnected){void rig.ctx.close().catch(()=>{});deckAudioRigsRef.current.delete(element);}
+      if(!element.isConnected){rig.source.disconnect();rig.gain.disconnect();deckAudioRigsRef.current.delete(element);}
     }
-  },[deckClips,noCorsClipIds]);
-  useEffect(()=>()=>{for(const rig of deckAudioRigsRef.current.values())void rig.ctx.close().catch(()=>{});deckAudioRigsRef.current.clear();},[]);
+  },[deckClips,noCorsClipIds,useProxies,proxyEntries]);
+  useEffect(()=>()=>{for(const rig of deckAudioRigsRef.current.values()){rig.source.disconnect();rig.gain.disconnect();}deckAudioRigsRef.current.clear();monitorRef.current?.close();monitorRef.current=null;},[]);
 
   const analysisAssetsKey=JSON.stringify([...new Map(clips.filter(c=>!c.matteColor&&c.url).map(c=>[c.assetId,c.url])).entries()].sort());
   // Unlock background extraction for projects without a playable primary source.
@@ -1040,16 +1067,7 @@ export function VideoEditor({
   // Secondary overlay tracks ONLY (never duplicate an overlapping V1 clip on top of the active V1 player!)
   const activeLayerClips = useMemo(() => {
     const trackVisibility = { V1: trackState.v1Visible, V2: trackState.v2Visible, V3: trackState.v3Visible };
-    return (["V1", "V2", "V3"] as const)
-      .filter(trackId => trackVisibility[trackId])
-      .map(trackId => {
-        const activeOnTrack = clips
-          .filter(clip => !clip.disabled && clip.trackId === trackId && sequenceTime >= clip.startTime &&
-            sequenceTime < clip.startTime + getClipSequenceLength(clip))
-          .sort((left, right) => left.startTime - right.startTime);
-        return activeOnTrack[activeOnTrack.length - 1];
-      })
-      .filter((clip): clip is TimelineClip => clip !== undefined && clip.id !== selectedId && !clip.matteColor);
+    return activeVideoLayers(clips,sequenceTime).filter(clip=>trackVisibility[clip.trackId]&&clip.id!==selectedId&&!clip.matteColor);
   }, [clips, sequenceTime, selectedId, selected?.trackId, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
 
   useEffect(() => {
@@ -1065,13 +1083,13 @@ export function VideoEditor({
       if (Math.abs(layerVideo.playbackRate - targetRate) > 0.01) layerVideo.playbackRate = targetRate;
       const syncLayer = () => {
         if (!layerVideo.isConnected) return;
-        const localTime = Math.min(clip.trimEnd || clip.duration || 10, clip.trimStart + Math.max(0, sequenceTime - clip.startTime) * (clip.speed || 1));
-        const tolerance = playing ? 0.42 : 0.08;
+        const localTime = sourceTimeAt(clip,sequenceClockRef.current);
+        const tolerance = playing && !clip.reversed ? 2/Math.max(24,exportFps) : .005;
         if (Math.abs(layerVideo.currentTime - localTime) > tolerance) {
           try { layerVideo.currentTime = localTime; } catch { /* Wait for metadata or seek readiness. */ }
         }
-        if (playing && layerVideo.paused) void layerVideo.play().catch(() => undefined);
-        else if (!playing && !layerVideo.paused) layerVideo.pause();
+        if (playing && !clip.reversed && layerVideo.paused) void layerVideo.play().catch(() => undefined);
+        else if ((!playing||clip.reversed) && !layerVideo.paused) layerVideo.pause();
       };
       if (layerVideo.readyState >= 1) syncLayer();
       else {
@@ -1080,7 +1098,7 @@ export function VideoEditor({
       }
     }
     return () => cleanups.forEach(cleanup => cleanup());
-  }, [activeLayerClips, sequenceTime, playing, playbackRate, masterMuted, trackState.a1Muted]);
+  }, [activeLayerClips, sequenceTime, playing, playbackRate, masterMuted, trackState.a1Muted, exportFps, useProxies, proxyEntries]);
 
   const activeCaption = useMemo(() => {
     if (!trackState.ccVisible) return null;
@@ -1217,7 +1235,7 @@ export function VideoEditor({
     if (activeEl.readyState >= 1) {
       setMainVideoReady(true);
       const dur = Number.isFinite(activeEl.duration) ? activeEl.duration : selected.duration || 0;
-      if (dur > 0) setClipDuration(dur);
+      if (dur > 0 && deckLoadedSrcRef.current[selected.id]===selected.url) setClipDuration(dur);
       const startAt = hasPending
         ? Math.min(selected.trimEnd > 0 ? selected.trimEnd : dur, Math.max(selected.trimStart, pending.localTime))
         : Math.max(selected.trimStart, Math.min(selected.trimEnd || dur, selected.trimStart + Math.max(0, sequenceTime - selected.startTime) * (selected.speed || 1)));
@@ -1231,7 +1249,7 @@ export function VideoEditor({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, selected?.url, selected?.disabled]);
+  }, [selectedId, selected?.url, selected?.disabled, useProxies, proxyEntries]);
 
   // Apply Audio Settings, Speed, Pitch & Live Web Audio DSP ONLY when settings actually change
   // (or on speed ramps — NEVER re-writing playbackRate every frame on normal speed!).
@@ -1245,7 +1263,7 @@ export function VideoEditor({
     const shouldMute = masterMuted || trackState.a1Muted || a1MutedBySolo || selected.audio.muted || selected.trackId!=="V1" || Boolean(selected.disabled);
     if (video.muted !== shouldMute) video.muted = shouldMute;
     const targetVol = Math.min(1, Math.max(0, selected.audio.volume));
-    if (Math.abs(video.volume - targetVol) > 0.008) video.volume = targetVol;
+    if (!deckAudioRigsRef.current.has(video)&&Math.abs(video.volume - targetVol) > 0.008) video.volume = targetVol;
 
     const clipLen = getClipSequenceLength(selected);
     const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
@@ -1274,27 +1292,17 @@ export function VideoEditor({
     }
 
     // Attach real Live Web Audio 5-Band EQ + Pan + Voice FX DSP only when a processor is engaged
-    const eq = selected.audio.eq5;
-    const hasEq = Boolean(eq && (eq.sub80 || eq.warm250 || eq.mid1k || eq.pres4k || eq.air10k));
-    const hasDsp =
-      hasEq || selected.audio.volume>1 ||
-      Math.abs(selected.audio.pan || 0) > 0.02 ||
-      (selected.audio.voiceEffect && selected.audio.voiceEffect !== "none") ||
-      Boolean(selected.audio.reduceNoise) ||
-      Boolean(selected.audio.enhanceSpeech) ||
-      Boolean(selected.audio.deReverb) ||
-      Boolean(selected.audio.roomReverb && selected.audio.roomReverb !== "none") ||
-      Boolean(selected.audio.normalizeLoudness);
     // Attach real Live Web Audio 5-Band EQ + Pan + Voice FX DSP per persistent deck <video> element
     let rig = deckAudioRigsRef.current.get(video) ?? null;
-    if (hasDsp && !rig) {
+    if (monitorRef.current && !rig && (video.crossOrigin==="anonymous"||video.src.startsWith("blob:"))) {
       try {
-        rig = createLiveVideoAudioRig(video);
+        rig = createLiveVideoAudioRig(video,monitorRef.current);
         if (rig) deckAudioRigsRef.current.set(video, rig);
       } catch {
-        // Ignore if element is already bound or cross-origin blocked
+        setMeterPartial(true);
       }
     }
+    if(!rig&&monitorRef.current&&!shouldMute)setMeterPartial(true);
     if (rig) {
       video.volume=1;
       rig.apply({
@@ -1311,7 +1319,7 @@ export function VideoEditor({
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [masterMuted, trackState.a1Muted, trackState.a1Solo, trackState.a2Solo, trackState.a3Solo, selected, playbackRate, speedCurveTick]);
+  }, [masterMuted, trackState.a1Muted, trackState.a1Solo, trackState.a2Solo, trackState.a3Solo, selected, playbackRate, speedCurveTick, playing, useProxies, proxyEntries, noCorsClipIds]);
 
   useEffect(()=>{
     if(!selected)return;
@@ -1424,6 +1432,7 @@ export function VideoEditor({
       const asset = assets.find(item => item.id === track.assetId);
       const audio = track.id === primaryMusic?.id ? musicAudioRef.current : musicAudioRefs.current[track.id];
       if (!audio || !asset?.url) continue;
+      if(monitorRef.current){try{monitorRef.current.connectAudio(audio);}catch{setMeterPartial(true);}monitorRef.current.prune();}
       const lane=track.trackId??"A2";
       const laneSolo=lane==="A1"?trackState.a1Solo:lane==="A2"?trackState.a2Solo:trackState.a3Solo;
       const laneMute=lane==="A1"?trackState.a1Muted:lane==="A2"?trackState.a2Muted:trackState.a3Muted;
@@ -1798,12 +1807,12 @@ export function VideoEditor({
   async function createReviewProxy(){
     if(!selected||proxyBusy)return;setProxyBusy(true);
     try{
-      const response=await fetch("/api/editor/proxy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,assetId:selected.assetId,start:selected.trimStart,duration:Math.min(60,selected.trimEnd-selected.trimStart)})});
-      if(!response.ok){const error=await response.json();throw Error(error.error??"Proxy creation failed.");}
-      setProxyUrl(URL.createObjectURL(await response.blob()));setStatus("480p review proxy ready (up to 60 seconds; source unchanged).");
+      const response=await fetch("/api/editor/proxy/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,assetId:selected.assetId,sourceDuration:selected.duration})});
+      const result=await response.json();
+      if(!response.ok)throw Error(result.error??"Proxy creation failed.");
+      setStatus("Full-source editing proxy requested. Turn on proxy editing when it is ready.");
     }catch(error){setStatus(String(error));}finally{setProxyBusy(false);}
   }
-  useEffect(()=>()=>{if(proxyUrl)URL.revokeObjectURL(proxyUrl);},[proxyUrl]);
 
   function handleAutoColorEnhance() {
     if (!selected) return;
@@ -3586,6 +3595,7 @@ export function VideoEditor({
     if (!target) return;
     const preRoll = Math.max(0, Number((target.startTime - 0.85).toFixed(2)));
     seekToSequenceTime(preRoll);
+    try{if(!monitorRef.current)monitorRef.current=new EditorMonitorAudio();void monitorRef.current.ctx.resume().catch(()=>setMeterPartial(true));}catch{setMeterPartial(true);}
     setPlaying(true);
     setStatus(`Previewing transition "${target.transitionIn || "none"}" across cut into ${target.name}`);
   }
@@ -4093,6 +4103,7 @@ export function VideoEditor({
   const togglePlay=()=>{
     if(sequenceDuration<=0)return;
     if(playing){setPlaying(false);return;}
+    try{if(!monitorRef.current)monitorRef.current=new EditorMonitorAudio();void monitorRef.current.ctx.resume().catch(()=>setMeterPartial(true));}catch{setMeterPartial(true);}
     const bounds=transportLoopBounds(sequenceDuration,loopEnabled,workRange);
     const t=sequenceTime>=bounds.end-.01||sequenceTime<bounds.start?bounds.start:sequenceTime;
     seekToSequenceTime(t);
@@ -4114,7 +4125,7 @@ export function VideoEditor({
 
   function stepFrame(direction:-1|1){
     setPlaying(false);
-    seekToSequenceTime(Math.max(0,Math.min(sequenceDuration,(Math.round(sequenceTime*fps)+direction)/fps)));
+    seekToSequenceTime(Math.max(0,Math.min(sequenceDuration,frameTime(sequenceTime,fps)+direction/fps)));
   }
 
   const editorMeta=useMemo<SequenceMeta>(()=>({
@@ -4192,45 +4203,11 @@ export function VideoEditor({
     }
   }
 
-  // One-Click Download & Local Baked Video Save (bakes ALL captions, color, transitions, transform, overlays & audio, then saves straight to Downloads!)
-  async function runLocalBakedExport(opts?: { autoDownload?: boolean }) {
-    const shouldAutoDownload = opts?.autoDownload !== false;
-    if (!clips.length || localRendering) return;
-    const issues=editorDeliveryIssues(editorDocument,"local",new Set(assets.filter(a=>a.url).map(a=>a.id)));
-    if(issues.length){setStatus("Export blocked: "+issues.join(" "));setRightPanelOpen(true);setInspectorTab("pro");return;}
-    const activeSequenceClips=clips.filter(c=>!c.disabled).slice().sort((a,b)=>a.startTime-b.startTime);
-    const safeFileBase=(projectName.replace(/[^a-zA-Z0-9_-]+/g,"_")||"drix_video").slice(0,48);
-    if (playingRef.current) {
-      setPlaying(false);
-      try {
-        videoRef.current?.pause();
-      } catch {
-        // ignore
-      }
-    }
-
-    if (dirty) void saveTimeline();
-    setLocalRendering(true);
-    setLocalProgress(2);
-    setLocalLabel("Preparing video & captions for save…");
-    setRightPanelOpen(true);
-    setInspectorTab("deliver");
-    if (localResult?.url) URL.revokeObjectURL(localResult.url);
-    setLocalResult(null);
-
-    try {
-      // Ensure every video clip uses an instant same-origin blob: URL (zero CORS error, zero buffering stalls!)
-      const preparedClips = await Promise.all(
-        activeSequenceClips.map(async c => {
-          const resolved = resolveMediaUrl(c.assetId, c.url);
-          const readyUrl =
-            c.matteColor || !resolved
-              ? ""
-              : resolved.startsWith("blob:")
-                ? resolved
-                : (await ensureLocalMediaBlobUrl(c.assetId, resolved)) || resolved;
+  function localRenderOptions():LocalRenderOptions{
+    const preparedClips=clips.filter(c=>!c.disabled).slice().sort((a,b)=>a.startTime-b.startTime).map(c=>{
           return {
-            url: readyUrl,
+            url: c.matteColor?"":resolveMediaUrl(c.assetId,c.url),
+            trackId:c.trackId,
             startTime: c.startTime,
             trimStart: c.trimStart,
             trimEnd: c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 10,
@@ -4255,10 +4232,8 @@ export function VideoEditor({
             proVfx: c.proVfx,
             audio: c.trackId==="V1"?c.audio:{...c.audio,muted:true}
           };
-        })
-      );
-
-      const rendered = await renderSequenceLocally({
+    });
+    return {
         clips: preparedClips,
         aspectRatio,
         resolution: exportRes,
@@ -4282,11 +4257,46 @@ export function VideoEditor({
         }),
         captions: trackState.ccVisible ? captions : [],
         captionStyle,
-        onProgress: (pct, label) => {
-          setLocalProgress(pct);
-          setLocalLabel(label);
-        }
-      });
+        onProgress:(pct,label)=>{setLocalProgress(pct);setLocalLabel(label);}
+    };
+  }
+  const [frameCheck,setFrameCheck]=useState<string|null>(null),[checkingFrame,setCheckingFrame]=useState(false);
+  useEffect(()=>()=>{if(frameCheck)URL.revokeObjectURL(frameCheck);},[frameCheck]);
+  async function checkExportFrame(){
+    const issues=editorDeliveryIssues(editorDocument,"local",new Set(assets.filter(a=>a.url).map(a=>a.id)));
+    if(issues.length){setStatus("Frame check blocked: "+issues.join(" "));return;}
+    setPlaying(false);setCheckingFrame(true);setFrameCheck(null);
+    try{const blob=await renderEditorFrame(localRenderOptions(),sequenceTime);setFrameCheck(URL.createObjectURL(blob));setStatus("Original-source browser export frame rendered. This is not a cloud render or an encoded MP4 test.");}
+    catch(error){setStatus(String(error));}finally{setCheckingFrame(false);}
+  }
+
+  // One-Click Download & Local Baked Video Save (bakes ALL captions, color, transitions, transform, overlays & audio, then saves straight to Downloads!)
+  async function runLocalBakedExport(opts?: { autoDownload?: boolean }) {
+    const shouldAutoDownload = opts?.autoDownload !== false;
+    if (!clips.length || localRendering) return;
+    const issues=editorDeliveryIssues(editorDocument,"local",new Set(assets.filter(a=>a.url).map(a=>a.id)));
+    if(issues.length){setStatus("Export blocked: "+issues.join(" "));setRightPanelOpen(true);setInspectorTab("pro");return;}
+    const safeFileBase=(projectName.replace(/[^a-zA-Z0-9_-]+/g,"_")||"drix_video").slice(0,48);
+    if (playingRef.current) {
+      setPlaying(false);
+      try {
+        videoRef.current?.pause();
+      } catch {
+        // ignore
+      }
+    }
+
+    if (dirty) void saveTimeline();
+    setLocalRendering(true);
+    setLocalProgress(2);
+    setLocalLabel("Preparing video & captions for save…");
+    setRightPanelOpen(true);
+    setInspectorTab("deliver");
+    if (localResult?.url) URL.revokeObjectURL(localResult.url);
+    setLocalResult(null);
+
+    try {
+      const rendered=await renderSequenceLocally(localRenderOptions());
 
       setLocalResult({ url: rendered.url, ext: rendered.ext, size: rendered.blob.size });
       const outFilename = `${safeFileBase}_edited.${rendered.ext}`;
@@ -4960,12 +4970,12 @@ export function VideoEditor({
   return (
     <div ref={editorRootRef} className="video-workstation drix-video-production flex h-[100dvh] flex-col overflow-hidden bg-[rgba(8,8,12,0.68)] text-[#f5f5f7]">
       {primaryMusicAsset?.url && (
-        <audio ref={musicAudioRef} src={primaryMusicAsset.url} preload="auto" />
+        <audio key={primaryMusicAsset.id} crossOrigin="anonymous" ref={musicAudioRef} src={primaryMusicAsset.url} preload="auto" />
       )}
       {musicTracks.filter(track => track.id !== primaryMusic?.id).map(track => {
         const asset = assets.find(item => item.id === track.assetId);
         return asset?.url ? (
-          <audio key={track.id} ref={element => { musicAudioRefs.current[track.id] = element; }} src={asset.url} preload="auto" />
+          <audio key={track.id+"-"+asset.id} crossOrigin="anonymous" ref={element => { musicAudioRefs.current[track.id] = element; }} src={asset.url} preload="auto" />
         ) : null;
       })}
 
@@ -5055,6 +5065,7 @@ export function VideoEditor({
         {/* Right Subtle Utilities */}
         <div className="flex shrink-0 items-center gap-1.5">
           <button type="button" aria-pressed={lightPreview} title="Light preview pauses background waveform and thumbnail analysis and reduces VFX preview resolution. Export settings are unchanged." onClick={()=>{setLightPreview(v=>!v);setStatus(lightPreview?"Full preview analysis enabled.":"Light preview: background analysis paused.");}} className={`studio-keycap h-7 px-2 text-xs ${lightPreview?"text-[#ff8292]":"text-zinc-300"}`}>{lightPreview?"Light preview":"Full preview"}</button>
+          <button type="button" aria-pressed={useProxies} disabled={playing} title="Toggle full-source editing proxies while playback is paused. Original sources are always used for export." onClick={()=>setUseProxies(v=>!v)} className="studio-keycap h-7 px-2 text-xs disabled:opacity-40">{useProxies?"Proxy on":"Proxy off"}</button>
           <button type="button" aria-label={workspaceFullscreen?"Exit full-screen editor":"Full-screen editor"} title={workspaceFullscreen?"Exit full-screen editor":"Full-screen editor"} onClick={()=>{const task=document.fullscreenElement?document.exitFullscreen():editorRootRef.current?.requestFullscreen?.();void task?.catch(()=>setStatus("Fullscreen is unavailable in this browser."));}} className="studio-keycap flex h-7 items-center gap-1 px-2 text-xs"><Maximize2 size={14}/><span className="hidden xl:inline">Full screen</span></button>
           <button
             type="button"
@@ -6528,7 +6539,7 @@ export function VideoEditor({
               {selected?.url && canvasBackdrop.mode === "blur" && (
                 <video
                   ref={blurBackdropVideoRef}
-                  src={resolveMediaUrl(selected.assetId, selected.url)}
+                  src={proxyUrlFor(selected.assetId,resolveMediaUrl(selected.assetId, selected.url))}
                   muted
                   playsInline
                   aria-hidden="true"
@@ -6660,12 +6671,13 @@ export function VideoEditor({
                           prevTransitionClip?.id === deckClip.id &&
                           outTr.splitDoors === "none";
                         // A replaced source must not retain an older clip's blob URL.
-                        const boundSrc=deckClip.url;
+                        const boundSrc=proxyUrlFor(deckClip.assetId,deckClip.url);
+                        const isProxy=boundSrc!==deckClip.url;
                         deckLoadedSrcRef.current[deckClip.id]=boundSrc;
                         const useCors = !boundSrc.startsWith("blob:") && !noCorsClipIds[deckClip.id];
                         return (
                           <video
-                            key={`${deckClip.id}-${deckClip.assetId}-${useCors ? "cors" : "plain"}`}
+                            key={`${deckClip.id}-${deckClip.assetId}-${boundSrc}-${useCors ? "cors" : "plain"}`}
                             ref={el => {
                               deckVideoRefs.current[deckClip.id] = el;
                               if (isActiveClip) videoRef.current = el;
@@ -6678,10 +6690,10 @@ export function VideoEditor({
                               const el = e.currentTarget;
                               const dur = Number.isFinite(el.duration) ? el.duration : 0;
                               if (isActiveClip) {
-                                if (dur > 0) setClipDuration(dur);
+                                if (dur > 0 && !isProxy) setClipDuration(dur);
                                 setMainVideoReady(true);
                               }
-                              if (dur > 0 && Math.abs((deckClip.duration || 0) - dur) > 0.08) {
+                              if (!isProxy && dur > 0 && Math.abs((deckClip.duration || 0) - dur) > 0.08) {
                                 setClips(prev => {
                                   const updated = prev.map(c => {
                                     if (c.id !== deckClip.id) return c;
@@ -6703,7 +6715,7 @@ export function VideoEditor({
                               const hasPending = pending?.clipId === deckClip.id;
                               const targetT = hasPending
                                 ? Math.min(deckClip.trimEnd > 0 ? deckClip.trimEnd : dur, Math.max(deckClip.trimStart, pending.localTime))
-                                : Math.min(deckClip.trimStart, dur || deckClip.trimStart);
+                                : isActiveClip ? sourceTimeAt(deckClip,sequenceClockRef.current) : Math.min(deckClip.trimStart, dur || deckClip.trimStart);
                               if (Math.abs(el.currentTime - targetT) > 0.05) {
                                 try { el.currentTime = targetT; } catch { /* ignore */ }
                               }
@@ -6737,6 +6749,7 @@ export function VideoEditor({
                               }
                             }}
                             onError={() => {
+                              if(isProxy){setUseProxies(false);setPlaying(false);setStatus("Proxy could not be decoded. Switched to originals.");return;}
                               if (useCors) {
                                 setNoCorsClipIds(prev => (prev[deckClip.id] ? prev : { ...prev, [deckClip.id]: true }));
                               } else if (isActiveClip) {
@@ -6829,7 +6842,7 @@ export function VideoEditor({
                       {compareGrade && !selected.matteColor && selected.url && (
                         <video
                           ref={abRawVideoRef}
-                          src={resolveMediaUrl(selected.assetId, selected.url)}
+                          src={proxyUrlFor(selected.assetId,resolveMediaUrl(selected.assetId, selected.url))}
                           muted
                           playsInline
                           preload="metadata"
@@ -6937,10 +6950,11 @@ export function VideoEditor({
               )}
 
               {activeLayerClips.map(clip => {
-                const layerUrl = resolveMediaUrl(clip.assetId, clip.url);
+                const layerUrl = proxyUrlFor(clip.assetId,resolveMediaUrl(clip.assetId, clip.url));
                 return (
                 <video
-                  key={clip.id}
+                  key={clip.id+"-"+layerUrl}
+                  onError={()=>{if(useProxies){setUseProxies(false);setPlaying(false);setStatus("Layer proxy unavailable; originals restored.");}}}
                   ref={element => { layerVideoRefs.current[clip.id] = element; }}
                   src={layerUrl}
                   crossOrigin={layerUrl.startsWith("blob:") ? undefined : "anonymous"}
@@ -7328,6 +7342,7 @@ export function VideoEditor({
             </div>
             {isMonitorFullscreen && (
               <div className="absolute bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/15 bg-black/75 px-4 py-2 text-[12px] text-white backdrop-blur-md">
+                <EditorStereoMeter monitor={monitorRef} playing={playing} partial={meterPartial}/>
                 <button
                   type="button"
                   onClick={togglePlay}
@@ -7482,6 +7497,8 @@ export function VideoEditor({
                 >
                   {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
                 </button>
+                <EditorStereoMeter monitor={monitorRef} playing={playing} partial={meterPartial}/>
+                <EditorDecodeStatus video={videoRef} sourceKey={selectedId+"-"+useProxies} fps={fps}/>
                 <button
                   type="button"
                   onClick={() => stepFrame(1)}
@@ -9974,7 +9991,9 @@ export function VideoEditor({
                   onLocal={()=>void runLocalBakedExport()} onCloud={()=>void queueCloudExport()}
                   onNote={text=>setReviewNotes(prev=>[...prev,{id:crypto.randomUUID(),time:Math.round(sequenceTime*fps)/fps,text,author:userId,resolved:false}].slice(-100))}
                   onResolve={id=>setReviewNotes(prev=>prev.map(n=>n.id===id?{...n,resolved:!n.resolved}:n))}
-                  onProxy={()=>void createReviewProxy()} proxyBusy={proxyBusy} proxyUrl={proxyUrl}
+                  onProxy={()=>void createReviewProxy()} proxyBusy={proxyBusy} proxyEnabled={useProxies} proxyPlaying={playing}
+                  proxyStatus={proxyError|| (selected&&proxyEntries[selected.assetId]?proxyEntries[selected.assetId].status+(proxyEntries[selected.assetId].status==="running"?" · "+proxyEntries[selected.assetId].progress+"%":""):"No proxy for selected source")}
+                  onToggleProxy={()=>{if(!playing)setUseProxies(v=>!v);}} onFrameCheck={()=>void checkExportFrame()} checkingFrame={checkingFrame} frameCheck={frameCheck}
                 />
                 <ProNleToolboxPanel
                   hasSelected={Boolean(selected)}

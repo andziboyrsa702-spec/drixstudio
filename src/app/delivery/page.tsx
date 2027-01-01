@@ -36,7 +36,7 @@ export default async function DeliveryPage() {
     supabase.from("projects").select("id, name").eq("owner_id", user.id),
     supabase
       .from("render_jobs")
-      .select("id, project_id, output_size_bytes, created_at")
+      .select("id, project_id, output_size_bytes, created_at").neq("job_type","proxy")
       .eq("status", "succeeded")
       .order("created_at", { ascending: false })
       .limit(50)

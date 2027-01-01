@@ -247,7 +247,7 @@ export default async function HomePage() {
       .from("render_jobs")
       .select(
         "id, project_id, status, progress, output_bucket, output_path, output_size_bytes, error_message, created_at"
-      )
+      ).neq("job_type","proxy")
       .order("created_at", { ascending: false })
       .limit(8)
   ]);

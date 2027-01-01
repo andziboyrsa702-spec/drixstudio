@@ -1,0 +1,20 @@
+name: Editor interactive and proxy verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm install
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/editor-browser-smoke.mjs
+      - run: npm install --prefix worker && npm run build --prefix worker && node --test worker/editing-proxy.test.mjs

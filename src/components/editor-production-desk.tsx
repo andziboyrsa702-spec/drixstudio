@@ -11,7 +11,7 @@ type Props={
  onAlign:(reference:string,target:string)=>Promise<{offsetSec:number;correlation:number}>;onApplyAlign:(reference:string,target:string,offset:number)=>void;
  onVision:()=>void;onStabilize:()=>void;onSceneScan:()=>void;onCaptureGrade:()=>void;onMatchGrade:()=>void;hasGradeReference:boolean;
  onFusion:()=>void;onAddPrivacy:()=>void;onRetryMedia:()=>void;onSave:()=>void;onSnapshot:()=>void;onBackup:()=>void;
- onLocal:()=>void;onCloud:()=>void;onNote:(text:string)=>void;onResolve:(id:string)=>void;onProxy:()=>void;proxyBusy:boolean;proxyUrl:string|null
+ onLocal:()=>void;onCloud:()=>void;onNote:(text:string)=>void;onResolve:(id:string)=>void;onProxy:()=>void;proxyBusy:boolean;proxyEnabled:boolean;proxyPlaying:boolean;proxyStatus:string;onToggleProxy:()=>void;onFrameCheck:()=>void;checkingFrame:boolean;frameCheck:string|null
 };
 const btn="rounded-full border border-white/15 bg-white/[.07] px-3 py-2 text-[11px] text-white hover:bg-white/[.13] disabled:opacity-35";
 const input="w-full rounded-lg border border-white/10 bg-black/35 p-2 text-xs text-white outline-none focus:border-[#ff5468]";
@@ -28,8 +28,13 @@ export function EditorProductionDesk(p:Props){
    <div className="flex gap-1 flex-wrap"><button className={btn} onClick={p.onSave} disabled={p.saveConflict}>Save project</button><button className={btn} onClick={p.onBackup}>Backup JSON</button><button className={btn} onClick={p.onSnapshot}>Save revision</button></div>
    {p.saveConflict&&<p className="text-rose-200">Revision conflict — backup and reload before saving again.</p>}
    {p.unsynced>0&&<button className={btn} onClick={p.onRetryMedia}>Retry {p.unsynced} local media sync</button>}
-   <button className={btn} disabled={p.proxyBusy||!p.selectedId} onClick={p.onProxy}>{p.proxyBusy?"Creating preview…":"Generate low-resolution review proxy"}</button>
-   {p.proxyUrl&&<video className="w-full rounded-lg" src={p.proxyUrl} controls playsInline/>}<p className="text-[10px]">Proxies are review copies of the selected source, not replacements for original export media.</p>
+   <button className={btn} disabled={p.checkingFrame||!!p.localIssues.length} onClick={p.onFrameCheck}>{p.checkingFrame?"Rendering frame…":"Check browser export frame"}</button>
+   {p.frameCheck&&<img src={p.frameCheck} alt="Original-source rendered frame" className="w-full rounded-lg"/>}
+   <div className="space-y-2 rounded-lg border border-white/10 p-2"><b className="text-white">Full-source editing proxies</b>
+   <p role="status">{p.proxyStatus}</p>
+   <button className={btn} disabled={p.proxyBusy||!p.selectedId} onClick={p.onProxy}>{p.proxyBusy?"Requesting…":"Generate editing proxy"}</button>
+   <button className={btn+" ml-1"} aria-pressed={p.proxyEnabled} disabled={p.proxyPlaying} onClick={p.onToggleProxy}>{p.proxyEnabled?"Editing with proxies":"Editing with originals"}</button>
+   <p className="text-[10px]">Ready proxies replace monitor sources only. Pause to switch. Original media always used for export; render allowance applies.</p></div>
   </>}
   {tab==="multicam"&&<>
    <b className="text-white">Audio-envelope synchronization</b><p>Choose clips on different video tracks. Correlation estimates recording offset; reject ambiguous or silent sources. Review synchronization before applying.</p>

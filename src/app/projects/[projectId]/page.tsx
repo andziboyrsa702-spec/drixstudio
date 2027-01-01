@@ -28,7 +28,7 @@ export default async function ProductionWorkspace({params}:{params:Promise<{proj
   const {summary,specs}=parseProjectDescription(data.description);
   const [media,jobs,timeline,counts]=await Promise.all([
     supabase.from("media_assets").select("id,original_filename,media_type,size_bytes,created_at").eq("project_id",projectId).order("created_at",{ascending:false}).limit(12),
-    supabase.from("render_jobs").select("id,status,progress,error_message,created_at,output_size_bytes").eq("project_id",projectId).order("created_at",{ascending:false}).limit(10),
+    supabase.from("render_jobs").select("id,status,progress,error_message,created_at,output_size_bytes").neq("job_type","proxy").eq("project_id",projectId).order("created_at",{ascending:false}).limit(10),
     supabase.from("edit_sessions").select("updated_at").eq("project_id",projectId).maybeSingle(),
     supabase.from("media_assets").select("id",{count:"exact",head:true}).eq("project_id",projectId)
   ]);
